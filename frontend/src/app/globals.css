@@ -4408,7 +4408,8 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 .period-calendar-days button { min-width: 0; min-height: 44px; padding: 0; border-radius: 8px; font-size: .875rem; }
 .period-calendar-days button[aria-pressed="true"] { background: #0369a1; color: #fff; font-weight: 700; }
 .period-picker-time { display: flex; align-items: center; gap: 8px; }
-.period-picker-time select { flex: 1; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid #94a3b8; border-radius: 8px; background: transparent; font-size: 1rem; }
+.period-picker-time > .select-control { flex: 1; }
+.period-picker-time select { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid #94a3b8; border-radius: 8px; background: transparent; font-size: 1rem; }
 .dark .period-calendar > summary, .dark .period-picker-time select { border-color: #64748b; }
 .dark .period-calendar-panel { border-color: #475569; background: #17242f; color: #f1f5f9; }
 .dark .period-calendar-weekday { color: #94a3b8; }
@@ -4634,9 +4635,8 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 /* Query controls use the same compact sizing as the chart focus buttons. */
 .site-chart-workspace { --site-chart-action-width: 6.375rem; }
 .site-chart-focus-items > button { min-width: var(--site-chart-action-width); }
-.site-chart-query-body { --query-control-border: #94a3b8; }
-.dark .site-chart-query-body { --query-control-border: #64748b; }
-.site-chart-query-body :is(.site-query-grid > button,.period-calendar > summary,.period-picker-time > select,.site-period-submit,.site-period-reset) {
+.site-chart-query-body { --query-control-border: var(--reference-input-line, #bdcbd8); }
+.site-chart-query-body :is(.site-query-grid > button,.period-calendar > summary,.period-picker-time select,.site-period-submit,.site-period-reset) {
  box-sizing: border-box; height: 44px; min-height: 44px; max-height: 44px;
  border: 1px solid var(--query-control-border); border-radius: 6px;
  padding: 4px 12px; font-size: .8125rem; font-weight: 400; line-height: calc(10 / 7);
@@ -4644,10 +4644,22 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .site-chart-query-body :is(.site-query-grid > button,.site-period-submit,.site-period-reset) {
  width: var(--site-chart-action-width); max-width: 100%; flex: 0 0 auto;
 }
-.site-chart-query-body .site-period-submit { justify-self: start; }
+.site-period-actions { display: flex; align-items: center; gap: 8px; }
+.site-chart-query-body .site-period-actions > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font-weight: 600; transition: background-color 140ms, border-color 140ms; }
+.site-chart-query-body .site-period-actions > button:disabled { cursor: default; opacity: .45; }
+.site-chart-query-body .site-period-submit { background: #176b8c; border-color: #176b8c; color: #fff; }
+.site-chart-query-body .site-period-reset { background: var(--work-paper); color: var(--work-ink); }
+.site-chart-query-body .period-date-time-picker :is(.period-calendar > summary,.period-picker-time select) {
+ border: 1px solid var(--query-control-border); background-color: var(--work-paper); color: var(--work-ink); box-shadow: none;
+}
+.site-chart-query-body .period-calendar > summary:focus { border-color: var(--control-active-border); }
+@media (hover: hover) {
+ .site-chart-query-body .site-period-submit:not(:disabled):hover { background: #135a77; border-color: #135a77; }
+ .site-chart-query-body .site-period-reset:not(:disabled):hover { background: var(--work-soft); border-color: var(--work-focus); }
+}
 .site-chart-query-body .site-query-grid > button[aria-pressed="true"] { font-weight: 700; }
 .site-chart-query-body .site-query-grid > button[aria-pressed="true"] { border-color: var(--color-brand-primary); }
-.site-chart-query-body .site-period-submit { border-color: #0369a1; }
+
 @media (prefers-reduced-motion: no-preference) {
  :is(.site-chart-query,.period-calendar) > summary::after,
  .overview-fold-chevron,.management-disclosure-chevron { transition: transform 220ms ease; }

@@ -304,19 +304,21 @@ export function TimeSeriesLines({
             </div>
             {headerExtra}
           </div>
-          {showZoomButton && <button
-            type="button"
-            className="min-h-11 shrink-0 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary transition-colors hover:bg-[var(--surface-hover)] active:bg-[var(--surface-hover)] disabled:opacity-50 dark:text-text-dark-primary"
-            disabled={!zoomReady}
-            aria-label={`${title} 그래프 ${zoomed ? "축소" : "확대"}`}
-            onClick={toggleZoom}
-          >{zoomed ? "− 축소" : "+ 확대"}</button>}
+          {showZoomButton && <div className="flex shrink-0 items-center gap-2">
+            <span aria-hidden={!zoomed} className={`${zoomed ? "" : "invisible"} text-text-secondary dark:text-text-dark-primary/70 w-14 shrink-0 text-right text-[10px] leading-4 sm:w-auto sm:text-xs`}>좌우로 밀어 이동</span>
+            <button
+              type="button"
+              className="min-h-11 shrink-0 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary transition-colors hover:bg-[var(--surface-hover)] active:bg-[var(--surface-hover)] disabled:opacity-50 dark:text-text-dark-primary"
+              disabled={!zoomReady}
+              aria-label={`${title} 그래프 ${zoomed ? "축소" : "확대"}`}
+              onClick={toggleZoom}
+            >{zoomed ? "− 축소" : "+ 확대"}</button>
+          </div>}
         </div>
-        {(zoomed || interactive) && <div className="mt-2 flex flex-wrap items-center gap-2">
-          {zoomed && <span className="text-text-secondary dark:text-text-dark-primary/70 text-xs">좌우로 밀어 이동</span>}
-          {interactive && <span className="text-text-secondary dark:text-text-dark-primary/50 hidden text-[11px] font-medium sm:inline">
+        {interactive && <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-text-secondary dark:text-text-dark-primary/50 hidden text-[11px] font-medium sm:inline">
             휠/핀치 확대 · Shift + 드래그 이동
-          </span>}
+          </span>
         </div>}
         {hasEstimates && <p className="mt-2 flex items-center gap-2 text-xs text-text-secondary dark:text-text-dark-primary/70">
           <span aria-hidden="true" className="w-5 border-t-2 border-dashed" style={{ borderColor: estimateColor }} />

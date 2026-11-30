@@ -10,22 +10,26 @@ function queryFor(...args) {
  vm.runInNewContext(source,{exports:exported,URLSearchParams,require:name=>name==='@tanstack/react-query'?{useQuery:query=>query}:{apiFetch:async path=>path}});
  return exported.useSiteDetailQuery(...args);
 }
-test('period and count are sent together, and changing count retains both dates',async()=>{
+test('period queries retain both dates and request the fixed chart limit',async()=>{
  const from='2026-04-30T15:00:00.000Z',to='2026-10-13T00:00:00.000Z';
- for (const take of [10,20,50,100]) {
-  const query=queryFor('001',take,from,to);
-  const url=new URL(await query.queryFn(),'https://fixture.invalid');
-  assert.equal(url.searchParams.get('from'),from);
-  assert.equal(url.searchParams.get('to'),to);
-  assert.equal(url.searchParams.get('take'),String(take));
-  assert.equal(url.searchParams.has('page'),false);
-  assert.equal(query.queryKey[2],take);
-  assert.equal(query.queryKey[3],from);
-  assert.equal(query.queryKey[4],to);
- }
+ const query=queryFor('001',from,to);
+ const url=new URL(await query.queryFn(),'https://fixture.invalid');
+ assert.equal(url.searchParams.get('from'),from);
+ assert.equal(url.searchParams.get('to'),to);
+ assert.equal(url.searchParams.get('take'),'100');
+ assert.equal(url.searchParams.has('page'),false);
+ assert.deepEqual(Array.from(query.queryKey),['siteDetail','001',100,from,to]);
 });
-test('latest count mode remains available without period parameters',async()=>{
- const url=new URL(await queryFor('008',20).queryFn(),'https://fixture.invalid');
+test('latest mode requests the fixed limit without period parameters',async()=>{
+ const url=new URL(await queryFor('008').queryFn(),'https://fixture.invalid');
  assert.equal(url.pathname,'/sites/008');
- assert.equal(url.search,'?take=20');
+ assert.equal(url.search,'?take=100');
+});
+test('period changes preserve the same hospital data without exposing another hospital',()=>{
+ const previous={site:{siteDb:'001'},rows:[{hepres:1.002}]};
+ const query=queryFor('001','2026-11-01T00:00:00Z','2026-11-30T00:00:00Z');
+ assert.equal(query.placeholderData(previous,{queryKey:['siteDetail','001',100,null,null]}),previous);
+ assert.equal(query.placeholderData(previous,{queryKey:['siteDetail','008',100,null,null]}),undefined);
+ assert.equal(query.placeholderData(previous,undefined),undefined);
+ assert.equal(queryFor('008').placeholderData(previous,{queryKey:['siteDetail','001',100,null,null]}),undefined);
 });

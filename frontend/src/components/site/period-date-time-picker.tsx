@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/common/select";
 import AnimatedDetails from "@/components/common/animated-details";
 
 import { useId, useRef, useState } from "react";
@@ -65,13 +66,13 @@ export default function PeriodDateTimePicker({ label, name, value, onChange }: {
       </div>
     </AnimatedDetails>
     <div className="period-picker-time" role="group" aria-label={`${label} 시간 선택`}>
-      <select aria-label={`${label} 시`} value={hour} onChange={event => onChange(`${date}T${event.target.value}:${minute}`)}>
+      <Select aria-label={`${label} 시`} value={hour} onChange={event => onChange(`${date}T${event.target.value}:${minute}`)}>
         {Array.from({length: 24}, (_, i) => pad(i)).map(item => <option key={item} value={item}>{item}시</option>)}
-      </select>
+      </Select>
       <span aria-hidden="true">:</span>
-      <select aria-label={`${label} 분`} value={minute} onChange={event => onChange(`${date}T${hour}:${event.target.value}`)}>
+      <Select aria-label={`${label} 분`} value={minute} onChange={event => onChange(`${date}T${hour}:${event.target.value}`)}>
         {Array.from({length: 60}, (_, i) => pad(i)).map(item => <option key={item} value={item}>{item}분</option>)}
-      </select>
+      </Select>
     </div>
   </div>;
 }

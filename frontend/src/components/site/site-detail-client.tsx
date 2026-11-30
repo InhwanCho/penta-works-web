@@ -101,7 +101,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     }
     setPeriodError("");
   }, [from, to]);
-  const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useSiteDetailQuery(
+  const { data, isLoading, isError, error, refetch, isFetching, isPlaceholderData, dataUpdatedAt } = useSiteDetailQuery(
     slug,
     from,
     to,
@@ -366,13 +366,22 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         }}>
           <PeriodDateTimePicker label="시작 일시" name="periodStart" value={periodStart} onChange={setPeriodStart} />
           <PeriodDateTimePicker label="종료 일시" name="periodEnd" value={periodEnd} onChange={setPeriodEnd} />
-          <button type="submit" disabled={isFetching} className="site-period-submit min-h-11 whitespace-nowrap rounded-lg bg-sky-700 px-4 text-sm font-bold text-white disabled:opacity-50">{isFetching ? <CircleLoader size="xs" inline /> : "기간 조회"}</button>
+          <div className="site-period-actions">
+            <button type="submit" disabled={isFetching} className="site-period-submit">
+              {isFetching ? <CircleLoader size="xs" inline /> : <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>}
+              <span>기간 조회</span>
+            </button>
+            <button type="button" className="site-period-reset" disabled={!periodActive || isFetching} aria-label="기간 해제 · 최신 100건"
+              onClick={() => router.push(`/sites/${encodeURIComponent(slug)}`, {scroll:false})}>
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+              <span>기간 해제</span>
+            </button>
+          </div>
         </form>
         {periodError && <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-300">{periodError}</p>}
         {periodActive && <div className="mt-3 space-y-2 text-xs">
           <p>조회 기간: {fmtDate(from)} ~ {fmtDate(to)} · 전체 {totalCount.toLocaleString()}건</p>
           <p>{data.rows.length ? `현재 차트: ${fmtDate(data.rows[data.rows.length-1].date)} ~ ${fmtDate(data.rows[0].date)} · ${data.rows.length.toLocaleString()}건` : "해당 기간에 수집된 기록이 없습니다."}</p>
-          <Link href={`/sites/${encodeURIComponent(slug)}`} scroll={false} className="site-period-reset inline-flex items-center justify-center border dark:border-white/15" aria-label="기간 해제 · 최신 100건">기간 해제</Link>
         </div>}
         <p className="text-text-secondary mt-2 text-[11px]">한국 시간 기준입니다. 기간을 지정하면 해당 기간에서 최대 100건을 고르게 추려 모든 그래프에 동일하게 적용합니다.</p>
       </fieldset>
@@ -490,13 +499,17 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
       <div
         id="measurement-chart"
         ref={chartTarget}
+        aria-busy={isFetching}
         style={{ scrollMarginTop: "calc(68px + env(safe-area-inset-top, 0px))" }}
         className={
           mode === "grid"
-            ? "grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-2"
-            : "grid min-w-0 grid-cols-1 gap-3"
+            ? "relative grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-2"
+            : "relative grid min-w-0 grid-cols-1 gap-3"
         }
       >
+        {isPlaceholderData && <div className="absolute inset-0 z-10 grid place-items-center rounded-lg bg-white/85 dark:bg-background-dark-card/85" role="status" aria-live="polite">
+          <span className="inline-flex items-center gap-2 text-sm"><CircleLoader size="xs" inline />조회 중…</span>
+        </div>}
         {points.length === 0 && (
           <div className="text-text-secondary dark:border-background-dark-secondary dark:bg-background-dark-card dark:text-text-dark-primary/60 rounded-lg border bg-white p-5 text-sm">
             표시할 데이터가 없습니다.

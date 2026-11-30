@@ -49,6 +49,9 @@ export function useSiteDetailQuery(slug: string, from: string | null = null, to:
   return useQuery({
     queryKey: siteDetailQueryKey(slug, from, to),
     queryFn: () => fetchSiteDetail(slug, from, to),
+    // Keep the page height and scroll position while changing this hospital's period.
+    // Never reuse another hospital's measurements during route changes.
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === slug ? previous : undefined,
     staleTime: 10_000,
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,

@@ -11,7 +11,7 @@ function picker(initial) {
   const slot=index++;if(!(slot in state))state[slot]=initial;
   return [state[slot],next=>{state[slot]=next;}];
  }};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/components/site/period-date-time-picker.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>name==='react'?react:name==='@/components/common/animated-details'?{default:'details'}:require(name)});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/components/site/period-date-time-picker.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>name==='react'?react:name==='@/components/common/animated-details'?{default:'details'}:name==='@/components/common/select'?{default:'select'}:require(name)});
  function render(){
   index=0;const tree=exports.default({label:'시작 일시',name:'periodStart',value,onChange:next=>{value=next;}}),nodes=[];
   function visit(node){if(Array.isArray(node))return node.forEach(visit);if(!node||typeof node!=='object')return;nodes.push(node);visit(node.props?.children);}
