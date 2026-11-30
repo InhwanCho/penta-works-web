@@ -664,6 +664,7 @@ export default function WorkEditor({ id }: { id?: string }) {
 }
 export function ReadRecord({ record: r }: { record: WorkRecord }) {
   const d = parseDetails(r.detailsJson);
+  const hospitalName = r.siteName?.trim() || "병원 상세";
   const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
   const showBody =
     !!r.body.trim() &&
@@ -672,25 +673,21 @@ export function ReadRecord({ record: r }: { record: WorkRecord }) {
     );
   return (
     <article className="work-panel work-form">
-      <div>
-        <span
-          className={`work-badge service-${r.serviceType?.toLowerCase() || "general"}`}
-        >
-          {r.kind === "GENERAL"
-            ? "일반 업무"
-            : serviceLabels[r.serviceType || ""]}
-        </span>
-        <span className="work-status">{statusLabels[r.status]}</span>
-      </div>
-      <h2>{r.title}</h2>
-      {r.siteId && (
-        <Link
-          href={`/sites/${Number(r.siteId) || r.siteId}`}
-          className="work-back"
-        >
-          {r.siteName} →
-        </Link>
-      )}
+      <header className="work-record-detail-heading">
+        <h2>{r.title}</h2>
+        <div className="work-record-detail-heading-meta">
+          <span className={`work-badge service-${r.serviceType?.toLowerCase() || "general"}`}>
+            {r.kind === "GENERAL" ? "일반 업무" : serviceLabels[r.serviceType || ""]}
+          </span>
+          <span className="work-status">{statusLabels[r.status]}</span>
+          {r.siteId && (
+            <Link href={`/sites/${Number(r.siteId) || r.siteId}`} className="work-record-hospital-link" title={hospitalName}>
+              <span>{hospitalName}</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          )}
+        </div>
+      </header>
       <dl className="work-details">
         {[
           ["장비", d.model],

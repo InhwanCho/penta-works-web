@@ -1215,6 +1215,15 @@ h4,
 .work-details dt {
   color: var(--work-muted);
 }
+.work-record-detail-heading { display: grid; gap: 6px; min-width: 0; }
+.work-record-detail-heading h2 { overflow-wrap: anywhere; }
+.work-record-detail-heading-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.work-record-detail-heading-meta > :is(.work-badge, .work-status) { flex-shrink: 0; white-space: nowrap; }
+.work-record-detail-heading-meta > .work-status { margin: 0; }
+.work-record-hospital-link { display: inline-flex; align-items: center; gap: 3px; min-width: 0; min-height: 24px; color: var(--work-focus); font-size: .75rem; }
+.work-record-hospital-link > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+.work-record-hospital-link > span:last-child { flex-shrink: 0; }
+.work-record-hospital-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .work-pm-read {
   padding: 14px 0;
   border-bottom: 1px solid var(--work-line);
