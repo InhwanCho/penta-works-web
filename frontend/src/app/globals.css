@@ -4631,14 +4631,21 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
  .work-day-dialog.workspace-drawer-maximized > header { padding-top: 12px; }
 }
 
-/* The query controls share one size and border in light and dark themes. */
+/* Query controls use the same compact sizing as the chart focus buttons. */
+.site-chart-workspace { --site-chart-action-width: 6.375rem; }
+.site-chart-focus-items > button { min-width: var(--site-chart-action-width); }
 .site-chart-query-body { --query-control-border: #94a3b8; }
 .dark .site-chart-query-body { --query-control-border: #64748b; }
-.site-chart-query-body :is(.site-query-grid > button,.period-calendar > summary,.period-picker-time > select,.site-period-submit) {
+.site-chart-query-body :is(.site-query-grid > button,.period-calendar > summary,.period-picker-time > select,.site-period-submit,.site-period-reset) {
  box-sizing: border-box; height: 44px; min-height: 44px; max-height: 44px;
- border: 1px solid var(--query-control-border); border-radius: 8px;
- padding-block: 0; line-height: 24px;
+ border: 1px solid var(--query-control-border); border-radius: 6px;
+ padding: 4px 12px; font-size: .8125rem; font-weight: 400; line-height: calc(10 / 7);
 }
+.site-chart-query-body :is(.site-query-grid > button,.site-period-submit,.site-period-reset) {
+ width: var(--site-chart-action-width); max-width: 100%; flex: 0 0 auto;
+}
+.site-chart-query-body .site-period-submit { justify-self: start; }
+.site-chart-query-body .site-query-grid > button[aria-pressed="true"] { font-weight: 700; }
 .site-chart-query-body .site-query-grid > button[aria-pressed="true"] { border-color: var(--color-brand-primary); }
 .site-chart-query-body .site-period-submit { border-color: #0369a1; }
 @media (prefers-reduced-motion: no-preference) {

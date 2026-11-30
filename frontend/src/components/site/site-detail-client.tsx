@@ -93,6 +93,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
   const [periodStart, setPeriodStart] = useState(() => localDateTime(from, new Date(Date.now() - 86400000)));
   const [periodEnd, setPeriodEnd] = useState(() => localDateTime(to, new Date()));
   const [periodError, setPeriodError] = useState("");
+  const [queryOpen, setQueryOpen] = useState(false);
   useEffect(() => {
     if (from && to) {
       setPeriodStart(localDateTime(from, new Date()));
@@ -332,12 +333,14 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         <p>{periodActive ? `${fmtDate(from).slice(0,16)} ~ ${fmtDate(to).slice(0,16)}` : "최근 측정 기록"} · {rowsDesc.length.toLocaleString()}개 측정값 표시</p>
         {rowsDesc.length > 0 && !periodActive && <small>{fmtDate(rowsDesc[rowsDesc.length - 1].date)} ~ {fmtDate(rowsDesc[0].date)}</small>}
       </header>
-      <AnimatedDetails className="site-chart-query">
+      <AnimatedDetails className="site-chart-query" open={queryOpen} onToggle={event => {
+        if (event.target === event.currentTarget) setQueryOpen(event.currentTarget.open);
+      }}>
         <summary><span>조회 조건 변경</span><span>{periodActive ? "기간 지정" : "최신 기록"} · 최대 100건</span></summary>
       <fieldset className="site-chart-query-body">
         <legend className="sr-only">그래프 조회 조건</legend>
         <p className="site-chart-field-label">조회 기간</p>
-        <div role="group" aria-label="빠른 기간 조회" className="site-query-grid mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <div role="group" aria-label="빠른 기간 조회" className="site-query-grid mt-3 flex flex-wrap gap-2">
           {QUICK_PERIODS.map(period=><button key={period.label} type="button" aria-pressed={activePeriod === period.label} disabled={isFetching} onClick={()=>{
             const end = new Date();
             const start = quickPeriodStart(end, period);
@@ -369,7 +372,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         {periodActive && <div className="mt-3 space-y-2 text-xs">
           <p>조회 기간: {fmtDate(from)} ~ {fmtDate(to)} · 전체 {totalCount.toLocaleString()}건</p>
           <p>{data.rows.length ? `현재 차트: ${fmtDate(data.rows[data.rows.length-1].date)} ~ ${fmtDate(data.rows[0].date)} · ${data.rows.length.toLocaleString()}건` : "해당 기간에 수집된 기록이 없습니다."}</p>
-          <Link href={`/sites/${encodeURIComponent(slug)}`} scroll={false} className="inline-flex min-h-11 items-center rounded-lg border px-3 font-bold dark:border-white/15">기간 해제 · 최신 100건</Link>
+          <Link href={`/sites/${encodeURIComponent(slug)}`} scroll={false} className="site-period-reset inline-flex items-center justify-center border dark:border-white/15" aria-label="기간 해제 · 최신 100건">기간 해제</Link>
         </div>}
         <p className="text-text-secondary mt-2 text-[11px]">한국 시간 기준입니다. 기간을 지정하면 해당 기간에서 최대 100건을 고르게 추려 모든 그래프에 동일하게 적용합니다.</p>
       </fieldset>
