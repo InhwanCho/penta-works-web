@@ -1,4 +1,6 @@
 "use client";
+import AnimatedDetails from "@/components/common/animated-details";
+
 import InspectionMemo from "./inspection-memo";
 import PreparationComposer from "./preparation-composer";
 import OverviewHelp from "./overview-help";
@@ -685,7 +687,7 @@ export default function OverviewPage() {
         </WorkspaceDrawer>
       )}
       <div className="overview-folds">
-        <details
+        <AnimatedDetails
           id="work-due"
           className="overview-fold"
         >
@@ -723,8 +725,8 @@ export default function OverviewPage() {
               )}
             </div>
           </div>
-        </details>
-        <details
+        </AnimatedDetails>
+        <AnimatedDetails
           id="work-preparation"
           className="overview-fold"
         >
@@ -771,8 +773,8 @@ export default function OverviewPage() {
               </div>
             )}
           </div>
-        </details>
-        <details className="overview-fold">
+        </AnimatedDetails>
+        <AnimatedDetails className="overview-fold">
           <summary>
             <ChevronRightIcon className="overview-fold-chevron" />
             <span className="overview-fold-title">최근 업무기록</span><OverviewHelp title="최근 업무기록 안내" body="이번 주와 이전 4주의 업무기록을 표시합니다." />
@@ -843,7 +845,7 @@ export default function OverviewPage() {
               </div>
             )}
           </div>
-        </details>
+        </AnimatedDetails>
       </div>
       {detailHref && <OverviewDetail href={detailHref} onClose={() => setDetailHref(null)} />}
       <Link className="work-secondary hospital-register overview-write-mobile" href={`/schedule?date=${selected}&new=1`} aria-label="일정 등록">＋ 작성</Link>

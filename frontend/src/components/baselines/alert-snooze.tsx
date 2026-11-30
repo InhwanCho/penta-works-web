@@ -1,4 +1,5 @@
 "use client";
+import Collapsible from "@/components/common/collapsible";
 
 import CircleLoader from "@/components/icons/circle-loader";
 
@@ -124,7 +125,7 @@ export default function AlertSnooze({
           </button>
         )}
       </div>
-      {open && (
+      <Collapsible open={open}>
         <form
           className="mt-3 space-y-3"
           onSubmit={(e) => {
@@ -181,7 +182,7 @@ export default function AlertSnooze({
             </button>
           </div>
         </form>
-      )}
+      </Collapsible>
       {message && (
         <p
           role="status"

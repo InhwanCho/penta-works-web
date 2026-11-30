@@ -1,4 +1,6 @@
 "use client";
+import Collapsible from "@/components/common/collapsible";
+import AnimatedDetails from "@/components/common/animated-details";
 
 import AutoTextarea from "@/components/common/auto-textarea";
 import Select from "@/components/common/select";
@@ -889,11 +891,8 @@ function CompanyCard({
             : "상세 관리"}
         <span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
       </button>
-      {expanded && (
-        <div
-          id={`company-detail-${company.id}`}
-          className="management-company-body"
-        >
+      <Collapsible unmountOnClose open={expanded} id={`company-detail-${company.id}`}>
+        <div className="management-company-body">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -960,7 +959,7 @@ function CompanyCard({
               )}
             </div>
           )}
-          <details
+          <AnimatedDetails
             className="management-disclosure mt-3"
             open={!company.businessRegistrationUrl}
           >
@@ -1007,7 +1006,7 @@ function CompanyCard({
                   : "등록증 등록"}
               </button>
             </form>
-          </details>
+          </AnimatedDetails>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/7">
             <div className="text-xs">
               <p className="font-bold">
@@ -1128,7 +1127,7 @@ function CompanyCard({
           >
             {showHistory ? "변경 이력 접기" : "변경 이력 보기"}
           </button>
-          {showHistory && (
+          <Collapsible open={showHistory}>
             <div className="mt-2 rounded-lg bg-slate-50 p-3 text-xs dark:bg-white/4">
               {history.isLoading ? (
                 <CircleLoader size="xs" />
@@ -1154,9 +1153,9 @@ function CompanyCard({
                 "변경 이력이 없습니다."
               )}
             </div>
-          )}
+          </Collapsible>
         </div>
-      )}
+      </Collapsible>
     </article>
   );
 }

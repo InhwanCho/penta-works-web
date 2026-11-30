@@ -1,4 +1,5 @@
 "use client";
+import AnimatedDetails from "@/components/common/animated-details";
 
 import AutoTextarea from "@/components/common/auto-textarea";
 import Select from "@/components/common/select";
@@ -331,7 +332,7 @@ export default function WorkEditor({ id }: { id?: string }) {
             </p>
           ) : (
             history.data.map((h) => (
-              <details
+              <AnimatedDetails
                 key={h.id}
                 className="border-t border-slate-200 py-2 text-sm dark:border-white/10"
               >
@@ -346,7 +347,7 @@ export default function WorkEditor({ id }: { id?: string }) {
                   {new Date(h.createdAt).toLocaleString("ko-KR")}
                 </summary>
                 <HistorySnapshot json={h.snapshotJson} />
-              </details>
+              </AnimatedDetails>
             ))
           )}
         </div>
@@ -477,7 +478,7 @@ export default function WorkEditor({ id }: { id?: string }) {
               onChange={(assetIds) => setDetails({ ...details, assetIds })}
             />
           )}
-          <details
+          <AnimatedDetails
             className="work-schedule-link"
             onToggle={event=>setSchedulePickerOpen(event.currentTarget.open)}
             key={details.scheduleId ? "linked" : "unlinked"}
@@ -527,7 +528,7 @@ export default function WorkEditor({ id }: { id?: string }) {
                   )}
               </Select>
             </label>
-          </details>
+          </AnimatedDetails>
           <label>
             제목
             <input

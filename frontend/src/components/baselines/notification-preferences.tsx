@@ -1,4 +1,5 @@
 "use client";
+import Collapsible from "@/components/common/collapsible";
 
 import Select from "@/components/common/select";
 import CircleLoader from "@/components/icons/circle-loader";
@@ -138,18 +139,18 @@ function PreferenceEditor({view}:{view:PreferenceView}) {
             <input type="checkbox" checked={quiet} onChange={event => setQuiet(event.target.checked)} />
             매일 같은 시간에 쉬기
           </label>
-          {quiet && (
+          <Collapsible open={quiet} unmountOnClose>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               <label className={fieldLabel}>
                 쉬기 시작
-                <input type="time" name="quietStart" className="work-input" value={start} onChange={event => setStart(event.target.value)} required />
+                <input type="time" name="quietStart" disabled={!quiet} className="work-input" value={start} onChange={event => setStart(event.target.value)} required />
               </label>
               <label className={fieldLabel}>
                 다시 받기 시작
-                <input type="time" name="quietEnd" className="work-input" value={end} onChange={event => setEnd(event.target.value)} required />
+                <input type="time" name="quietEnd" disabled={!quiet} className="work-input" value={end} onChange={event => setEnd(event.target.value)} required />
               </label>
             </div>
-          )}
+          </Collapsible>
           <p className={`mt-2 ${muted}`}>예: 18:00부터 다음 날 09:00까지 · 한국 시간 기준</p>
         </section>
 

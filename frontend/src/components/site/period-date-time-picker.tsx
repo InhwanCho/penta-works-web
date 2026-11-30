@@ -1,4 +1,5 @@
 "use client";
+import AnimatedDetails from "@/components/common/animated-details";
 
 import { useId, useRef, useState } from "react";
 
@@ -30,7 +31,7 @@ export default function PeriodDateTimePicker({ label, name, value, onChange }: {
   return <div className="period-date-time-picker">
     <span id={`${id}-label`} className="text-xs font-bold">{label}</span>
     <input type="hidden" name={name} value={value} />
-    <details ref={picker} className="period-calendar" onToggle={event => {
+    <AnimatedDetails ref={picker} className="period-calendar" onToggle={event => {
       if (event.currentTarget.open) setMonth(value.slice(0, 7));
     }} onKeyDown={event => {
       if (event.key === "Escape" && picker.current) {
@@ -62,7 +63,7 @@ export default function PeriodDateTimePicker({ label, name, value, onChange }: {
             aria-pressed={date === `${month}-${pad(day)}`} onClick={() => selectDay(day)}>{day}</button>)}
         </div>
       </div>
-    </details>
+    </AnimatedDetails>
     <div className="period-picker-time" role="group" aria-label={`${label} 시간 선택`}>
       <select aria-label={`${label} 시`} value={hour} onChange={event => onChange(`${date}T${event.target.value}:${minute}`)}>
         {Array.from({length: 24}, (_, i) => pad(i)).map(item => <option key={item} value={item}>{item}시</option>)}

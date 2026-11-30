@@ -1,4 +1,6 @@
 "use client";
+import AnimatedDetails from "@/components/common/animated-details";
+
 import { relativeDayLabel } from "@/lib/relative-day";
 import PhotoSkeleton from "@/components/common/photo-skeleton";
 
@@ -240,7 +242,7 @@ export function MaintenanceRow({
     ["후속 조치", item.followUp],
   ].filter((entry) => entry[1]);
   return (
-    <details className="dark:border-background-dark-secondary group rounded-lg border p-3">
+    <AnimatedDetails className="dark:border-background-dark-secondary group rounded-lg border p-3">
       <summary className="flex min-h-10 cursor-pointer list-none items-start justify-between gap-3">
         <span className="min-w-0">
           <strong className="block break-words">{title}</strong>
@@ -299,7 +301,7 @@ export function MaintenanceRow({
           />
         )}
       </div>
-    </details>
+    </AnimatedDetails>
   );
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import AnimatedDetails from "@/components/common/animated-details";
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,7 +44,7 @@ function SettingsSection({ title, summary, children, open }: {
   open?: boolean;
 }) {
   return (
-    <details open={open} className="alert-settings-section">
+    <AnimatedDetails open={open} className="alert-settings-section">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600 sm:px-4 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block break-words text-[.9375rem] leading-snug font-bold">{title}</span>
@@ -52,7 +53,7 @@ function SettingsSection({ title, summary, children, open }: {
         <ChevronDownIcon className="alert-settings-chevron size-5 shrink-0" />
       </summary>
       <div className="alert-settings-section-content space-y-3 px-3 py-3.5 sm:px-4">{children}</div>
-    </details>
+    </AnimatedDetails>
   );
 }
 
@@ -180,11 +181,11 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
         <li>{p.pressureCritical} psi를 처음 초과</li>
       </ul>}
       kakao={<><strong>{p.pressureCritical} psi 초과</strong>가 <strong>2회 연속</strong></>}
-      note={<details className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
+      note={<AnimatedDetails className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
         <summary className="cursor-pointer py-1 font-bold">콜드헤드 교체 후 5일간 헬륨 압력 카톡 중지</summary>
         <p className="mt-1">교체 작업일부터 압력 평균을 다시 계산합니다. 5일 동안은 압력 이상과 누락을 화면에 표시합니다. 이후에도 문제가 이어지면 카톡을 한 번 보냅니다.</p>
         <p className="mt-1">평균은 유효한 측정값이 12개부터 표시됩니다.</p>
-      </details>}
+      </AnimatedDetails>}
       editor={sectionEditor("pressure", policy => <>
         {number(policy, "노란색 시작 압력", "pressureWarning", "psi", 0.01, 100, 0.01)}
         {number(policy, "카톡을 보내는 초과 기준", "pressureCritical", "psi", 0.01, 100, 0.01)}

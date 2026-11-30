@@ -1,4 +1,5 @@
 "use client";
+import Collapsible from "@/components/common/collapsible";
 
 import XIcon from "@/components/icons/x-icon";
 import CircleLoader from "@/components/icons/circle-loader";
@@ -182,10 +183,10 @@ export default function DashboardClient() {
     {hiddenSites.isError && <button type="button" onClick={() => hiddenSites.refetch()} className="min-h-11 text-rose-600 underline">병원 표시 설정 불러오기 실패 · 다시 시도</button>}
 
     <button type="button" aria-expanded={showColumns} onClick={() => setShowColumns(value => !value)} className="work-secondary min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-slate-800 dark:border-slate-600 dark:bg-background-dark-primary dark:text-text-dark-primary">표시할 열 ({visibleColumns.length})</button>
-    {showColumns && <fieldset className="dashboard-filter-section rounded-xl border border-slate-300 bg-slate-50 p-3 dark:border-slate-600 dark:bg-background-dark-secondary"><legend>내 전체표 열 선택</legend><div className="grid grid-cols-2 gap-1">{allColumns.map(column => <label key={column.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={visibleColumns.some(item => item.key === column.key)} onChange={event => {
+    <Collapsible open={showColumns}><fieldset className="dashboard-filter-section rounded-xl border border-slate-300 bg-slate-50 p-3 dark:border-slate-600 dark:bg-background-dark-secondary"><legend>내 전체표 열 선택</legend><div className="grid grid-cols-2 gap-1">{allColumns.map(column => <label key={column.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={visibleColumns.some(item => item.key === column.key)} onChange={event => {
       const keys = visibleColumns.map(item => item.key);
       updatePreferences({ ...preferences, columns: event.target.checked ? [...keys, column.key] : keys.filter(key => key !== column.key) });
-    }} />{column.displayName}</label>)}</div><button type="button" onClick={() => updatePreferences({ ...preferences, columns: null })} className="work-secondary">전체 열 복원</button></fieldset>}
+    }} />{column.displayName}</label>)}</div><button type="button" onClick={() => updatePreferences({ ...preferences, columns: null })} className="work-secondary">전체 열 복원</button></fieldset></Collapsible>
   </div>;
 
   const statusFilterButtons = (
@@ -244,10 +245,10 @@ export default function DashboardClient() {
             </button>
           </div>
         </header>
-        {showDesktopFilters && <section id="dashboard-desktop-filters" aria-label="모니터링 필터 설정" className="dashboard-expanded-filters dashboard-desktop-filter-panel mb-5 hidden shrink-0 lg:block">
+        <Collapsible open={showDesktopFilters}><section id="dashboard-desktop-filters" aria-label="모니터링 필터 설정" className="dashboard-expanded-filters dashboard-desktop-filter-panel mb-5 hidden shrink-0 lg:block">
           <div className="dashboard-status-switch" role="group" aria-label="병원 상태 필터">{statusFilterButtons}</div>
           {viewOptions}
-        </section>}
+        </section></Collapsible>
 
         {isError && <p role="status" className="dashboard-compact-feedback mb-2 px-1 text-xs font-bold text-amber-700 lg:hidden dark:text-amber-300">연결 실패 · 마지막으로 받은 화면입니다.</p>}
 

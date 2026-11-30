@@ -1,4 +1,5 @@
 "use client";
+import AnimatedDetails from "@/components/common/animated-details";
 
 import AutoTextarea from "@/components/common/auto-textarea";
 import Select from "@/components/common/select";
@@ -381,7 +382,7 @@ export default function HospitalAssets({ siteId }: { siteId: string }) {
                     업무기록 작성 →
                   </Link>
                 </div>
-                <details className="asset-history">
+                <AnimatedDetails className="asset-history">
                   <summary>
                     부품·장비 이력{" "}
                     {
@@ -399,13 +400,13 @@ export default function HospitalAssets({ siteId }: { siteId: string }) {
                         item={h}
                       />
                     ))}
-                </details>
+                </AnimatedDetails>
               </article>
             ))}
           </div>
         );
         return group.archived ? (
-          <details
+          <AnimatedDetails
             className="asset-archived"
             key={group.title}
           >
@@ -413,7 +414,7 @@ export default function HospitalAssets({ siteId }: { siteId: string }) {
               {group.title} · {group.items.length}개
             </summary>
             {cards}
-          </details>
+          </AnimatedDetails>
         ) : (
           <section key={group.title}>
             <h3 className="asset-group-title">
@@ -456,7 +457,7 @@ function AssetHistoryRow({ item: h }: { item: AssetHistory }) {
         </p>
       )}
       {snapshot.before && (
-        <details>
+        <AnimatedDetails>
           <summary>변경 전 정보</summary>
           <p className="work-hint">
             {snapshot.before.name} · {snapshot.before.model || "모델 미등록"} ·
@@ -466,7 +467,7 @@ function AssetHistoryRow({ item: h }: { item: AssetHistory }) {
             {snapshot.before.installedAt || "미등록"}
           </p>
           <p className="work-prewrap">{snapshot.before.notes}</p>
-        </details>
+        </AnimatedDetails>
       )}
     </div>
   );

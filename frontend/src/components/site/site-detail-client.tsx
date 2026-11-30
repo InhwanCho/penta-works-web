@@ -1,4 +1,6 @@
 "use client";
+import AnimatedDetails from "@/components/common/animated-details";
+
 import { HospitalProfile, useHospitalProfile } from "@/components/workspace/hospital-profile";
 import HospitalSection from "./hospital-section";
 import PeriodDateTimePicker from "./period-date-time-picker";
@@ -43,16 +45,19 @@ const TimeSeriesLines = dynamic(
   },
 );
 
-const QUICK_PERIODS = [{label:"1주",months:0},{label:"3달",months:3},{label:"6달",months:6},{label:"1년",months:12}];
-function quickPeriodStart(end: Date, months: number) {
+const QUICK_PERIODS = [
+  { label: "1주", weeks: 1 }, { label: "2주", weeks: 2 }, { label: "3주", weeks: 3 },
+  { label: "1달", months: 1 }, { label: "2달", months: 2 }, { label: "3달", months: 3 },
+];
+function quickPeriodStart(end: Date, period: { weeks?: number; months?: number }) {
   const start = new Date(end.getTime() + 9*60*60*1000);
-  if (months) {
+  if (period.months) {
     const day = start.getUTCDate();
     start.setUTCDate(1);
-    start.setUTCMonth(start.getUTCMonth()-months);
+    start.setUTCMonth(start.getUTCMonth()-period.months);
     const lastDay = new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
     start.setUTCDate(Math.min(day,lastDay));
-  } else start.setUTCDate(start.getUTCDate()-7);
+  } else start.setUTCDate(start.getUTCDate() - 7 * (period.weeks ?? 1));
   start.setTime(start.getTime()-9*60*60*1000);
   return start;
 }
@@ -84,7 +89,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
   const from = sp.get("from");
   const to = sp.get("to");
   const periodActive = !!(from && to);
-  const activePeriod = from && to ? QUICK_PERIODS.find(period => Math.abs(quickPeriodStart(new Date(to), period.months).getTime() - new Date(from).getTime()) < 1000)?.label : undefined;
+  const activePeriod = from && to ? QUICK_PERIODS.find(period => Math.abs(quickPeriodStart(new Date(to), period).getTime() - new Date(from).getTime()) < 1000)?.label : undefined;
   const [periodStart, setPeriodStart] = useState(() => localDateTime(from, new Date(Date.now() - 86400000)));
   const [periodEnd, setPeriodEnd] = useState(() => localDateTime(to, new Date()));
   const [periodError, setPeriodError] = useState("");
@@ -327,15 +332,15 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         <p>{periodActive ? `${fmtDate(from).slice(0,16)} ~ ${fmtDate(to).slice(0,16)}` : "최근 측정 기록"} · {rowsDesc.length.toLocaleString()}개 측정값 표시</p>
         {rowsDesc.length > 0 && !periodActive && <small>{fmtDate(rowsDesc[rowsDesc.length - 1].date)} ~ {fmtDate(rowsDesc[0].date)}</small>}
       </header>
-      <details className="site-chart-query">
+      <AnimatedDetails className="site-chart-query">
         <summary><span>조회 조건 변경</span><span>{periodActive ? "기간 지정" : "최신 기록"} · 최대 100건</span></summary>
       <fieldset className="site-chart-query-body">
         <legend className="sr-only">그래프 조회 조건</legend>
         <p className="site-chart-field-label">조회 기간</p>
-        <div role="group" aria-label="빠른 기간 조회" className="site-query-grid mt-3 grid grid-cols-4 gap-2">
+        <div role="group" aria-label="빠른 기간 조회" className="site-query-grid mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
           {QUICK_PERIODS.map(period=><button key={period.label} type="button" aria-pressed={activePeriod === period.label} disabled={isFetching} onClick={()=>{
             const end = new Date();
-            const start = quickPeriodStart(end, period.months);
+            const start = quickPeriodStart(end, period);
             setPeriodError("");
             router.push(`/sites/${encodeURIComponent(slug)}?${new URLSearchParams({from:start.toISOString(),to:end.toISOString()})}`,{scroll:false});
           }} className={`min-h-11 whitespace-nowrap rounded-lg border px-2 text-sm font-bold disabled:opacity-50 ${activePeriod === period.label ? "border-brand-primary bg-brand-primary text-white" : "border-slate-300 bg-white text-sky-800 dark:border-slate-600 dark:bg-background-dark-secondary dark:text-sky-200"}`}>{period.label}</button>)}
@@ -358,7 +363,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         }}>
           <PeriodDateTimePicker label="시작 일시" name="periodStart" value={periodStart} onChange={setPeriodStart} />
           <PeriodDateTimePicker label="종료 일시" name="periodEnd" value={periodEnd} onChange={setPeriodEnd} />
-          <button type="submit" disabled={isFetching} className="min-h-11 whitespace-nowrap rounded-lg bg-sky-700 px-4 text-sm font-bold text-white disabled:opacity-50">{isFetching ? <CircleLoader size="xs" inline /> : "기간 조회"}</button>
+          <button type="submit" disabled={isFetching} className="site-period-submit min-h-11 whitespace-nowrap rounded-lg bg-sky-700 px-4 text-sm font-bold text-white disabled:opacity-50">{isFetching ? <CircleLoader size="xs" inline /> : "기간 조회"}</button>
         </form>
         {periodError && <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-300">{periodError}</p>}
         {periodActive && <div className="mt-3 space-y-2 text-xs">
@@ -368,7 +373,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         </div>}
         <p className="text-text-secondary mt-2 text-[11px]">한국 시간 기준입니다. 기간을 지정하면 해당 기간에서 최대 100건을 고르게 추려 모든 그래프에 동일하게 적용합니다.</p>
       </fieldset>
-      </details>
+      </AnimatedDetails>
 
       <div className="site-chart-toolbar" aria-label="그래프 보기 설정">
         <p className="site-chart-field-label">그래프 배치</p>

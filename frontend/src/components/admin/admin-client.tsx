@@ -1,4 +1,6 @@
 "use client";
+import Collapsible from "@/components/common/collapsible";
+import AnimatedDetails from "@/components/common/animated-details";
 
 import ChevronDownIcon from "@/components/icons/chevron-down-icon";
 import AutoTextarea from "@/components/common/auto-textarea";
@@ -432,7 +434,7 @@ function UserSection({
           onChange={(event) => setQuery(event.target.value)}
           placeholder="이름·이메일·휴대폰번호 검색"
         />
-        <details className="management-filters">
+        <AnimatedDetails className="management-filters">
           <summary>
             필터
             {roleFilter !== "ALL" || statusFilter !== "ALL" ? " · 적용 중" : ""}
@@ -463,7 +465,7 @@ function UserSection({
               ]}
             />
           </div>
-        </details>
+        </AnimatedDetails>
       </div>
       <p className="text-text-secondary dark:text-text-dark-primary/70 mb-2 px-1 text-xs">
         각 사용자는 대시보드에 표시하는 병원의 알림을 본인 휴대폰번호로
@@ -587,18 +589,13 @@ function UserSection({
                     </button>
                   </td>
                 </tr>
-                {editingId === user.id && (
-                  <tr className="admin-editor-row">
-                    <td colSpan={8}>
-                      <UserEditor
-                        user={user}
-                        sites={sites}
-                        canManageAdmins={canManageAdmins}
-                        currentUserId={currentUserId}
-                      />
-                    </td>
-                  </tr>
-                )}
+                <tr className="admin-editor-row admin-collapse-row">
+                  <td colSpan={8}>
+                    <Collapsible open={editingId === user.id} unmountOnClose>
+                      <UserEditor user={user} sites={sites} canManageAdmins={canManageAdmins} currentUserId={currentUserId} />
+                    </Collapsible>
+                  </td>
+                </tr>
               </Fragment>
             ))}
           </tbody>
@@ -1351,7 +1348,7 @@ function SiteSection({
   );
   return (
     <section>
-      <details className="management-disclosure mb-4">
+      <AnimatedDetails className="management-disclosure mb-4">
         <summary>
           병원 추가 <span>새 모니터링 병원을 등록할 때</span><ChevronDownIcon className="management-disclosure-chevron" />
         </summary>
@@ -1410,7 +1407,7 @@ function SiteSection({
             </p>
           )}
         </form>
-      </details>
+      </AnimatedDetails>
       <input
         type="search"
         aria-label="관리할 병원 검색"
@@ -1507,7 +1504,7 @@ function SiteEditor({ site }: { site: SiteOption }) {
   }
 
   return (
-    <details className="management-disclosure">
+    <AnimatedDetails className="management-disclosure">
       <summary>
         <strong>{site.name ?? "이름 없는 병원"}</strong>
         <span>코드 {site.id} · 정보 수정</span>
@@ -1588,7 +1585,7 @@ function SiteEditor({ site }: { site: SiteOption }) {
           </button>
         </div>
       </form>
-    </details>
+    </AnimatedDetails>
   );
 }
 
@@ -1688,30 +1685,29 @@ function AuditRows({
           </button>
         </td>
       </tr>
-      {open && (
-        <tr className="admin-editor-row bg-slate-50/70 dark:bg-white/3">
-          <td
-            colSpan={5}
-            className="p-4"
-          >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <AuditData
-                label="변경 전"
-                value={row.beforeData}
-              />
-              <AuditData
-                label="변경 후"
-                value={row.afterData}
-              />
+      <tr className="admin-editor-row admin-collapse-row bg-slate-50/70 dark:bg-white/3">
+        <td colSpan={5}>
+          <Collapsible open={open} unmountOnClose>
+            <div className="p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <AuditData
+                  label="변경 전"
+                  value={row.beforeData}
+                />
+                <AuditData
+                  label="변경 후"
+                  value={row.afterData}
+                />
+              </div>
+              {row.ipAddress && (
+                <p className="text-text-secondary mt-3 text-xs">
+                  IP {row.ipAddress}
+                </p>
+              )}
             </div>
-            {row.ipAddress && (
-              <p className="text-text-secondary mt-3 text-xs">
-                IP {row.ipAddress}
-              </p>
-            )}
-          </td>
-        </tr>
-      )}
+          </Collapsible>
+        </td>
+      </tr>
     </>
   );
 }

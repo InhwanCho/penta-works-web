@@ -1,4 +1,6 @@
 "use client";
+import Collapsible from "@/components/common/collapsible";
+import AnimatedDetails from "@/components/common/animated-details";
 
 import CompanyAlertSettings, { NotificationSettingsLink } from "./company-alert-settings";
 import { ArrowBackIconMini } from "@/components/icons/arrow-back-icon";
@@ -219,7 +221,7 @@ function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, o
       <div className="alert-inbox-tabs" aria-label="알림 보기">
         {(["unacknowledged", "open", "all"] as const).map(value => <button key={value} type="button" aria-pressed={value === filter} onClick={() => { setFilter(value); setSelecting(false); setSelected([]); }}>{value === "unacknowledged" ? "확인 필요" : value === "open" ? "진행 중" : "전체 기록"}</button>)}
       </div>
-      <details className="alert-inbox-filters">
+      <AnimatedDetails className="alert-inbox-filters">
         <summary>상세 검색{(query || siteId || fromDate || toDate || kind !== "all") ? " · 적용 중" : ""}</summary>
         <div className="alert-inbox-filter-fields">
           <label className="alert-inbox-filter-search">알림 내용<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="검색어 입력" /></label>
@@ -229,7 +231,7 @@ function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, o
           <label>종료일<input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label>
           <button type="button" className="work-secondary" onClick={() => { setQuery(""); setSiteId(""); setKind("all"); setFromDate(""); setToDate(""); }}>검색 조건 초기화</button>
         </div>
-      </details>
+      </AnimatedDetails>
       {total > 0 && <div className="mb-3 flex min-h-11 flex-wrap items-center gap-2">
         <span className="text-sm font-bold">{total}건</span>
         <HelpButton title="알림 확인" message="확인하면 내 확인 필요 목록에서 빠집니다. 문제가 계속되면 24시간 뒤 목록에 다시 표시될 수 있습니다. 회사 공통 카톡 알림은 문제당 한 번 발송됩니다."/>
@@ -438,7 +440,7 @@ function AlertEventRow({
           </button>
         </div>
       </div>
-      {showDelivery && (
+      <Collapsible open={showDelivery} unmountOnClose>
         <div className="received-alert-manage">
           <div className="received-alert-facts">{reference && <span>{reference}</span>}<span>발송 <strong>{deliveryLabel(event.deliveryStatus)}</strong></span>{event.recoveredAt && <span>복구 <strong>{new Date(event.recoveredAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</strong></span>}</div>
           {!recovered && (
@@ -479,11 +481,9 @@ function AlertEventRow({
             </p>
           )}
         </div>
-      )}
-      {showDelivery && (
-        <details className="received-alert-deliveries">
+        <AnimatedDetails className="received-alert-deliveries">
           <summary>발송 내역 · 수신처별 결과</summary>
-          <details className="my-2"><summary className="cursor-pointer text-sm text-text-secondary">발송된 알림 원문</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{event.message}</p></details>
+          <AnimatedDetails className="my-2"><summary className="cursor-pointer text-sm text-text-secondary">발송된 알림 원문</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{event.message}</p></AnimatedDetails>
           {results.isLoading ? (
             <p><CircleLoader size="xs" /></p>
           ) : results.isError ? (
@@ -567,8 +567,8 @@ function AlertEventRow({
             ))
           )}
           {deliveryMessage && <p role="alert">{deliveryMessage}</p>}
-        </details>
-      )}
+        </AnimatedDetails>
+      </Collapsible>
     </article>
   );
 }
