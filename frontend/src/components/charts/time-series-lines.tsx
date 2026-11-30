@@ -294,26 +294,30 @@ export function TimeSeriesLines({
   return (
     <section className="dark:bg-background-dark-card dark:border-background-dark-secondary w-full min-w-0 max-w-full overflow-hidden rounded-lg border bg-white shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)]">
       <div className="dark:border-background-dark-secondary/60 border-b border-border/60 px-4 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 lg:items-center">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:contents">
-            <strong className="text-text-major dark:text-text-dark-primary text-sm font-semibold tracking-tight lg:mr-auto">
-              {title}
-            </strong>
-            {showZoomButton && <button
-              type="button"
-              className="min-h-11 rounded-lg border border-border px-3 text-xs font-semibold lg:order-last lg:shrink-0 text-text-secondary transition-colors hover:bg-[var(--surface-hover)] active:bg-[var(--surface-hover)] disabled:opacity-50 dark:text-text-dark-primary"
-              disabled={!zoomReady}
-              aria-label={`${title} 그래프 ${zoomed ? "축소" : "확대"}`}
-              onClick={toggleZoom}
-            >{zoomed ? "− 축소" : "+ 확대"}</button>}
-            {periodLabel && <span className="rounded-md bg-sky-50 px-2 py-1 text-xs font-bold text-sky-800 dark:bg-sky-950/50 dark:text-sky-200">기간 조회</span>}
+        <div className={showZoomButton ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3" : "min-w-0"}>
+          <div className="min-w-0 space-y-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <strong className="text-text-major dark:text-text-dark-primary text-sm font-semibold tracking-tight">
+                {title}
+              </strong>
+              {periodLabel && <span className="rounded-md bg-sky-50 px-2 py-1 text-xs font-bold text-sky-800 dark:bg-sky-950/50 dark:text-sky-200">기간 조회</span>}
+            </div>
+            {headerExtra}
           </div>
-          {headerExtra}
+          {showZoomButton && <button
+            type="button"
+            className="min-h-11 shrink-0 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary transition-colors hover:bg-[var(--surface-hover)] active:bg-[var(--surface-hover)] disabled:opacity-50 dark:text-text-dark-primary"
+            disabled={!zoomReady}
+            aria-label={`${title} 그래프 ${zoomed ? "축소" : "확대"}`}
+            onClick={toggleZoom}
+          >{zoomed ? "− 축소" : "+ 확대"}</button>}
+        </div>
+        {(zoomed || interactive) && <div className="mt-2 flex flex-wrap items-center gap-2">
           {zoomed && <span className="text-text-secondary dark:text-text-dark-primary/70 text-xs">좌우로 밀어 이동</span>}
           {interactive && <span className="text-text-secondary dark:text-text-dark-primary/50 hidden text-[11px] font-medium sm:inline">
             휠/핀치 확대 · Shift + 드래그 이동
           </span>}
-        </div>
+        </div>}
         {hasEstimates && <p className="mt-2 flex items-center gap-2 text-xs text-text-secondary dark:text-text-dark-primary/70">
           <span aria-hidden="true" className="w-5 border-t-2 border-dashed" style={{ borderColor: estimateColor }} />
           측정 누락 구간 추정값
