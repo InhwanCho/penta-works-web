@@ -101,7 +101,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     }
     setPeriodError("");
   }, [from, to]);
-  const { data, isLoading, isError, error, refetch, isFetching, isPlaceholderData, dataUpdatedAt } = useSiteDetailQuery(
+  const { data, isLoading, error, refetch, isFetching, isPlaceholderData, dataUpdatedAt } = useSiteDetailQuery(
     slug,
     from,
     to,
@@ -237,7 +237,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     );
   }
 
-  if (isError || !data) {
+  if (!data) {
     return (
       <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-4 lg:px-6">
         <div className="rounded-lg border border-red-200 bg-red-50/60 p-4 text-sm font-medium text-red-700 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-300">
@@ -341,7 +341,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         <legend className="sr-only">그래프 조회 조건</legend>
         <p className="site-chart-field-label">조회 기간</p>
         <div role="group" aria-label="빠른 기간 조회" className="site-query-grid mt-3 flex flex-wrap gap-2">
-          {QUICK_PERIODS.map(period=><button key={period.label} type="button" aria-pressed={activePeriod === period.label} disabled={isFetching} onClick={()=>{
+          {QUICK_PERIODS.map(period=><button key={period.label} type="button" aria-pressed={activePeriod === period.label} onClick={()=>{
             const end = new Date();
             const start = quickPeriodStart(end, period);
             setPeriodError("");
@@ -367,11 +367,11 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
           <PeriodDateTimePicker label="시작 일시" name="periodStart" value={periodStart} onChange={setPeriodStart} />
           <PeriodDateTimePicker label="종료 일시" name="periodEnd" value={periodEnd} onChange={setPeriodEnd} />
           <div className="site-period-actions">
-            <button type="submit" disabled={isFetching} className="site-period-submit">
-              {isFetching ? <CircleLoader size="xs" inline /> : <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>}
+            <button type="submit" className="site-period-submit">
+              {isPlaceholderData ? <CircleLoader size="xs" inline /> : <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>}
               <span>기간 조회</span>
             </button>
-            <button type="button" className="site-period-reset" disabled={!periodActive || isFetching} aria-label="기간 해제 · 최신 100건"
+            <button type="button" className="site-period-reset" disabled={!periodActive} aria-label="기간 해제 · 최신 100건"
               onClick={() => router.push(`/sites/${encodeURIComponent(slug)}`, {scroll:false})}>
               <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
               <span>기간 해제</span>

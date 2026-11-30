@@ -185,7 +185,6 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
             key={i.href}
             href={i.href}
             scroll={false}
-            onNavigate={()=>window.dispatchEvent(new CustomEvent("mreyes:menu-navigation",{detail:i.href}))}
             className={active(i.href) || (i.href === "/settings" && path.startsWith("/meetings")) ? "selected" : ""}
             aria-current={active(i.href) || (i.href === "/settings" && path.startsWith("/meetings")) ? "page" : undefined}
           >

@@ -43,7 +43,7 @@ async function fetchSiteDetail(
 
 /**
  * 사이트 상세 시계열 조회 훅.
- * - staleTime 10초 — 짧은 시간 내 재방문 시 캐시 히트
+ * - staleTime 5분 — 짧은 시간 내 재방문 시 캐시 히트
  */
 export function useSiteDetailQuery(slug: string, from: string | null = null, to: string | null = null) {
   return useQuery({
@@ -52,8 +52,8 @@ export function useSiteDetailQuery(slug: string, from: string | null = null, to:
     // Keep the page height and scroll position while changing this hospital's period.
     // Never reuse another hospital's measurements during route changes.
     placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === slug ? previous : undefined,
-    staleTime: 10_000,
-    refetchInterval: 60_000,
+    staleTime: 5 * 60_000,
+    refetchInterval: from && to ? false : 5 * 60_000,
     refetchIntervalInBackground: false,
   });
 }
