@@ -44,9 +44,9 @@ test('six quick periods preserve Korean time and clamp calendar month ends', () 
   const block = source.slice(source.indexOf('const QUICK_PERIODS'), source.indexOf('type ViewMode'));
   const exported = {};
   vm.runInNewContext(ts.transpileModule(block + '\nexport { QUICK_PERIODS, quickPeriodStart };', { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: exported });
-  assert.deepEqual(Array.from(exported.QUICK_PERIODS, p => p.label), ['1주','2주','3주','1달','2달','3달']);
+  assert.deepEqual(Array.from(exported.QUICK_PERIODS, p => p.label), ['3일','1주','2주','3주','1달','2달']);
   const end = new Date('2026-03-31T00:30:00+09:00');
-  const expected = ['2026-03-23T15:30:00.000Z','2026-03-16T15:30:00.000Z','2026-03-09T15:30:00.000Z','2026-02-27T15:30:00.000Z','2026-01-30T15:30:00.000Z','2025-12-30T15:30:00.000Z'];
+  const expected = ['2026-03-27T15:30:00.000Z','2026-03-23T15:30:00.000Z','2026-03-16T15:30:00.000Z','2026-03-09T15:30:00.000Z','2026-02-27T15:30:00.000Z','2026-01-30T15:30:00.000Z'];
   exported.QUICK_PERIODS.forEach((period, index) => assert.equal(exported.quickPeriodStart(end, period).toISOString(), expected[index]));
   assert.equal(exported.quickPeriodStart(new Date('2028-03-31T00:30:00+09:00'), {months:1}).toISOString(), '2028-02-28T15:30:00.000Z');
 });

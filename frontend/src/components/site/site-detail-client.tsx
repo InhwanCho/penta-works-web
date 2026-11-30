@@ -46,10 +46,10 @@ const TimeSeriesLines = dynamic(
 );
 
 const QUICK_PERIODS = [
-  { label: "1주", weeks: 1 }, { label: "2주", weeks: 2 }, { label: "3주", weeks: 3 },
-  { label: "1달", months: 1 }, { label: "2달", months: 2 }, { label: "3달", months: 3 },
+  { label: "3일", days: 3 }, { label: "1주", weeks: 1 }, { label: "2주", weeks: 2 },
+  { label: "3주", weeks: 3 }, { label: "1달", months: 1 }, { label: "2달", months: 2 },
 ];
-function quickPeriodStart(end: Date, period: { weeks?: number; months?: number }) {
+function quickPeriodStart(end: Date, period: { days?: number; weeks?: number; months?: number }) {
   const start = new Date(end.getTime() + 9*60*60*1000);
   if (period.months) {
     const day = start.getUTCDate();
@@ -57,7 +57,7 @@ function quickPeriodStart(end: Date, period: { weeks?: number; months?: number }
     start.setUTCMonth(start.getUTCMonth()-period.months);
     const lastDay = new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
     start.setUTCDate(Math.min(day,lastDay));
-  } else start.setUTCDate(start.getUTCDate() - 7 * (period.weeks ?? 1));
+  } else start.setUTCDate(start.getUTCDate() - (period.days ?? 7 * (period.weeks ?? 1)));
   start.setTime(start.getTime()-9*60*60*1000);
   return start;
 }
