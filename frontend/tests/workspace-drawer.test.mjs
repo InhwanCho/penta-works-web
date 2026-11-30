@@ -46,6 +46,7 @@ test('moving between details resets drawer scroll, while data refreshes preserve
 });
 
 function harness(mobile = true) {
+  let maximized = false;
   const exports = {}, effects = [], overlays = [];
   const document = { body: { style: { overflow: 'auto' } }, activeElement: null };
   class Element { closest() { return null; } }
@@ -56,7 +57,7 @@ function harness(mobile = true) {
     if (name.includes('overlay-navigation')) return { isWorkspaceOverlay: href => /^\/(work(?:\/(?:new|\d+))?|schedule)(?:[?#]|$)/.test(href), openWorkspaceOverlay: href => overlays.push(href) };
     if (name.includes('use-mobile-workspace')) return { useMobileWorkspace: () => mobile };
     if (name === 'react') return {
-      useId: () => 'title', useRef: value => ({ current: value }), useState: value => [value, () => {}], useEffect: fn => effects.push(fn), useLayoutEffect: fn => effects.push(fn),
+      useId: () => 'title', useRef: value => ({ current: value }), useState: value => typeof value === "boolean" ? [maximized, update => { maximized = typeof update === "function" ? update(maximized) : update; }] : [value, () => {}], useEffect: fn => effects.push(fn), useLayoutEffect: fn => effects.push(fn),
     };
     if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
     return {};
@@ -99,15 +100,17 @@ test('downward drag dismisses; upward, short and cancelled gestures preserve the
 });
 test('backdrop and Escape close while clicks inside the drawer do not', () => {
   const h = harness(), drawer = h.mount(), props = drawer.tree.props;
-  const click = (x, y) => props.onClick({ target: drawer.dialog, currentTarget: drawer.dialog, clientX: x, clientY: y });
+  const click = (x, y) => {
+    const event = { button: 0, target: drawer.dialog, currentTarget: drawer.dialog, clientX: x, clientY: y };
+    props.onPointerDownCapture(event); props.onClick(event);
+  };
   click(20, 400); assert.equal(drawer.count(), 0);
   click(20, 200); assert.equal(drawer.count(), 1);
   props.onCancel({ target: {}, currentTarget: drawer.dialog }); assert.equal(drawer.count(), 1);
-  props.onCancel({ target: drawer.dialog, currentTarget: drawer.dialog, preventDefault() {}, stopPropagation() {} });
-  assert.equal(drawer.count(), 2);
+  props.onCancel({ target: drawer.dialog, currentTarget: drawer.dialog, preventDefault() {}, stopPropagation() {} }); assert.equal(drawer.count(), 2);
   drawer.cleanup();
 });
-test('workspace links open stacked overlays while site details reuse the drawer and modified clicks navigate', () => {
+test('workspace links open stacked overlays while site details and modified clicks navigate', () => {
   const h = harness(), drawer = h.mount();
   const click = (href, extra = {}) => {
     const target = new h.Element();
@@ -117,12 +120,12 @@ test('workspace links open stacked overlays while site details reuse the drawer 
     return prevented;
   };
   assert.equal(click('/work/7'), true);
-  assert.equal(click('/sites/001#inspection-plan'), true);
+  assert.equal(click('/sites/001#inspection-plan'), false);
   assert.equal(click('/schedule?date=2026-10-26#schedule-1'), true);
   assert.equal(click('/work/new?date=2026-10-26'), true);
   assert.equal(click('/schedule?date=2026-10-26&edit=1'), true);
   assert.equal(click('/work/7', { ctrlKey: true }), false);
-  assert.equal(drawer.opened.length, 1);
+  assert.equal(drawer.opened.length, 0);
   assert.equal(h.overlays.length, 4);
   drawer.cleanup();
 });
@@ -174,4 +177,53 @@ test('the mobile body supports downward pull dismissal while preserving scrollin
  emit('touchstart',event(30,400,3000));emit('touchmove',event(30,480,3200));emit('touchend',event(30,480,3400));
  assert.equal(drawer.count(),1);
  drawer.cleanup();assert.equal(drawer.listeners.size,0);
+});
+
+
+test('desktop only dismisses clicks that start and finish outside the modal', () => {
+  const h = harness(false), drawer = h.mount(), props = drawer.tree.props;
+  const event = (y, extra = {}) => ({ button: 0, target: drawer.dialog, currentTarget: drawer.dialog, clientX: 20, clientY: y, ...extra });
+  // Native dialog retargets an inside-to-outside drag click to the dialog itself.
+  props.onPointerDownCapture(event(400, { target: new h.Element() })); props.onClick(event(200));
+  assert.equal(drawer.count(), 0);
+  props.onPointerDownCapture(event(400)); props.onClick(event(200));
+  assert.equal(drawer.count(), 0);
+  props.onPointerDownCapture(event(200)); props.onClick(event(400));
+  assert.equal(drawer.count(), 0);
+  props.onPointerDownCapture(event(200)); props.onPointerCancelCapture(); props.onClick(event(200));
+  assert.equal(drawer.count(), 0);
+  props.onPointerDownCapture(event(200, { button: 2 })); props.onClick(event(200));
+  assert.equal(drawer.count(), 0);
+  props.onPointerDownCapture(event(200)); props.onClick(event(200));
+  assert.equal(drawer.count(), 1);
+  props.onClick(event(200)); assert.equal(drawer.count(), 1);
+  props.onCancel({ target: drawer.dialog, currentTarget: drawer.dialog, preventDefault() {}, stopPropagation() {} }); assert.equal(drawer.count(), 2);
+  drawer.tree.props.children[1].props.children.at(-1).props.onClick();
+  assert.equal(drawer.count(), 3);
+  drawer.cleanup();
+});
+
+test('mobile maximize button sits before close, toggles full viewport mode and disables swipe dismissal', () => {
+  const h = harness(), drawer = h.mount();
+  const maximize = drawer.tree.props.children[1].props.children.at(-2);
+  assert.equal(maximize.props['aria-label'], '화면 최대화');
+  assert.equal(maximize.props['aria-pressed'], false);
+  maximize.props.onClick(); drawer.cleanup();
+  const full = h.mount(true);
+  assert.match(full.tree.props.className, /workspace-drawer-maximized/);
+  const restore = full.tree.props.children[1].props.children.at(-2);
+  assert.equal(restore.props['aria-label'], '화면 축소');
+  assert.equal(restore.props['aria-pressed'], true);
+  assert.equal(full.listeners.size, 0);
+  const grip = full.tree.props.children[0].props;
+  const event = y => ({ pointerId: 1, clientY: y, target: new h.Element(), currentTarget: { setPointerCapture() {} } });
+  grip.onPointerDown(event(100)); grip.onPointerUp(event(220));
+  assert.equal(full.count(), 0);
+  restore.props.onClick(); full.cleanup();
+  const restored = h.mount();
+  assert.doesNotMatch(restored.tree.props.className, /workspace-drawer-maximized/);
+  restored.cleanup();
+  const desktop = harness(false).mount();
+  assert.equal(desktop.tree.props.children[1].props.children.at(-2), false);
+  desktop.cleanup();
 });

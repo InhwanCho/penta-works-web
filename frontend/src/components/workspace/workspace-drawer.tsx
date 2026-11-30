@@ -1,7 +1,7 @@
 "use client";
 
 import XIcon from "@/components/icons/x-icon";
-import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode, type PointerEvent, type MouseEvent } from "react";
 
 import { isWorkspaceOverlay, openWorkspaceOverlay } from "./overlay-navigation";
 import { useMobileWorkspace } from "@/hooks/use-mobile-workspace";
@@ -23,6 +23,8 @@ export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, 
   const ref = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const suppressClick = useRef(false);
+  const backdropPress = useRef(false);
+  const [maximized, setMaximized] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const titleId = useId();
@@ -60,8 +62,8 @@ export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, 
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        dialog.style.setProperty("--drawer-viewport-top", `${viewport.offsetTop + viewport.height * 0.15}px`);
-        dialog.style.setProperty("--drawer-viewport-height", `${Math.max(0, viewport.height * 0.85)}px`);
+        dialog.style.setProperty("--drawer-viewport-top", `${viewport.offsetTop + viewport.height * (maximized ? 0 : 0.15)}px`);
+        dialog.style.setProperty("--drawer-viewport-height", `${Math.max(0, viewport.height * (maximized ? 1 : 0.85))}px`);
       });
     };
     measure();
@@ -74,10 +76,10 @@ export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, 
       dialog.style.removeProperty("--drawer-viewport-top");
       dialog.style.removeProperty("--drawer-viewport-height");
     };
-  }, [mobile]);
+  }, [mobile, maximized]);
   useEffect(() => {
     const content = contentRef.current;
-    if (!mobile || !content) return;
+    if (!mobile || maximized || !content) return;
     let start: { id: number; x: number; y: number; at: number; dragging: boolean } | null = null;
     const reset = () => { start = null; setOffset(0); };
     const touchStart = (event: TouchEvent) => {
@@ -126,10 +128,10 @@ export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, 
       content.removeEventListener("touchend", touchEnd);
       content.removeEventListener("touchcancel", reset);
     };
-  }, [mobile]);
+  }, [mobile, maximized]);
   const dragHandlers = {
     onPointerDown(event: PointerEvent<HTMLDivElement | HTMLElement>) {
-      if (!mobile) return;
+      if (!mobile || maximized) return;
       if (event.target instanceof Element && event.target.closest("button")) return;
       gesture.current = { id: event.pointerId, y: event.clientY, at: event.timeStamp };
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -147,7 +149,12 @@ export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, 
     },
     onPointerCancel() { gesture.current = null; setOffset(0); },
   };
-  return <dialog ref={ref} className={`work-day-dialog ${mobile ? "workspace-drawer" : "workspace-desktop-dialog"} ${className}`} aria-labelledby={titleId} tabIndex={-1} data-ptr-ignore
+  const isBackdrop = (event: PointerEvent<HTMLDialogElement> | MouseEvent<HTMLDialogElement>) => {
+    if (event.target !== event.currentTarget) return false;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
+  };
+  return <dialog ref={ref} className={`work-day-dialog ${mobile ? "workspace-drawer" : "workspace-desktop-dialog"}${mobile && maximized ? " workspace-drawer-maximized" : ""} ${className}`} aria-labelledby={titleId} tabIndex={-1} data-ptr-ignore
     style={{ transform: offset ? `translateY(${offset}px)` : undefined }}
     onCancel={event => {
       if (event.target !== event.currentTarget) return;
@@ -155,15 +162,23 @@ export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, 
       event.stopPropagation();
       onClose();
     }}
+    onPointerDownCapture={event => { backdropPress.current = event.button === 0 && isBackdrop(event); }}
+    onPointerCancelCapture={() => { backdropPress.current = false; }}
     onClick={event => {
-      if (event.target !== event.currentTarget) return;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
+      const startedOutside = backdropPress.current;
+      backdropPress.current = false;
+      if (startedOutside && isBackdrop(event)) onClose();
     }}>
-    <div className={`workspace-drawer-grip${mobile ? "" : " hidden"}`} {...dragHandlers}><span /></div>
+    <div className={`workspace-drawer-grip${mobile && !maximized ? "" : " hidden"}`} {...dragHandlers}><span /></div>
     <header {...dragHandlers}>
       {onBack && <button type="button" className="drawer-back" onClick={onBack} aria-label="이전 상세로">← 뒤로</button>}
       <h2 id={titleId}>{title}</h2>
+      {mobile && <button type="button" className="day-close drawer-maximize" aria-label={maximized ? "화면 축소" : "화면 최대화"} aria-pressed={maximized}
+        onClick={() => { gesture.current = null; setOffset(0); setMaximized(value => !value); }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={maximized ? "M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5" : "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"} />
+        </svg>
+      </button>}
       <button type="button" className="x-icon-button day-close" onClick={onClose} aria-label={`${title} 닫기`}><XIcon className="size-5" /></button>
     </header>
     <div ref={contentRef} className={mobile ? "workspace-drawer-content" : `workspace-dialog-content${className ? "" : " work-day-body"}`} onClickCapture={event => {
