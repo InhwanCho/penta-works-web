@@ -11,6 +11,8 @@ import {
   Tooltip,
   type ChartData,
   type ChartOptions,
+  type ChartType,
+  type Plugin,
 } from "chart.js";
 import React from "react";
 import { Line } from "react-chartjs-2";
@@ -25,6 +27,55 @@ ChartJS.register(
   Legend,
   Filler,
 );
+
+type MidnightOptions = { positions: number[]; color: string };
+declare module "chart.js" {
+  interface PluginOptionsByType<TType extends ChartType> {
+    midnightGuides?: MidnightOptions;
+  }
+}
+
+function midnightPositions(times: (number | undefined)[]) {
+  const day = 86_400_000;
+  const offset = 9 * 3_600_000;
+  const positions: number[] = [];
+  let previous: { time: number; index: number } | undefined;
+  times.forEach((time, index) => {
+    if (time === undefined || !Number.isFinite(time)) return;
+    if (previous && time > previous.time) {
+      const next = (Math.floor((previous.time + offset) / day) + 1) * day - offset;
+      for (let midnight = next; midnight <= time; midnight += day) {
+        positions.push(previous.index + (index - previous.index) * (midnight - previous.time) / (time - previous.time));
+      }
+    } else if (!previous && (time + offset) % day === 0) {
+      positions.push(index);
+    }
+    previous = { time, index };
+  });
+  return positions;
+}
+
+const midnightGuides: Plugin<"line", MidnightOptions> = {
+  id: "midnightGuides",
+  beforeDatasetsDraw({ ctx, chartArea, scales }, _args, options) {
+    if (!options.positions.length) return;
+    const x = scales.x;
+    ctx.save();
+    ctx.strokeStyle = options.color;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    for (const position of options.positions) {
+      if (position < x.min || position > x.max) continue;
+      const left = Math.floor(position);
+      const pixel = x.getPixelForValue(left) + (position - left) * (x.getPixelForValue(left + 1) - x.getPixelForValue(left));
+      ctx.moveTo(pixel, chartArea.top);
+      ctx.lineTo(pixel, chartArea.bottom);
+    }
+    ctx.stroke();
+    ctx.restore();
+  },
+};
 
 let zoomRegistered = false;
 
@@ -113,6 +164,7 @@ export function TimeSeriesLines({
   height = 280,
   interactive = true,
   zoomControls = false,
+  showMidnightGuides = false,
   periodLabel,
   headerExtra,
 }: {
@@ -122,6 +174,7 @@ export function TimeSeriesLines({
   height?: number;
   interactive?: boolean;
   zoomControls?: boolean;
+  showMidnightGuides?: boolean;
   periodLabel?: string;
   headerExtra?: React.ReactNode;
 }) {
@@ -181,7 +234,10 @@ export function TimeSeriesLines({
         label: s.name,
         data: displayed,
         borderWidth: 2,
-        pointRadius: 0,
+        pointRadius: ({ dataIndex }) => estimated.has(dataIndex) ? 0 : 2.5,
+        pointBackgroundColor: dark ? "#fbbf24" : "#a84300",
+        pointBorderColor: dark ? "#1e293b" : "#ffffff",
+        pointBorderWidth: 1,
         pointHoverRadius: 4,
         pointHitRadius: 12,
         tension: estimated.size ? 0 : 0.25,
@@ -203,6 +259,7 @@ export function TimeSeriesLines({
     maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
     plugins: {
+      midnightGuides: { positions: showMidnightGuides ? midnightPositions(times) : [], color: dark ? "#fb7185" : "#dc2626" },
       legend: {
         display: series.length > 1,
         labels: {
@@ -332,6 +389,7 @@ export function TimeSeriesLines({
         className="w-full min-w-0 max-w-full overflow-hidden px-2 py-3"
       >
         <Line
+          plugins={[midnightGuides]}
           data={data}
           options={options}
           role="img"
