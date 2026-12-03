@@ -62,8 +62,9 @@ const midnightGuides: Plugin<"line", MidnightOptions> = {
     const x = scales.x;
     const visible = options.positions.filter(position => position >= x.min && position <= x.max);
     if (!visible.length) return;
+    const showEveryMidnight = visible.length <= 7;
     const limit = Math.max(1, Math.min(5, Math.floor(chartArea.width / 80)));
-    const minimumStep = Math.ceil(visible.length / limit);
+    const minimumStep = showEveryMidnight ? 1 : Math.ceil(visible.length / limit);
     const step = [1, 2, 3, 7, 14, 28].find(days => days >= minimumStep) ?? Math.ceil(minimumStep / 7) * 7;
     const first = options.positions.indexOf(visible[0]);
     let lastPixel = -Infinity;
@@ -76,7 +77,7 @@ const midnightGuides: Plugin<"line", MidnightOptions> = {
       const position = visible[i];
       const left = Math.floor(position);
       const pixel = x.getPixelForValue(left) + (position - left) * (x.getPixelForValue(left + 1) - x.getPixelForValue(left));
-      if (pixel - lastPixel < 60) continue;
+      if (!showEveryMidnight && pixel - lastPixel < 60) continue;
       lastPixel = pixel;
       ctx.moveTo(pixel, chartArea.top);
       ctx.lineTo(pixel, chartArea.bottom);
@@ -268,7 +269,7 @@ export function TimeSeriesLines({
     maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
     plugins: {
-      midnightGuides: { positions: showMidnightGuides ? midnightPositions(times) : [], color: dark ? "rgba(251, 113, 133, 0.38)" : "rgba(220, 38, 38, 0.3)" },
+      midnightGuides: { positions: showMidnightGuides ? midnightPositions(times) : [], color: dark ? "rgba(251, 113, 133, 0.48)" : "rgba(220, 38, 38, 0.4)" },
       legend: {
         display: series.length > 1,
         labels: {
