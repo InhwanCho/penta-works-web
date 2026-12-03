@@ -1,4 +1,5 @@
 "use client";
+import AddressField from "@/components/common/address-field";
 import Collapsible from "@/components/common/collapsible";
 import AnimatedDetails from "@/components/common/animated-details";
 
@@ -1537,15 +1538,8 @@ function SiteEditor({ site }: { site: SiteOption }) {
               onChange={(event) => setTimezone(event.target.value)}
             />
           </label>
-          <label className="text-text-secondary text-xs font-bold sm:col-span-2">
-            주소
-            <input
-              className={`${INPUT} mt-1.5`}
-              maxLength={255}
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-            />
-          </label>
+          <AddressField value={address} onChange={setAddress} inputClassName={INPUT}
+            className="text-text-secondary text-xs font-bold sm:col-span-2" />
           <label className="text-text-secondary text-xs font-bold">
             담당자
             <input

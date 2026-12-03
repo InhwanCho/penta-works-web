@@ -1,5 +1,6 @@
 "use client";
 
+import AddressField from "@/components/common/address-field";
 import XIcon from "@/components/icons/x-icon";
 import { closeOnDialogBackdrop } from "@/lib/dialog-backdrop";
 
@@ -60,14 +61,14 @@ function HospitalForm({profile,options,onClose}:{profile?: Profile;options: Opti
   const qc=useQueryClient(),router=useRouter();
   const [form,setForm]=useState({name:profile?.name || "",address:profile?.address || "",contactName:profile?.contactName || "",contactPhone:profile?.contactPhone || "",notes:profile?.notes || "",model:"",serialNumber:"",monitoringSiteId:profile?.monitoringSiteId || "",userIds:profile?.userIds || [],revision:profile?.revision ?? 0});
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
-  const field=(key:"name"|"address"|"contactName"|"contactPhone"|"model"|"serialNumber",label:string,max:number)=><label>{label}<input className="work-input" required={key==="name"} maxLength={max} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>;
+  const field=(key:"name"|"contactName"|"contactPhone"|"model"|"serialNumber",label:string,max:number)=><label>{label}<input className="work-input" required={key==="name"} maxLength={max} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>;
   async function save(e:FormEvent){e.preventDefault();setBusy(true);setError("");try{
     const result=await apiFetch<Profile>(profile?`/workspace/hospitals/${encodeURIComponent(profile.siteId)}`:"/workspace/hospitals",{method:profile?"PUT":"POST",body:JSON.stringify(form)});
     await Promise.all(["hospital-profile","hospital-management-options","workspace-hospital-directory","workspace-sites","siteDetail","workspace-assets"].map(key=>qc.invalidateQueries({queryKey:[key]})));
     onClose();if(!profile)router.push(`/sites/${encodeURIComponent(result.siteId)}`);
   }catch(e){setError(errorText(e));}finally{setBusy(false);}}
   return <form onSubmit={save} className="hospital-management-body work-form"><fieldset disabled={busy} className="hospital-management-fields">
-    {field("name","병원명 *",120)}{field("address","주소",255)}
+    {field("name","병원명 *",120)}<AddressField value={form.address} onChange={address=>setForm(current=>({...current,address}))} inputClassName="work-input" />
     <div className="work-form-row">{field("contactName","병원 연락 담당자",80)}{field("contactPhone","연락처",30)}</div>
     <label>메모<AutoTextarea className="work-input" rows={3} maxLength={10000} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label>
     {!profile && <div className="work-form-row">{field("model","MRI 모델 (선택)",200)}{field("serialNumber","MRI 시리얼 번호 (선택)",200)}</div>}
