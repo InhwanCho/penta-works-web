@@ -121,14 +121,18 @@ public class AdminAccountController {
     public record UserSummary(long id, String email, String name, String phone, String role, String status,
                               Instant lastLoginAt, Instant createdAt, List<String> siteIds) {}
     public record CreateSiteRequest(@NotBlank String id, @NotBlank String name, String address,
-                                    String contactName, String contactPhone, String timezone) {}
+                                    String contactName, String contactPhone, String timezone, String addressDetail) {
+        public CreateSiteRequest(String id, String name, String address, String contactName, String contactPhone, String timezone) {
+            this(id, name, address, contactName, contactPhone, timezone, null);
+        }
+    }
     public record UpdateSiteRequest(@NotBlank String name, String address, String contactName,
-                                    String contactPhone, String timezone) {}
+                                    String contactPhone, String timezone, String addressDetail) {}
     public record UpdateSiteVisibilityRequest(@jakarta.validation.constraints.NotNull Boolean visible) {}
     public record CompanySummary(long id, String code, String name) {}
     public record SiteOption(String id, String name, String address, String contactName,
                              String contactPhone, String timezone, long companyId,
-                             String companyCode, String companyName, boolean dashboardVisible) {}
+                             String companyCode, String companyName, boolean dashboardVisible, String baseAddress, String addressDetail) {}
     public record InvitationSummary(String id, String email, String name, String phone, String role,
                                     Instant expiresAt, Instant createdAt, List<String> siteIds) {}
     public record InvitationCreated(String id, String token, String email, Instant expiresAt,

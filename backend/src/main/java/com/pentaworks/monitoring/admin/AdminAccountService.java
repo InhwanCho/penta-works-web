@@ -25,6 +25,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import com.pentaworks.monitoring.site.HospitalAddresses;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,6 +46,8 @@ public class AdminAccountService {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.pentaworks.monitoring.privacy.PrivacyDeletionJournal deletionJournal;
+    @org.springframework.beans.factory.annotation.Autowired
+    private HospitalAddresses addresses;
     private final JdbcTemplate jdbcTemplate;
     private final SecureTokens secureTokens;
     private final AuditService audit;
@@ -90,7 +93,7 @@ public class AdminAccountService {
     public List<SiteOption> sites(CurrentUser actor) {
         requireAdmin(actor);
         return jdbcTemplate.query("""
-            SELECT cs.site_id,cs.is_dashboard_visible,s.name,p.address,p.contact_name,p.contact_phone,
+            SELECT cs.site_id,cs.is_dashboard_visible,s.name,p.address,p.contact_name,p.contact_phone,p.base_address,p.address_detail,
                    COALESCE(p.timezone,'Asia/Seoul') AS timezone,
                    c.id AS company_id,c.code AS company_code,c.name AS company_name
               FROM company_site cs
@@ -101,7 +104,7 @@ public class AdminAccountService {
             """, (rs, row) -> new SiteOption(rs.getString("site_id"), rs.getString("name"),
                 rs.getString("address"), rs.getString("contact_name"), rs.getString("contact_phone"),
                 rs.getString("timezone"), rs.getLong("company_id"), rs.getString("company_code"),
-                rs.getString("company_name"), rs.getBoolean("is_dashboard_visible")), actor.companyId());
+                rs.getString("company_name"), rs.getBoolean("is_dashboard_visible"), rs.getString("base_address"), rs.getString("address_detail")), actor.companyId());
     }
 
     @Transactional
@@ -118,13 +121,15 @@ public class AdminAccountService {
             request.contactPhone(), request.timezone());
         Integer existing = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM site WHERE site=?", Integer.class, siteId);
         if (existing != null && existing > 0) throw new ConflictException("이미 등록된 병원 코드입니다.");
+        var address = fields.address() == null ? null : addresses.forSave(siteId, fields.address(), request.addressDetail());
         jdbcTemplate.update("INSERT INTO site (site,name) VALUES (?,?)", siteId, fields.name());
         jdbcTemplate.update("INSERT INTO company_site (company_id,site_id) VALUES (?,?)", actor.companyId(), siteId);
         jdbcTemplate.update("""
             INSERT INTO site_profile
                 (site_id,display_name,address,contact_name,contact_phone,timezone,created_at,updated_at)
             VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
-            """, siteId, fields.name(), fields.address(), fields.contactName(), fields.contactPhone(), fields.timezone());
+            """, siteId, fields.name(), address == null ? null : address.display(), fields.contactName(), fields.contactPhone(), fields.timezone());
+        if (address != null) addresses.saveCoordinates(siteId, address);
         audit.record(actor, "SITE_CREATED", "SITE", siteId,
             Map.of("name", fields.name(), "timezone", fields.timezone()));
         dashboard.invalidateCache();
@@ -137,8 +142,9 @@ public class AdminAccountService {
         requireManagedSite(actor, siteId);
         SiteFields fields = validateSiteFields(request.name(), request.address(), request.contactName(),
             request.contactPhone(), request.timezone());
-        jdbcTemplate.update("UPDATE site SET name=? WHERE site=?", fields.name(), siteId);
         if(workspaceEnabled)jdbcTemplate.update("UPDATE workspace_hospital SET name=?,revision=revision+1 WHERE company_id=? AND (site_id=? OR monitoring_site_id=?)",fields.name(),actor.companyId(),siteId,siteId);
+        var address = addresses.forSave(siteId, fields.address(), request.addressDetail());
+        jdbcTemplate.update("UPDATE site SET name=? WHERE site=?", fields.name(), siteId);
         jdbcTemplate.update("""
             INSERT INTO site_profile
                 (site_id,display_name,address,contact_name,contact_phone,timezone,created_at,updated_at)
@@ -146,7 +152,8 @@ public class AdminAccountService {
             ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),address=VALUES(address),
                 contact_name=VALUES(contact_name),contact_phone=VALUES(contact_phone),
                 timezone=VALUES(timezone),updated_at=CURRENT_TIMESTAMP(6)
-            """, siteId, fields.name(), fields.address(), fields.contactName(), fields.contactPhone(), fields.timezone());
+            """, siteId, fields.name(), address == null ? null : address.display(), fields.contactName(), fields.contactPhone(), fields.timezone());
+        addresses.saveCoordinates(siteId, address);
         audit.record(actor, "SITE_UPDATED", "SITE", siteId,
             Map.of("name", fields.name(), "timezone", fields.timezone()));
         dashboard.invalidateCache();

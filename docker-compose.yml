@@ -23,6 +23,9 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
+      JUSO_ADDRESS_KEY: ${JUSO_ADDRESS_KEY:-}
+      JUSO_COORDINATE_KEY: ${JUSO_COORDINATE_KEY:-}
+      JUSO_BACKFILL_ENABLED: ${JUSO_BACKFILL_ENABLED:-false}
       WORKSPACE_PHOTOS_DIRECTORY: /app/data/workspace-photos
       PRIVACY_JOURNAL_DIRECTORY: /app/privacy-journal
       DB_URL: ${DEV_DB_URL:?DEV_DB_URL must point to the isolated development database}

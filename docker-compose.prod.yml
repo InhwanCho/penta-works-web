@@ -3,6 +3,9 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
+      JUSO_ADDRESS_KEY: ${JUSO_ADDRESS_KEY:-}
+      JUSO_COORDINATE_KEY: ${JUSO_COORDINATE_KEY:-}
+      JUSO_BACKFILL_ENABLED: ${JUSO_BACKFILL_ENABLED:-false}
       DB_URL: jdbc:mariadb://database:3306/pentaworks_mri_db
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}

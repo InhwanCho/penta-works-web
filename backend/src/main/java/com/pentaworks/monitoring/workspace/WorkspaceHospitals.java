@@ -6,6 +6,7 @@ import com.pentaworks.monitoring.admin.AuditService;
 import com.pentaworks.monitoring.common.*;
 import com.pentaworks.monitoring.dashboard.DashboardService;
 import com.pentaworks.monitoring.site.SiteService;
+import com.pentaworks.monitoring.site.HospitalAddresses;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,12 +19,13 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(name="app.workspace.enabled",havingValue="true")
 public class WorkspaceHospitals {
     private final JdbcTemplate db;
+    private final HospitalAddresses addresses;
     private final CurrentUserService users;
     private final AuditService audit;
     private final DashboardService dashboard;
     private final org.springframework.context.ApplicationEventPublisher changes;
-    public WorkspaceHospitals(JdbcTemplate db,CurrentUserService users,AuditService audit,DashboardService dashboard,org.springframework.context.ApplicationEventPublisher changes) {this.db=db;this.users=users;this.audit=audit;this.dashboard=dashboard;this.changes=changes;}
-    public record Input(String name,String address,String contactName,String contactPhone,String notes,String model,String serialNumber,String monitoringSiteId,List<Long> userIds,Integer revision) {}
+    public WorkspaceHospitals(JdbcTemplate db,CurrentUserService users,AuditService audit,DashboardService dashboard,org.springframework.context.ApplicationEventPublisher changes,HospitalAddresses addresses) {this.addresses=addresses;this.db=db;this.users=users;this.audit=audit;this.dashboard=dashboard;this.changes=changes;}
+    public record Input(String name,String address,String contactName,String contactPhone,String notes,String model,String serialNumber,String monitoringSiteId,List<Long> userIds,Integer revision,String addressDetail) {}
     private String text(String value,int max,String field) {
         String s=value==null?"":value.trim();if(s.length()>max)throw new BadRequestException(field+" 입력 길이를 확인해주세요.");return s;
     }
@@ -63,6 +65,7 @@ public class WorkspaceHospitals {
         var u=users.require(auth);String sid=SiteService.normalizeSiteId(siteId);users.requireSiteAccess(u,sid);
         var rows=db.queryForList("""
             SELECT s.site siteId,COALESCE(h.name,s.name) name,COALESCE(NULLIF(p.address,''),NULLIF(JSON_UNQUOTE(JSON_EXTRACT(o.response_json,'$.site.address')),'null'),'') address,
+              p.base_address baseAddress,p.address_detail addressDetail,p.latitude,p.longitude,
               COALESCE(p.contact_name,'') contactName,COALESCE(p.contact_phone,'') contactPhone,
               h.id hospitalId,h.monitoring_site_id monitoringSiteId,COALESCE(h.notes,'') notes,COALESCE(h.revision,0) revision,
               cs.is_dashboard_visible dashboardVisible
@@ -121,8 +124,10 @@ public class WorkspaceHospitals {
         }
         if(i.userIds()==null||new HashSet<>(i.userIds()).size()!=i.userIds().size()||i.userIds().size()>500)throw new BadRequestException("접근할 직원을 확인해주세요.");
         for(Long id:i.userIds())if(id==null||!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM app_user WHERE id=? AND company_id=? AND role='USER' AND status='ACTIVE')",Boolean.class,id,u.companyId())))throw new BadRequestException("회사 내 사용 가능한 직원을 선택해주세요.");
+        var address=addresses.forSave(sid,i.address(),i.addressDetail());
         db.update("UPDATE site SET name=? WHERE site=?",legacyName(i.name()),sid);
-        db.update("INSERT INTO site_profile(site_id,display_name,address,contact_name,contact_phone) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),address=VALUES(address),contact_name=VALUES(contact_name),contact_phone=VALUES(contact_phone)",sid,i.name().trim(),text(i.address(),255,"주소"),text(i.contactName(),80,"연락 담당자"),text(i.contactPhone(),30,"연락처"));
+        db.update("INSERT INTO site_profile(site_id,display_name,address,contact_name,contact_phone) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),address=VALUES(address),contact_name=VALUES(contact_name),contact_phone=VALUES(contact_phone)",sid,i.name().trim(),address==null?null:address.display(),text(i.contactName(),80,"연락 담당자"),text(i.contactPhone(),30,"연락처"));
+        addresses.saveCoordinates(sid,address);
         try {
             db.update("UPDATE workspace_hospital SET name=?,notes=?,monitoring_site_id=?,revision=revision+1 WHERE company_id=? AND site_id=?",i.name().trim(),text(i.notes(),10000,"메모"),monitoring,u.companyId(),sid);
         } catch(org.springframework.dao.DuplicateKeyException e) {throw new ConflictException("다른 병원이 먼저 연결한 수집 사이트입니다. 다시 선택해주세요.");}

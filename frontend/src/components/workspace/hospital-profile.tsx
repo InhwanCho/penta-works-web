@@ -15,7 +15,7 @@ import { useAuth } from "@/components/provider/auth-provider";
 import { apiFetch } from "@/lib/api";
 import { errorText } from "./workspace-data";
 
-type Profile = { siteId: string; hospitalId: number | null; name: string; address: string; contactName: string; contactPhone: string; notes: string; revision: number; userIds?: number[]; monitoringSiteId: string | null; monitoringConnected: boolean };
+type Profile = { siteId: string; hospitalId: number | null; name: string; address: string; baseAddress?: string | null; addressDetail?: string | null; contactName: string; contactPhone: string; notes: string; revision: number; userIds?: number[]; monitoringSiteId: string | null; monitoringConnected: boolean };
 type Options = { members: { id: number; name: string; email: string }[]; monitoringSites: { siteId: string; name: string }[] };
 export function useHospitalProfile(siteId: string) {
   const { session } = useAuth();
@@ -59,7 +59,7 @@ function HospitalFormDialog({siteId,onClose}: {siteId?: string; onClose: () => v
 }
 function HospitalForm({profile,options,onClose}:{profile?: Profile;options: Options;onClose:()=>void}) {
   const qc=useQueryClient(),router=useRouter();
-  const [form,setForm]=useState({name:profile?.name || "",address:profile?.address || "",contactName:profile?.contactName || "",contactPhone:profile?.contactPhone || "",notes:profile?.notes || "",model:"",serialNumber:"",monitoringSiteId:profile?.monitoringSiteId || "",userIds:profile?.userIds || [],revision:profile?.revision ?? 0});
+  const [form,setForm]=useState({name:profile?.name || "",address:profile?.baseAddress ?? profile?.address ?? "",addressDetail:profile?.addressDetail ?? "",contactName:profile?.contactName || "",contactPhone:profile?.contactPhone || "",notes:profile?.notes || "",model:"",serialNumber:"",monitoringSiteId:profile?.monitoringSiteId || "",userIds:profile?.userIds || [],revision:profile?.revision ?? 0});
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const field=(key:"name"|"contactName"|"contactPhone"|"model"|"serialNumber",label:string,max:number)=><label>{label}<input className="work-input" required={key==="name"} maxLength={max} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>;
   async function save(e:FormEvent){e.preventDefault();setBusy(true);setError("");try{
@@ -68,7 +68,7 @@ function HospitalForm({profile,options,onClose}:{profile?: Profile;options: Opti
     onClose();if(!profile)router.push(`/sites/${encodeURIComponent(result.siteId)}`);
   }catch(e){setError(errorText(e));}finally{setBusy(false);}}
   return <form onSubmit={save} className="hospital-management-body work-form"><fieldset disabled={busy} className="hospital-management-fields">
-    {field("name","병원명 *",120)}<AddressField value={form.address} onChange={address=>setForm(current=>({...current,address}))} inputClassName="work-input" />
+    {field("name","병원명 *",120)}<AddressField value={form.address} onChange={address=>setForm(current=>({...current,address}))} detail={form.addressDetail} onDetailChange={addressDetail=>setForm(current=>({...current,addressDetail}))} inputClassName="work-input" />
     <div className="work-form-row">{field("contactName","병원 연락 담당자",80)}{field("contactPhone","연락처",30)}</div>
     <label>메모<AutoTextarea className="work-input" rows={3} maxLength={10000} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label>
     {!profile && <div className="work-form-row">{field("model","MRI 모델 (선택)",200)}{field("serialNumber","MRI 시리얼 번호 (선택)",200)}</div>}
