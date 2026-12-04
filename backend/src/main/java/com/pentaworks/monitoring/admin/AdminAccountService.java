@@ -121,7 +121,7 @@ public class AdminAccountService {
             request.contactPhone(), request.timezone());
         Integer existing = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM site WHERE site=?", Integer.class, siteId);
         if (existing != null && existing > 0) throw new ConflictException("이미 등록된 병원 코드입니다.");
-        var address = fields.address() == null ? null : addresses.forSave(siteId, fields.address(), request.addressDetail());
+        var address = fields.address() == null ? null : addresses.forSave(siteId, fields.address(), request.addressDetail(), request.addressCodes());
         jdbcTemplate.update("INSERT INTO site (site,name) VALUES (?,?)", siteId, fields.name());
         jdbcTemplate.update("INSERT INTO company_site (company_id,site_id) VALUES (?,?)", actor.companyId(), siteId);
         jdbcTemplate.update("""
@@ -143,7 +143,7 @@ public class AdminAccountService {
         SiteFields fields = validateSiteFields(request.name(), request.address(), request.contactName(),
             request.contactPhone(), request.timezone());
         if(workspaceEnabled)jdbcTemplate.update("UPDATE workspace_hospital SET name=?,revision=revision+1 WHERE company_id=? AND (site_id=? OR monitoring_site_id=?)",fields.name(),actor.companyId(),siteId,siteId);
-        var address = addresses.forSave(siteId, fields.address(), request.addressDetail());
+        var address = addresses.forSave(siteId, fields.address(), request.addressDetail(), request.addressCodes());
         jdbcTemplate.update("UPDATE site SET name=? WHERE site=?", fields.name(), siteId);
         jdbcTemplate.update("""
             INSERT INTO site_profile

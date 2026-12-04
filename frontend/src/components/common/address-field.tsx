@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-type PostcodeResult = { address: string; roadAddress: string; jibunAddress: string; userSelectedType: "R" | "J" };
+export type AddressCodes = { bcode: string; sigunguCode: string; roadnameCode: string; buildingCode: string };
+type PostcodeResult = AddressCodes & { address: string; roadAddress: string; jibunAddress: string; userSelectedType: "R" | "J" };
 type Postcode = new (options: {
   oncomplete: (result: PostcodeResult) => void;
   width: string;
@@ -42,7 +43,7 @@ function loadPostcode() {
 
 export default function AddressField({ value, onChange, detail, onDetailChange, inputClassName, className }: {
   value: string;
-  onChange: (address: string) => void;
+  onChange: (address: string, codes: AddressCodes) => void;
   detail: string;
   onDetailChange: (detail: string) => void;
   inputClassName: string;
@@ -70,8 +71,8 @@ export default function AddressField({ value, onChange, detail, onDetailChange, 
         height: "100%",
         oncomplete: result => {
           if (!active) return;
-          const selected = result.userSelectedType === "R" ? result.roadAddress : result.jibunAddress;
-          change.current(selected || result.address);
+          const { bcode, sigunguCode, roadnameCode, buildingCode } = result;
+          change.current(result.roadAddress || result.address, { bcode, sigunguCode, roadnameCode, buildingCode });
           changeDetail.current("");
           setOpen(false);
           input.current?.focus();

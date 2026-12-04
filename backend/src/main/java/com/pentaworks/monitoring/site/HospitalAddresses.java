@@ -54,7 +54,26 @@ public class HospitalAddresses {
         return !addressKey.isBlank() && !coordinateKey.isBlank();
     }
 
-    public Address forSave(String siteId, String submittedBase, String submittedDetail) {
+    public record Codes(String bcode, String sigunguCode, String roadnameCode, String buildingCode) {}
+
+    private Address fromSelection(String base, String detail, Codes codes) {
+        var number = java.util.regex.Pattern.compile("\\s+(지하\\s*)?(\\d+)(?:-(\\d+))?$").matcher(base);
+        if (!number.find() || codes.bcode() == null || codes.sigunguCode() == null ||
+            codes.roadnameCode() == null || codes.buildingCode() == null || codes.buildingCode().isBlank()) {
+            throw new UnmatchedAddressException();
+        }
+        var parameters = Map.of("admCd", codes.bcode(), "rnMgtSn", codes.sigunguCode() + codes.roadnameCode(),
+            "udrtYn", number.group(1) == null ? "0" : "1", "buldMnnm", number.group(2),
+            "buldSlno", number.group(3) == null ? "0" : number.group(3));
+        for (var row : request("addrCoordApi.do", coordinateKey, parameters)) {
+            if (codes.buildingCode().equals(row.path("bdMgtSn").asText())) {
+                return project(base, detail, row.path("entX").asDouble(Double.NaN), row.path("entY").asDouble(Double.NaN));
+            }
+        }
+        throw new UnmatchedAddressException();
+    }
+
+    public Address forSave(String siteId, String submittedBase, String submittedDetail, Codes codes) {
         if (submittedBase == null || submittedBase.isBlank()) {
             if (submittedDetail != null && !submittedDetail.isBlank()) {
                 throw new BadRequestException("기본주소를 먼저 검색해주세요.");
@@ -67,6 +86,7 @@ public class HospitalAddresses {
             throw new BadRequestException("기본주소와 상세주소를 합쳐 255자 이내로 입력해주세요.");
         }
 
+        if (codes != null) return fromSelection(base, detail, codes);
         Address stored = db.query("""
             SELECT address,base_address,address_detail,latitude,longitude FROM site_profile
             WHERE site_id=? FOR UPDATE

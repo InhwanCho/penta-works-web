@@ -25,7 +25,7 @@ public class WorkspaceHospitals {
     private final DashboardService dashboard;
     private final org.springframework.context.ApplicationEventPublisher changes;
     public WorkspaceHospitals(JdbcTemplate db,CurrentUserService users,AuditService audit,DashboardService dashboard,org.springframework.context.ApplicationEventPublisher changes,HospitalAddresses addresses) {this.addresses=addresses;this.db=db;this.users=users;this.audit=audit;this.dashboard=dashboard;this.changes=changes;}
-    public record Input(String name,String address,String contactName,String contactPhone,String notes,String model,String serialNumber,String monitoringSiteId,List<Long> userIds,Integer revision,String addressDetail) {}
+    public record Input(String name,String address,String contactName,String contactPhone,String notes,String model,String serialNumber,String monitoringSiteId,List<Long> userIds,Integer revision,String addressDetail,HospitalAddresses.Codes addressCodes) {}
     private String text(String value,int max,String field) {
         String s=value==null?"":value.trim();if(s.length()>max)throw new BadRequestException(field+" 입력 길이를 확인해주세요.");return s;
     }
@@ -124,7 +124,7 @@ public class WorkspaceHospitals {
         }
         if(i.userIds()==null||new HashSet<>(i.userIds()).size()!=i.userIds().size()||i.userIds().size()>500)throw new BadRequestException("접근할 직원을 확인해주세요.");
         for(Long id:i.userIds())if(id==null||!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM app_user WHERE id=? AND company_id=? AND role='USER' AND status='ACTIVE')",Boolean.class,id,u.companyId())))throw new BadRequestException("회사 내 사용 가능한 직원을 선택해주세요.");
-        var address=addresses.forSave(sid,i.address(),i.addressDetail());
+        var address=addresses.forSave(sid,i.address(),i.addressDetail(),i.addressCodes());
         db.update("UPDATE site SET name=? WHERE site=?",legacyName(i.name()),sid);
         db.update("INSERT INTO site_profile(site_id,display_name,address,contact_name,contact_phone) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),address=VALUES(address),contact_name=VALUES(contact_name),contact_phone=VALUES(contact_phone)",sid,i.name().trim(),address==null?null:address.display(),text(i.contactName(),80,"연락 담당자"),text(i.contactPhone(),30,"연락처"));
         addresses.saveCoordinates(sid,address);

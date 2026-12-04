@@ -1,5 +1,5 @@
 "use client";
-import AddressField from "@/components/common/address-field";
+import AddressField, { type AddressCodes } from "@/components/common/address-field";
 import Collapsible from "@/components/common/collapsible";
 import AnimatedDetails from "@/components/common/animated-details";
 
@@ -1464,6 +1464,7 @@ function SiteEditor({ site }: { site: SiteOption }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(site.name ?? "");
   const [address, setAddress] = useState(site.baseAddress ?? site.address ?? "");
+  const [addressCodes, setAddressCodes] = useState<AddressCodes | null>(null);
   const [addressDetail, setAddressDetail] = useState(site.addressDetail ?? "");
   const [contactName, setContactName] = useState(site.contactName ?? "");
   const [contactPhone, setContactPhone] = useState(site.contactPhone ?? "");
@@ -1483,7 +1484,7 @@ function SiteEditor({ site }: { site: SiteOption }) {
           body: JSON.stringify({
             name,
             address: address || null,
-            addressDetail,
+            addressDetail, addressCodes,
             contactName: contactName || null,
             contactPhone: contactPhone || null,
             timezone,
@@ -1542,7 +1543,7 @@ function SiteEditor({ site }: { site: SiteOption }) {
               onChange={(event) => setTimezone(event.target.value)}
             />
           </label>
-          <AddressField value={address} onChange={setAddress} detail={addressDetail} onDetailChange={setAddressDetail} inputClassName={INPUT}
+          <AddressField value={address} onChange={(value, codes) => { setAddress(value); setAddressCodes(codes); }} detail={addressDetail} onDetailChange={setAddressDetail} inputClassName={INPUT}
             className="text-text-secondary text-xs font-bold sm:col-span-2" />
           <label className="text-text-secondary text-xs font-bold">
             담당자
