@@ -2,7 +2,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/provider/auth-provider";
-export type Hospital = { siteDb: string; name: string | null };
+export type Hospital = {
+  siteDb: string;
+  name: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+};
 export type WorkRecord = {
   id: number;
   authorId: number;

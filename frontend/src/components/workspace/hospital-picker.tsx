@@ -1,8 +1,21 @@
 "use client";
 import XIcon from "@/components/icons/x-icon";
 import ChevronDownIcon from "@/components/icons/chevron-down-icon";
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { Hospital } from "./workspace-data";
+type Location = Pick<GeolocationCoordinates, "latitude" | "longitude">;
+
+function distanceMeters(origin: Location, site: Hospital) {
+  const { latitude, longitude } = site;
+  if (latitude == null || longitude == null) return Infinity;
+  const radians = Math.PI / 180;
+  const latDelta = (latitude - origin.latitude) * radians;
+  const lonDelta = (longitude - origin.longitude) * radians;
+  const a = Math.sin(latDelta / 2) ** 2 +
+    Math.cos(origin.latitude * radians) * Math.cos(latitude * radians) * Math.sin(lonDelta / 2) ** 2;
+  return 12_742_000 * Math.asin(Math.sqrt(Math.min(1, a)));
+}
+
 export default function HospitalPicker({
   sites,
   value,
@@ -17,6 +30,23 @@ export default function HospitalPicker({
   const [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
     [active, setActive] = useState(-1);
+  const [location, setLocation] = useState<Location | null>(null);
+  const hasCoordinates = sites.some(site => site.latitude != null && site.longitude != null);
+  useEffect(() => {
+    if (!open || !hasCoordinates || !window.matchMedia("(max-width: 767px), (pointer: coarse)").matches || !navigator.geolocation) return;
+    let current = true;
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (!current) return;
+        setLocation({ latitude: coords.latitude, longitude: coords.longitude });
+        setActive(-1);
+      },
+      () => { if (current) setLocation(null); },
+      { enableHighAccuracy: true, maximumAge: 30_000, timeout: 8_000 },
+    );
+    return () => { current = false; };
+  }, [open, hasCoordinates]);
+
   const id = useId(),
     input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,6 +60,7 @@ export default function HospitalPicker({
     return () => { node?.close(); document.body.style.overflow = previous; };
   }, [open]);
   function close() {
+    setLocation(null);
     dialog.current?.close();
     setOpen(false);
     setQuery("");
@@ -38,9 +69,16 @@ export default function HospitalPicker({
   const filtered = sites.filter((s) =>
     (s.name || s.siteDb).toLowerCase().includes(query.toLowerCase()),
   );
-  const options = optional
+  const nearby = location && !query
+    ? sites.map(site => ({ site, meters: distanceMeters(location, site) }))
+        .filter(item => item.meters <= 2000)
+        .sort((a, b) => a.meters - b.meters)
+    : [];
+  const distances = new Map(nearby.map(({ site, meters }) => [site.siteDb, meters]));
+  const regular = optional
     ? [{ siteDb: "", name: "병원과 관계없는 업무·일정" }, ...filtered]
     : filtered;
+  const options = [...nearby.map(item => item.site), ...regular.filter(site => !distances.has(site.siteDb))];
   function choose(v: string) {
     close();
     onChange(v);
@@ -58,6 +96,7 @@ export default function HospitalPicker({
         aria-controls={`${id}-dialog`}
         onClick={(e) => {
           e.preventDefault();
+          setLocation(null);
           setOpen(!open);
           setQuery("");
           setActive(-1);
@@ -117,9 +156,15 @@ export default function HospitalPicker({
             role="listbox"
             aria-label="병원 목록"
           >
-            {options.map((s, i) => (
+            {options.map((s, i) => {
+              const meters = distances.get(s.siteDb);
+              return <Fragment key={s.siteDb}>
+              {nearby.length > 0 && (i === 0 || i === nearby.length) && (
+                <li role="presentation" className="px-3 pt-3 pb-1 text-xs font-bold text-text-secondary">
+                  {i === 0 ? "가까운 병원 · 2km 이내" : "그 외 선택 항목"}
+                </li>
+              )}
               <li
-                key={s.siteDb}
                 id={`${id}-${i}`}
                 role="option"
                 aria-selected={s.siteDb === value}
@@ -129,11 +174,16 @@ export default function HospitalPicker({
                   type="button"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); choose(s.siteDb); }}
                 >
-                  {s.name || s.siteDb}
-                  {s.siteDb === value ? " ✓" : ""}
+                  <span className="flex items-center justify-between gap-2">
+                    <span>{s.name || s.siteDb}{s.siteDb === value ? " ✓" : ""}</span>
+                    {meters !== undefined && <strong className="shrink-0 text-sm text-sky-700 dark:text-sky-300">
+                      {meters < 1000 ? Math.round(meters) + "m" : (meters / 1000).toFixed(1) + "km"}
+                    </strong>}
+                  </span>
                 </button>
               </li>
-            ))}
+              </Fragment>;
+            })}
             {!options.length && (
               <li className="work-hint">검색 결과가 없습니다.</li>
             )}
