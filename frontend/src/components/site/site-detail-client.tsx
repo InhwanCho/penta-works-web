@@ -77,10 +77,10 @@ function toPointNumber(v: number | null | undefined): number | null {
   return typeof v === "number" && Number.isFinite(v) && !isUnmeasuredMetricValue(v) ? v : null;
 }
 
-function localDateTime(value: string | null, fallback: Date) {
+function localDate(value: string | null, fallback: Date) {
   const date = value ? new Date(value) : fallback;
   if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Seoul", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).format(date).replace(" ","T");
+  return new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Seoul", year:"numeric", month:"2-digit", day:"2-digit"}).format(date);
 }
 
 export default function SiteDetailClient({ slug }: { slug: string }) {
@@ -90,14 +90,14 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
   const to = sp.get("to");
   const periodActive = !!(from && to);
   const activePeriod = from && to ? QUICK_PERIODS.find(period => Math.abs(quickPeriodStart(new Date(to), period).getTime() - new Date(from).getTime()) < 1000)?.label : undefined;
-  const [periodStart, setPeriodStart] = useState(() => localDateTime(from, new Date(Date.now() - 86400000)));
-  const [periodEnd, setPeriodEnd] = useState(() => localDateTime(to, new Date()));
+  const [periodStart, setPeriodStart] = useState(() => localDate(from, new Date(Date.now() - 86400000)));
+  const [periodEnd, setPeriodEnd] = useState(() => localDate(to, new Date()));
   const [periodError, setPeriodError] = useState("");
   const [queryOpen, setQueryOpen] = useState(false);
   useEffect(() => {
     if (from && to) {
-      setPeriodStart(localDateTime(from, new Date()));
-      setPeriodEnd(localDateTime(to, new Date()));
+      setPeriodStart(localDate(from, new Date()));
+      setPeriodEnd(localDate(to, new Date()));
     }
     setPeriodError("");
   }, [from, to]);
@@ -350,22 +350,20 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         </div>
         <form className="site-period-form mt-3 grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end" onSubmit={event => {
           event.preventDefault();
-          // Both calendar fields submit their complete date and time in Korean local time.
+          // Include both selected calendar days in Korean local time.
           const inputs = new FormData(event.currentTarget);
-          const start = new Date(`${inputs.get("periodStart")}+09:00`);
-          const end = new Date(`${inputs.get("periodEnd")}+09:00`);
+          const start = new Date(`${inputs.get("periodStart")}T00:00:00.000+09:00`);
+          const end = new Date(`${inputs.get("periodEnd")}T23:59:59.999+09:00`);
           if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
-            setPeriodError("종료 일시를 시작 일시보다 늦게 입력해주세요."); return;
+            setPeriodError("종료일은 시작일과 같거나 이후여야 합니다."); return;
           }
-          // Include the entire selected end minute.
-          end.setTime(end.getTime() + 59_999);
           setPeriodError("");
           const nextFrom = start.toISOString(), nextTo = end.toISOString();
           if (from === nextFrom && to === nextTo) void refetch();
           else router.push(`/sites/${encodeURIComponent(slug)}?${new URLSearchParams({from:nextFrom, to:nextTo})}`, {scroll:false});
         }}>
-          <PeriodDateTimePicker label="시작 일시" name="periodStart" value={periodStart} onChange={setPeriodStart} />
-          <PeriodDateTimePicker label="종료 일시" name="periodEnd" value={periodEnd} onChange={setPeriodEnd} />
+          <PeriodDateTimePicker label="시작일" name="periodStart" value={periodStart} onChange={setPeriodStart} />
+          <PeriodDateTimePicker label="종료일" name="periodEnd" value={periodEnd} onChange={setPeriodEnd} />
           <div className="site-period-actions">
             <button type="submit" className="site-period-submit">
               {isPlaceholderData ? <CircleLoader size="xs" inline /> : <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>}

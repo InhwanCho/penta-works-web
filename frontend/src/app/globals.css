@@ -4407,10 +4407,7 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 .period-calendar-weekday { padding: 6px 0; color: #64748b; font-size: .75rem; }
 .period-calendar-days button { min-width: 0; min-height: 44px; padding: 0; border-radius: 8px; font-size: .875rem; }
 .period-calendar-days button[aria-pressed="true"] { background: #0369a1; color: #fff; font-weight: 700; }
-.period-picker-time { display: flex; align-items: center; gap: 8px; }
-.period-picker-time > .select-control { flex: 1; }
-.period-picker-time select { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid #94a3b8; border-radius: 8px; background: transparent; font-size: 1rem; }
-.dark .period-calendar > summary, .dark .period-picker-time select { border-color: #64748b; }
+.dark .period-calendar > summary { border-color: #64748b; }
 .dark .period-calendar-panel { border-color: #475569; background: #17242f; color: #f1f5f9; }
 .dark .period-calendar-weekday { color: #94a3b8; }
 .period-date-time-picker select option { background: #fff; color: #172b3a; }
@@ -4636,7 +4633,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .site-chart-workspace { --site-chart-action-width: 6.375rem; }
 .site-chart-focus-items > button { min-width: var(--site-chart-action-width); }
 .site-chart-query-body { --query-control-border: var(--reference-input-line, #bdcbd8); }
-.site-chart-query-body :is(.site-query-grid > button,.period-calendar > summary,.period-picker-time select,.site-period-submit,.site-period-reset) {
+.site-chart-query-body :is(.site-query-grid > button,.period-calendar > summary,.site-period-submit,.site-period-reset) {
  box-sizing: border-box; height: 44px; min-height: 44px; max-height: 44px;
  border: 1px solid var(--query-control-border); border-radius: 6px;
  padding: 4px 12px; font-size: .8125rem; font-weight: 400; line-height: calc(10 / 7);
@@ -4649,7 +4646,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .site-chart-query-body .site-period-actions > button:disabled { cursor: default; opacity: .45; }
 .site-chart-query-body .site-period-submit { background: #176b8c; border-color: #176b8c; color: #fff; }
 .site-chart-query-body .site-period-reset { background: var(--work-paper); color: var(--work-ink); }
-.site-chart-query-body .period-date-time-picker :is(.period-calendar > summary,.period-picker-time select) {
+.site-chart-query-body .period-date-time-picker .period-calendar > summary {
  border: 1px solid var(--query-control-border); background-color: var(--work-paper); color: var(--work-ink); box-shadow: none;
 }
 .site-chart-query-body .period-calendar > summary:focus { border-color: var(--control-active-border); }
