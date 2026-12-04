@@ -1,5 +1,6 @@
 "use client";
 
+import ForegroundLocationProvider from "@/components/provider/foreground-location";
 import PageLoader from "@/components/common/page-loader";
 import DashboardLoading from "@/components/dashboard/dashboard-loading";
 import { useAuth } from "@/components/provider/auth-provider";
@@ -61,7 +62,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           </button>
         </div>
       )}
-      {children}
+      <ForegroundLocationProvider key={session.id}>{children}</ForegroundLocationProvider>
     </>
   );
 }

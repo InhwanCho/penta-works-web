@@ -1,4 +1,5 @@
 "use client";
+import { useForegroundLocation } from "@/components/provider/foreground-location";
 import XIcon from "@/components/icons/x-icon";
 import ChevronDownIcon from "@/components/icons/chevron-down-icon";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
@@ -30,23 +31,8 @@ export default function HospitalPicker({
   const [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
     [active, setActive] = useState(-1);
-  const [location, setLocation] = useState<Location | null>(null);
-  const hasCoordinates = sites.some(site => site.latitude != null && site.longitude != null);
-  useEffect(() => {
-    if (!open || !hasCoordinates || !window.matchMedia("(max-width: 767px), (pointer: coarse)").matches || !navigator.geolocation) return;
-    let current = true;
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (!current) return;
-        setLocation({ latitude: coords.latitude, longitude: coords.longitude });
-        setActive(-1);
-      },
-      () => { if (current) setLocation(null); },
-      { enableHighAccuracy: true, maximumAge: 30_000, timeout: 8_000 },
-    );
-    return () => { current = false; };
-  }, [open, hasCoordinates]);
-
+  const location = useForegroundLocation();
+  useEffect(() => { setActive(-1); }, [location]);
   const id = useId(),
     input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -60,7 +46,6 @@ export default function HospitalPicker({
     return () => { node?.close(); document.body.style.overflow = previous; };
   }, [open]);
   function close() {
-    setLocation(null);
     dialog.current?.close();
     setOpen(false);
     setQuery("");
@@ -96,7 +81,6 @@ export default function HospitalPicker({
         aria-controls={`${id}-dialog`}
         onClick={(e) => {
           e.preventDefault();
-          setLocation(null);
           setOpen(!open);
           setQuery("");
           setActive(-1);
