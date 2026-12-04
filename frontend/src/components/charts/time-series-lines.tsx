@@ -269,7 +269,7 @@ export function TimeSeriesLines({
     maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
     plugins: {
-      midnightGuides: { positions: showMidnightGuides ? midnightPositions(times) : [], color: dark ? "rgba(251, 113, 133, 0.48)" : "rgba(220, 38, 38, 0.4)" },
+      midnightGuides: { positions: showMidnightGuides ? midnightPositions(times) : [], color: dark ? "rgba(251, 113, 133, 0.48)" : "rgba(220, 38, 38, 0.35)" },
       legend: {
         display: series.length > 1,
         labels: {
