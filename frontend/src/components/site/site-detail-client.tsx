@@ -259,7 +259,6 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
   const monitoringConnected = data.monitoringConnected ?? true;
   const monitoringSiteId = data.monitoringSiteId || data.site.siteDb;
   const rowsDesc = data.rows; // desc
-  const totalCount = data.totalCount ?? data.rows.length;
   const chartPeriodLabel = periodActive ? `${fmtDate(from).slice(0,16)} ~ ${fmtDate(to).slice(0,16)} · ${rowsDesc.length}건` : undefined;
   const points: TimeSeriesPoint[] = rowsDesc
     .slice()
@@ -377,10 +376,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
           </div>
         </form>
         {periodError && <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-300">{periodError}</p>}
-        {periodActive && <div className="mt-3 space-y-2 text-xs">
-          <p>조회 기간: {fmtDate(from)} ~ {fmtDate(to)} · 전체 {totalCount.toLocaleString()}건</p>
-          <p>{data.rows.length ? `현재 차트: ${fmtDate(data.rows[data.rows.length-1].date)} ~ ${fmtDate(data.rows[0].date)} · ${data.rows.length.toLocaleString()}건` : "해당 기간에 수집된 기록이 없습니다."}</p>
-        </div>}
+        {periodActive && !data.rows.length && <p className="mt-3 text-xs">해당 기간에 수집된 기록이 없습니다.</p>}
         <p className="text-text-secondary mt-2 text-[11px]">한국 시간 기준입니다. 기간을 지정하면 해당 기간에서 최대 100건을 고르게 추려 모든 그래프에 동일하게 적용합니다.</p>
       </fieldset>
       </AnimatedDetails>
