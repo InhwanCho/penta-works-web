@@ -443,26 +443,10 @@ function AlertEventRow({
       <Collapsible open={showDelivery} unmountOnClose>
         <div className="received-alert-manage">
           <div className="received-alert-facts">{reference && <span>{reference}</span>}<span>발송 <strong>{deliveryLabel(event.deliveryStatus)}</strong></span>{event.recoveredAt && <span>복구 <strong>{new Date(event.recoveredAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</strong></span>}</div>
-          {!recovered && (
-            <>
-              <div className="flex items-center justify-between">
-                <strong className="text-sm">이 알림 잠시 중지</strong>
-                <HelpButton
-                  title="알림 잠시 중지"
-                  message="같은 병원·항목·유형의 알림을 일정 기간 중지합니다. 중지 시간을 바꾸거나 수신을 재개할 수 있습니다."
-                />
-              </div>
-              <AlertSnooze event={event} />
-            </>
-          )}
-          <button
-            type="button"
-            disabled={!settingsAvailable}
-            onClick={onOpenSettings}
-            className="mt-3 min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-bold text-sky-800 disabled:opacity-40 dark:border-slate-600 dark:text-sky-200"
-          >
-            알림 기준 보기
+          <button type="button" disabled={!settingsAvailable} onClick={onOpenSettings} className="alert-detail-link">
+            알림 기준 보기<span aria-hidden="true" />
           </button>
+          {!recovered && <AlertSnooze event={event} />}
           {isAdmin &&
             !recovered &&
             ["FAILED", "PARTIAL", "SKIPPED"].includes(event.deliveryStatus) && (
@@ -482,7 +466,7 @@ function AlertEventRow({
           )}
         </div>
         <AnimatedDetails className="received-alert-deliveries">
-          <summary>발송 내역 · 수신처별 결과</summary>
+          <summary>수신처별 발송 내역<span aria-hidden="true" /></summary>
           <AnimatedDetails className="my-2"><summary className="cursor-pointer text-sm text-text-secondary">발송된 알림 원문</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{event.message}</p></AnimatedDetails>
           {results.isLoading ? (
             <p><CircleLoader size="xs" /></p>

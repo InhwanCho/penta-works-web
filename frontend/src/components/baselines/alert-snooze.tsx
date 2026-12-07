@@ -86,11 +86,11 @@ export default function AlertSnooze({
   const button =
     "min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-semibold disabled:opacity-50 dark:border-white/20";
   return (
-    <div className="alert-pause mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4 dark:border-slate-700 dark:bg-white/5">
+    <div className="alert-pause">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className={button}
+          className="alert-detail-link"
           disabled={query.isPending || query.isError || busy}
           aria-expanded={open}
           onClick={() => {
@@ -103,7 +103,8 @@ export default function AlertSnooze({
         >
           {active
             ? `${new Date(active.until).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}까지 중지 · 변경`
-            : "알림 중지 시간 설정"}
+            : "알림 잠시 중지"}
+          <span aria-hidden="true" />
         </button>
         {active && (
           <button
@@ -127,7 +128,7 @@ export default function AlertSnooze({
       </div>
       <Collapsible open={open}>
         <form
-          className="mt-3 space-y-3"
+          className="max-w-lg space-y-4 pb-5 pt-1"
           onSubmit={(e) => {
             e.preventDefault();
             void save(until);
@@ -140,7 +141,7 @@ export default function AlertSnooze({
             <legend className="mb-2 text-sm font-semibold">얼마 동안 중지할까요?</legend>
             <div className="grid grid-cols-4 gap-2">
               {[1, 3, 6, 24].map((hours) => (
-                <label key={hours} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-1 text-sm font-semibold ${preset === hours ? "border-sky-700 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-900 dark:text-sky-100" : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900"}`}>
+                <label key={hours} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-1 text-sm font-semibold ${preset === hours ? "border-current bg-neutral-100 ring-1 ring-current dark:bg-neutral-800" : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900"}`}>
                   <input type="radio" name={`pause-${event.id}`} checked={preset === hours} disabled={busy} className="sr-only" onChange={() => {
                     setPreset(hours);
                     setUntil(kstInput(new Date(Date.now() + hours * 3600000)));
@@ -168,7 +169,7 @@ export default function AlertSnooze({
             <button
               type="submit"
               disabled={busy}
-              className="work-primary min-h-12 rounded-xl bg-sky-700 px-4 font-bold text-white disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-neutral-800 px-4 text-sm font-semibold text-white dark:bg-neutral-100 dark:text-neutral-900 disabled:opacity-50"
             >
               {busy ? <CircleLoader size="xs" inline /> : "알림 중지 적용"}
             </button>

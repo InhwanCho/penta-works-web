@@ -4701,3 +4701,41 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
   .inbox-table .received-alert-actions button { min-height: 36px; }
   .inbox-table .received-alert > :nth-child(n+4) { grid-column: 1 / -1; min-width: 0; }
 }
+
+.received-alert-manage { margin-top: 14px; padding-top: 14px; }
+.received-alert-facts { line-height: 1.6; margin-bottom: 12px; }
+.received-alert .alert-detail-link,
+.received-alert .received-alert-deliveries > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 3px;
+  border-top: 1px solid var(--work-line);
+  color: var(--work-ink);
+  font-size: .875rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  list-style: none;
+}
+.received-alert .alert-detail-link:disabled { opacity: .5; cursor: default; }
+.received-alert .received-alert-deliveries { margin: 0; border: 0; }
+.received-alert-deliveries > summary::-webkit-details-marker { display: none; }
+.alert-detail-link > span, .received-alert-deliveries > summary > span {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin-right: 6px;
+  border: solid var(--work-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.alert-detail-link[aria-expanded] > span, .received-alert-deliveries > summary > span { transform: rotate(45deg); }
+.alert-detail-link[aria-expanded=true] > span, .received-alert-deliveries[open] > summary > span { transform: rotate(225deg); }
+.alert-pause label:focus-within:has(input[type=radio]) { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (hover:hover) {
+  .received-alert .alert-detail-link:enabled:hover, .received-alert .received-alert-deliveries > summary:hover { background: var(--work-hover); }
+}
