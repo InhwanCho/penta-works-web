@@ -253,7 +253,12 @@ function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, o
                 : "알림 기록이 없어요."}
         </p>
       )}
-      <div className="alert-inbox-list">
+      <div className={filter === "all" ? "alert-inbox-list" : "alert-inbox-list inbox-table"}>
+        {filter !== "all" && filtered.length > 0 && (
+          <div className="inbox-heading" aria-hidden="true">
+            <span>병원 · 상태</span><span>알림 내용</span><span>측정값</span><span>발생 시각</span><span>관리</span>
+          </div>
+        )}
         {filtered.map((event) => <AlertEventRow key={event.id} selecting={selecting} event={event} selected={selected.includes(event.id)} onSelect={(checked) => setSelected((current) => checked ? Array.from(new Set([...current, event.id])) : current.filter((id) => id !== event.id))} disabled={busy} acknowledging={acknowledging === event.id} retrying={retrying === event.id} onAcknowledge={() => acknowledge(event.id)} onRetry={() => retry(event.id)} onOpenSettings={() => onOpenSettings(event)} settingsAvailable={availableSites.some(site => site.siteid === event.siteId)} />)}
       </div>
       {(total > 20 || currentPage > 1) && <Pagination page={currentPage} total={total} onPageChange={setPage} disabled={history.isFetching} label="알림 이력 페이지" />}

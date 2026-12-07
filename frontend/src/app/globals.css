@@ -4667,3 +4667,23 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 
 .admin-card-table .admin-collapse-row > td { padding: 0; }
 .admin-card-table .admin-collapse-row:has(> td > [data-collapsible][hidden]) { display: none; }
+
+.inbox-heading { display: none; }
+.inbox-table .received-alert { padding: 14px 16px; }
+.inbox-table .received-alert-issue { justify-content: space-between; margin-block: 8px; }
+.inbox-table .received-alert-confirm { background: var(--work-soft); }
+@media (min-width: 1024px) {
+  .inbox-heading, .inbox-table .received-alert {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, .85fr) minmax(0, 1fr) 96px;
+    align-items: center;
+    gap: 0 18px;
+    padding: 10px 16px;
+    overflow-wrap: anywhere;
+  }
+  .inbox-heading { background: var(--work-hover); color: var(--work-muted); font-size: .8125rem; font-weight: 650; border-bottom: 1px solid var(--work-line); }
+  .inbox-heading span:last-child { text-align: right; padding-right: 8px; }
+  .inbox-table .received-alert-issue, .inbox-table .received-alert-footer { display: contents; }
+  .inbox-table .received-alert-time { flex-direction: column; }
+  .inbox-table .received-alert > :nth-child(n+4) { grid-column: 1 / -1; min-width: 0; }
+}
