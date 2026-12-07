@@ -31,7 +31,9 @@ export default function HospitalPicker({
   const [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
     [active, setActive] = useState(-1);
-  const { location, pending, message, refresh } = useForegroundLocation();
+  const [mobile, setMobile] = useState(false);
+  const [askingAgain, setAskingAgain] = useState(false);
+  const { consent, decline, location, pending, message, refresh } = useForegroundLocation();
   useEffect(() => { setActive(-1); }, [location]);
   const id = useId(),
     input = useRef<HTMLInputElement>(null);
@@ -81,6 +83,8 @@ export default function HospitalPicker({
         aria-controls={`${id}-dialog`}
         onClick={(e) => {
           e.preventDefault();
+          setMobile(window.matchMedia("(max-width: 767px), (pointer: coarse)").matches);
+          setAskingAgain(false);
           setOpen(!open);
           setQuery("");
           setActive(-1);
@@ -135,13 +139,30 @@ export default function HospitalPicker({
               }
             }}
           />
-          <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
-            <span role="status">{pending ? "위치 확인 중…" : message}</span>
-            <button type="button" disabled={pending} onClick={refresh}
-              className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-50">
-              현재 위치 새로고침
-            </button>
-          </div>
+          {mobile && (consent === null || askingAgain) ? (
+            <div className="py-3 text-sm" role="group" aria-label="위치 사용 동의">
+              <p className="font-semibold">가까운 병원을 먼저 보여드릴까요?</p>
+              <p className="mt-1 text-xs leading-5 text-text-secondary">
+                현재 위치를 한 번 확인해 반경 2km 이내 병원을 거리순으로 표시합니다.
+                동의하지 않아도 이름으로 검색할 수 있어요.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button type="button" className="min-h-11 flex-1 rounded-lg border border-current/20"
+                  onClick={() => { setAskingAgain(false); decline(); }}>비동의</button>
+                <button type="button" className="min-h-11 flex-1 rounded-lg bg-neutral-800 font-semibold text-white dark:bg-neutral-100 dark:text-neutral-900"
+                  onClick={() => { setAskingAgain(false); refresh(); }}>동의</button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+              <span role="status">{pending ? "위치 확인 중…" : message}</span>
+              <button type="button" disabled={pending}
+                onClick={() => mobile && consent === false ? setAskingAgain(true) : refresh()}
+                className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-50">
+                {mobile && consent === false ? "가까운 병원 찾기" : "현재 위치 새로고침"}
+              </button>
+            </div>
+          )}
           <ul
             id={id}
             role="listbox"

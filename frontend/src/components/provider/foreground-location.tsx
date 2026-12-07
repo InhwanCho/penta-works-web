@@ -1,26 +1,30 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
 type Location = Pick<GeolocationCoordinates, "latitude" | "longitude">;
 const ForegroundLocation = createContext<{
+  consent: boolean | null;
+  decline: () => void;
   location: Location | null;
   pending: boolean;
   message: string;
   refresh: () => void;
-}>({ location: null, pending: false, message: "", refresh: () => {} });
+}>({ consent: null, decline: () => {}, location: null, pending: false, message: "", refresh: () => {} });
 
 export function useForegroundLocation() {
   return useContext(ForegroundLocation);
 }
 
 export default function ForegroundLocationProvider({ children }: { children: ReactNode }) {
+  const [consent, setConsent] = useState<boolean | null>(null);
   const [location, setLocation] = useState<Location | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const busy = useRef(false);
   const refresh = useCallback(() => {
     if (busy.current) return;
+    setConsent(true);
     if (!navigator.geolocation) {
       setMessage("이 브라우저에서는 위치를 조회할 수 없어요.");
       return;
@@ -42,11 +46,9 @@ export default function ForegroundLocationProvider({ children }: { children: Rea
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
   }, []);
 
-  useEffect(() => {
-    if (!window.matchMedia("(max-width: 767px), (pointer: coarse)").matches) return;
-    const timer = window.setTimeout(refresh, 0);
-    return () => window.clearTimeout(timer);
-  }, [refresh]);
-
-  return <ForegroundLocation.Provider value={{ location, pending, message, refresh }}>{children}</ForegroundLocation.Provider>;
+  return (
+    <ForegroundLocation.Provider value={{ consent, decline: () => setConsent(false), location, pending, message, refresh }}>
+      {children}
+    </ForegroundLocation.Provider>
+  );
 }
