@@ -4668,22 +4668,36 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .admin-card-table .admin-collapse-row > td { padding: 0; }
 .admin-card-table .admin-collapse-row:has(> td > [data-collapsible][hidden]) { display: none; }
 
-.inbox-heading { display: none; }
-.inbox-table .received-alert { padding: 14px 16px; }
-.inbox-table .received-alert-issue { justify-content: space-between; margin-block: 8px; }
-.inbox-table .received-alert-confirm { background: var(--work-soft); }
-@media (min-width: 1024px) {
-  .inbox-heading, .inbox-table .received-alert {
+.inbox-table .received-alert { padding: 15px 18px; }
+.inbox-table .received-alert-top { justify-content: flex-start; }
+.inbox-table .received-alert-top h3 { flex: initial; }
+.inbox-table .received-alert-state {
+  background: transparent;
+  color: var(--work-muted);
+  padding: 0;
+  font-weight: 400;
+}
+.inbox-table .received-alert-issue { margin: 5px 0 0; gap: 4px 10px; }
+.inbox-table .received-alert-issue strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+.inbox-table .received-alert-actions { gap: 4px; }
+.inbox-table .received-alert-actions button { color: var(--work-muted); background: transparent; }
+.inbox-table .received-alert-actions .received-alert-confirm {
+  color: var(--work-ink);
+  border: 1px solid var(--work-line);
+  padding-inline: 15px;
+  font-weight: 600;
+}
+.inbox-table .received-alert-actions button:hover { background: var(--work-hover); }
+.inbox-table .received-alert-footer { margin-top: 8px; }
+@media (min-width: 900px) {
+  .inbox-table .received-alert {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, .85fr) minmax(0, 1fr) 96px;
-    align-items: center;
-    gap: 0 18px;
-    padding: 10px 16px;
-    overflow-wrap: anywhere;
+    grid-template-columns: minmax(0,1fr) auto;
+    column-gap: 24px;
+    padding: 17px 22px;
   }
-  .inbox-heading { background: var(--work-hover); color: var(--work-muted); font-size: .8125rem; font-weight: 650; border-bottom: 1px solid var(--work-line); }
-  .inbox-heading span:last-child { text-align: right; padding-right: 8px; }
-  .inbox-table .received-alert-issue, .inbox-table .received-alert-footer { display: contents; }
-  .inbox-table .received-alert-time { flex-direction: column; }
+  .inbox-table .received-alert-footer { grid-column: 2; grid-row: 1 / 3; gap: 22px; margin: 0; }
+  .inbox-table .received-alert-time { flex-direction: column; text-align: right; }
+  .inbox-table .received-alert-actions button { min-height: 36px; }
   .inbox-table .received-alert > :nth-child(n+4) { grid-column: 1 / -1; min-width: 0; }
 }

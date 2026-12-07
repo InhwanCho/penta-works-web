@@ -31,7 +31,7 @@ export default function HospitalPicker({
   const [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
     [active, setActive] = useState(-1);
-  const location = useForegroundLocation();
+  const { location, pending, message, refresh } = useForegroundLocation();
   useEffect(() => { setActive(-1); }, [location]);
   const id = useId(),
     input = useRef<HTMLInputElement>(null);
@@ -135,6 +135,13 @@ export default function HospitalPicker({
               }
             }}
           />
+          <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+            <span role="status">{pending ? "위치 확인 중…" : message}</span>
+            <button type="button" disabled={pending} onClick={refresh}
+              className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-50">
+              현재 위치 새로고침
+            </button>
+          </div>
           <ul
             id={id}
             role="listbox"

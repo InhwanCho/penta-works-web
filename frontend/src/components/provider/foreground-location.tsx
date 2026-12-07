@@ -1,9 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 type Location = Pick<GeolocationCoordinates, "latitude" | "longitude">;
-const ForegroundLocation = createContext<Location | null>(null);
+const ForegroundLocation = createContext<{
+  location: Location | null;
+  pending: boolean;
+  message: string;
+  refresh: () => void;
+}>({ location: null, pending: false, message: "", refresh: () => {} });
 
 export function useForegroundLocation() {
   return useContext(ForegroundLocation);
@@ -11,38 +16,37 @@ export function useForegroundLocation() {
 
 export default function ForegroundLocationProvider({ children }: { children: ReactNode }) {
   const [location, setLocation] = useState<Location | null>(null);
-
-  useEffect(() => {
-    const geo = navigator.geolocation;
-    if (!geo || !window.matchMedia("(max-width: 767px), (pointer: coarse)").matches) return;
-    let watch: number | undefined;
-    let generation = 0;
-    function stop() {
-      generation++;
-      if (watch !== undefined) geo.clearWatch(watch);
-      watch = undefined;
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const busy = useRef(false);
+  const refresh = useCallback(() => {
+    if (busy.current) return;
+    if (!navigator.geolocation) {
+      setMessage("이 브라우저에서는 위치를 조회할 수 없어요.");
+      return;
     }
-    function sync() {
-      if (document.visibilityState !== "visible") {
-        stop();
-        setLocation(null);
-        return;
-      }
-      if (watch !== undefined) return;
-      const current = ++generation;
-      watch = geo.watchPosition(({ coords }) => {
-        if (current === generation) setLocation({ latitude: coords.latitude, longitude: coords.longitude });
-      }, () => {
-        if (current === generation) setLocation(null);
-      }, { enableHighAccuracy: true, maximumAge: 30_000 });
+    busy.current = true;
+    setPending(true);
+    setMessage("");
+    function finish(text: string) {
+      busy.current = false;
+      setPending(false);
+      setMessage(text);
     }
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      document.removeEventListener("visibilitychange", sync);
-      stop();
-    };
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setLocation({ latitude: coords.latitude, longitude: coords.longitude });
+      finish(new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) + " 위치 기준");
+    }, error => {
+      setLocation(null);
+      finish(error.code === 1 ? "위치 권한을 확인해 주세요." : "위치를 찾지 못했어요. 다시 시도해 주세요.");
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
   }, []);
 
-  return <ForegroundLocation.Provider value={location}>{children}</ForegroundLocation.Provider>;
+  useEffect(() => {
+    if (!window.matchMedia("(max-width: 767px), (pointer: coarse)").matches) return;
+    const timer = window.setTimeout(refresh, 0);
+    return () => window.clearTimeout(timer);
+  }, [refresh]);
+
+  return <ForegroundLocation.Provider value={{ location, pending, message, refresh }}>{children}</ForegroundLocation.Provider>;
 }
