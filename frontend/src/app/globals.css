@@ -4720,7 +4720,6 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 }
 .alert-detail-link[aria-expanded] > span, .received-alert-deliveries > summary > span { transform: rotate(45deg); }
 .alert-detail-link[aria-expanded=true] > span, .received-alert-deliveries[open] > summary > span { transform: rotate(225deg); }
-.alert-pause label:focus-within:has(input[type=radio]) { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (hover:hover) {
   .received-alert .alert-detail-link:enabled:hover, .received-alert .received-alert-deliveries > summary:hover { color: var(--work-focus); }
 }
@@ -4759,13 +4758,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
   overflow: visible;
 }
 .inline-policy .hospital-policy-list { border-top: 1px solid var(--work-line); }
-.inline-policy .alert-settings-section > summary,
-.inline-policy .alert-settings-section > .alert-settings-section-content { padding-inline: 3px; }
-.inline-policy .alert-settings-section > summary { padding-block: 10px; }
-.inline-policy .alert-settings-section > summary:hover { background: transparent; color: var(--work-focus); }
 .inline-policy .alert-criterion-facts { border: 0; padding: 0; }
-.inline-policy .alert-settings-section-content details { background: transparent; padding: 0; border-radius: 0; }
-.inline-policy .alert-settings-section[open] > summary > .alert-settings-chevron { color: var(--work-muted); }
 .snooze-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; padding: 4px 3px 20px; }
 .snooze-form > p, .snooze-actions { grid-column: 1 / -1; }
 .snooze-form > p, .snooze-form fieldset :is(label,p,legend span) { color: var(--work-muted); }
@@ -4773,7 +4766,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .snooze-presets { display: flex; justify-content: space-between; gap: 4px; max-width: 25rem; }
 .snooze-presets label { display: flex; align-items: center; gap: 5px; min-height: 42px; font-size: .875rem; cursor: pointer; }
 .snooze-presets input { width: 15px; height: 15px; accent-color: var(--work-ink); }
-.snooze-form .snooze-presets label.selected { color: var(--work-ink); font-weight: 650; }
+.snooze-form .snooze-presets label:has(input:checked) { color: var(--work-ink); font-weight: 650; }
 .snooze-form .snooze-presets label:hover { color: var(--work-ink); }
 .snooze-actions button[type=submit] { background: var(--work-ink) !important; color: var(--work-paper) !important; border-color: var(--work-ink) !important; }
 .snooze-actions button[type=submit]:enabled:hover { opacity: .85; }

@@ -37,12 +37,22 @@ export function NotificationSettingsLink() {
   );
 }
 
-function SettingsSection({ title, summary, children, open }: {
+function SettingsSection({ title, summary, children, open, inline }: {
   title: string;
   summary?: ReactNode;
   children: ReactNode;
   open?: boolean;
+  inline?: boolean;
 }) {
+  if (inline) return (
+    <section className="px-1 py-3 space-y-3">
+      <header>
+        <h4 className="text-[.9375rem] font-bold">{title}</h4>
+        {summary && <p className="mt-1 text-[.8125rem] text-(--work-muted)">{summary}</p>}
+      </header>
+      {children}
+    </section>
+  );
   return (
     <AnimatedDetails open={open} className="alert-settings-section">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600 sm:px-4 [&::-webkit-details-marker]:hidden">
@@ -57,8 +67,8 @@ function SettingsSection({ title, summary, children, open }: {
   );
 }
 
-function AlertCriterion({ expanded, title, summary, description, warning, kakao, note, editor }: {
-  expanded?: boolean;
+function AlertCriterion({ inline, title, summary, description, warning, kakao, note, editor }: {
+  inline?: boolean;
   title: string;
   summary: string;
   description?: string;
@@ -68,7 +78,7 @@ function AlertCriterion({ expanded, title, summary, description, warning, kakao,
   editor?: ReactNode;
 }) {
   return (
-    <SettingsSection title={title} summary={summary} open={expanded || undefined}>
+    <SettingsSection title={title} summary={summary} inline={inline}>
       {description && <p className={muted}>{description}</p>}
       <dl className="alert-criterion-facts">
         {warning && <div>
@@ -83,6 +93,20 @@ function AlertCriterion({ expanded, title, summary, description, warning, kakao,
       {editor}
       {note && <div className="text-[.8125rem] leading-relaxed text-(--work-muted)">{note}</div>}
     </SettingsSection>
+  );
+}
+
+function PressureNote({ inline }: { inline: boolean }) {
+  const title = "콜드헤드 교체 후 5일간 헬륨 압력 카톡 중지";
+  const body = <>
+        <p className="mt-1">교체 작업일부터 압력 평균을 다시 계산합니다. 5일 동안은 압력 이상과 누락을 화면에 표시합니다. 이후에도 문제가 이어지면 카톡을 한 번 보냅니다.</p>
+        <p className="mt-1">평균은 유효한 측정값이 12개부터 표시됩니다.</p>
+  </>;
+  return inline ? <div><strong>{title}</strong>{body}</div> : (
+    <AnimatedDetails className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
+      <summary className="cursor-pointer py-1 font-bold">{title}</summary>
+      {body}
+    </AnimatedDetails>
   );
 }
 
@@ -171,7 +195,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
       {(siteId || siteIds) && <NotificationSettingsLink />}
     </section>}
     <div className="work-panel divide-y divide-(--work-line)">
-    {(!metricKey || metricKey === "hepres") && <AlertCriterion expanded={inline}
+    {(!metricKey || metricKey === "hepres") && <AlertCriterion inline={inline}
       title="헬륨 압력"
       summary={`카톡 · ${p.pressureCritical} psi 초과 2회`}
       description="7일 평균 · 고정 압력 기준"
@@ -182,17 +206,13 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
         <li>{p.pressureCritical} psi를 처음 초과</li>
       </ul>}
       kakao={<><strong>{p.pressureCritical} psi 초과</strong>가 <strong>2회 연속</strong></>}
-      note={<AnimatedDetails className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
-        <summary className="cursor-pointer py-1 font-bold">콜드헤드 교체 후 5일간 헬륨 압력 카톡 중지</summary>
-        <p className="mt-1">교체 작업일부터 압력 평균을 다시 계산합니다. 5일 동안은 압력 이상과 누락을 화면에 표시합니다. 이후에도 문제가 이어지면 카톡을 한 번 보냅니다.</p>
-        <p className="mt-1">평균은 유효한 측정값이 12개부터 표시됩니다.</p>
-      </AnimatedDetails>}
+      note={<PressureNote inline={inline} />}
       editor={sectionEditor("pressure", policy => <>
         {number(policy, "노란색 시작 압력", "pressureWarning", "psi", 0.01, 100, 0.01)}
         {number(policy, "카톡을 보내는 초과 기준", "pressureCritical", "psi", 0.01, 100, 0.01)}
       </>)}
     />}
-    {(!metricKey || (inline ? metricKey === "missing" : metricKey === "hepres")) && <AlertCriterion expanded={inline}
+    {(!metricKey || (inline ? metricKey === "missing" : metricKey === "hepres")) && <AlertCriterion inline={inline}
       title="헬륨 압력 측정 누락"
       summary={`카톡 · ${p.missingCritical}회 연속 누락부터`}
       description="압력값만 누락된 경우"
@@ -204,7 +224,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
         {number(policy, "카톡을 보낼 연속 누락", "missingCritical", "회", 2, 288)}
       </>)}
     />}
-    {(!metricKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(metricKey)) && <AlertCriterion expanded={inline}
+    {(!metricKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(metricKey)) && <AlertCriterion inline={inline}
       title={metricKey ? ({heleve:"헬륨 잔량",gctemp:"그래디언트칠러", "cc-in":"실드쿨러 IN","cc-out":"실드쿨러 OUT",actemp:"항온항습 온도",achumi:"항온항습 습도"}[metricKey] ?? "평균 비교") : "온도·습도·헬륨 잔량"}
       description="24시간 평균 기준"
       summary={`화면 주의 · 평균에서 ±${p.tolerancePercent}% 초과`}
@@ -212,14 +232,14 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
       note="헬륨 압력의 7일 평균에도 같은 비율을 적용합니다. 미측정 값은 평균에서 제외합니다."
       editor={sectionEditor("average", policy => number(policy, "평균에서 벗어나는 비율", "tolerancePercent", "%", 0.1, 100, 0.1))}
     />}
-    {(!metricKey || metricKey === "gctemp") && <AlertCriterion expanded={inline}
+    {(!metricKey || metricKey === "gctemp") && <AlertCriterion inline={inline}
       title="그래디언트칠러 고온"
       summary={`카톡 · ${p.gradientCritical}°C 초과 2회`}
       warning={<><strong>{p.gradientCritical}°C</strong>를 처음 초과</>}
       kakao={<><strong>{p.gradientCritical}°C 초과</strong>가 <strong>2회 연속</strong></>}
       editor={sectionEditor("gradient", policy => number(policy, "카톡을 보내는 초과 온도", "gradientCritical", "°C", 0.1, 100, 0.1))}
     />}
-    {(!metricKey || ["cc-in", "cc-out"].includes(metricKey)) && <AlertCriterion expanded={inline}
+    {(!metricKey || ["cc-in", "cc-out"].includes(metricKey)) && <AlertCriterion inline={inline}
       title="콜드칠러 정지 의심"
       summary={p.coldChillerEnabled ? "카톡 · 온도 차이 0.1°C 이하" : "알림 꺼짐"}
       description={p.coldChillerEnabled ? "알림 켜짐 · 공냉식 병원은 제외됩니다." : "알림 꺼짐"}
@@ -229,7 +249,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
         정지 의심 알림 사용
       </label>)}
     />}
-    {(!metricKey || metricKey === "__data__") && <AlertCriterion expanded={inline}
+    {(!metricKey || metricKey === "__data__") && <AlertCriterion inline={inline}
       title="병원 전체 데이터 수집 지연"
       summary={`카톡 · 수집 주기의 ${p.collectionCritical}배 지연`}
       description="마지막 데이터가 들어온 시점부터 계산합니다. 병원별 수집 주기는 아래에서 확인할 수 있습니다."
@@ -255,7 +275,8 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
                 key={h.siteId}
                 title={h.name}
                 summary={<>알림 {config.enabled ? "켜짐" : <strong className="font-bold">꺼짐</strong>} · {duration(config.intervalMinutes)} 주기</>}
-                open={inline || (siteId && !metricKey) ? true : undefined}
+                inline={inline}
+                open={siteId && !metricKey ? true : undefined}
               >
                 {config.enabled && <dl className="alert-criterion-facts">
                   <div><dt className="text-amber-800 dark:text-amber-300">화면 주의</dt><dd className="font-semibold">{duration(config.intervalMinutes * p.collectionWarning)} 지연</dd></div>

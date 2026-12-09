@@ -141,7 +141,7 @@ export default function AlertSnooze({
             <legend className="mb-2 text-sm font-semibold">중지 시간</legend>
             <div className="snooze-presets">
               {[1, 3, 6, 24].map((hours) => (
-                <label key={hours} className={preset === hours ? "selected" : ""}>
+                <label key={hours}>
                   <input type="radio" name={`pause-${event.id}`} checked={preset === hours} disabled={busy} onChange={() => {
                     setPreset(hours);
                     setUntil(kstInput(new Date(Date.now() + hours * 3600000)));
