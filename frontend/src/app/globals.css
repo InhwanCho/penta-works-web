@@ -4722,7 +4722,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .alert-detail-link[aria-expanded=true] > span, .received-alert-deliveries[open] > summary > span { transform: rotate(225deg); }
 .alert-pause label:focus-within:has(input[type=radio]) { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (hover:hover) {
-  .received-alert .alert-detail-link:enabled:hover, .received-alert .received-alert-deliveries > summary:hover { background: var(--work-hover); }
+  .received-alert .alert-detail-link:enabled:hover, .received-alert .received-alert-deliveries > summary:hover { color: var(--work-focus); }
 }
 
 .received-alert-actions { display: flex; gap: 6px; margin-inline-start: auto; }
@@ -4752,21 +4752,35 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .hospital-policy-list .alert-criterion-facts > div { display: flex; align-items: baseline; gap: 12px; }
 .hospital-policy-list .alert-criterion-facts dt { margin: 0; }
 .inline-policy { margin-bottom: 16px; }
-.inline-policy .work-panel, .inline-policy .hospital-policy-list { border-radius: 10px; }
+.inline-policy .work-panel, .inline-policy .hospital-policy-list {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.inline-policy .hospital-policy-list { border-top: 1px solid var(--work-line); }
+.inline-policy .alert-settings-section > summary,
+.inline-policy .alert-settings-section > .alert-settings-section-content { padding-inline: 3px; }
 .inline-policy .alert-settings-section > summary { padding-block: 10px; }
-.inline-policy .alert-criterion-facts { border-bottom: 0; padding-bottom: 0; }
-.snooze-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; padding: 16px; margin: 0 0 16px; background: var(--work-bg); border-radius: 10px; }
+.inline-policy .alert-settings-section > summary:hover { background: transparent; color: var(--work-focus); }
+.inline-policy .alert-criterion-facts { border: 0; padding: 0; }
+.inline-policy .alert-settings-section-content details { background: transparent; padding: 0; border-radius: 0; }
+.inline-policy .alert-settings-section[open] > summary > .alert-settings-chevron { color: var(--work-muted); }
+.snooze-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; padding: 4px 3px 20px; }
 .snooze-form > p, .snooze-actions { grid-column: 1 / -1; }
 .snooze-form > p, .snooze-form fieldset :is(label,p,legend span) { color: var(--work-muted); }
 .snooze-form fieldset { min-width: 0; }
-.snooze-presets { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: 3px; gap: 2px; background: var(--work-paper); border: 1px solid var(--work-line); border-radius: 10px; }
-.snooze-presets label { display: grid; place-items: center; min-height: 38px; border-radius: 7px; font-size: .875rem; font-weight: 600; cursor: pointer; }
-.snooze-form .snooze-presets label.selected { background: var(--work-soft); color: var(--work-focus); }
-.snooze-presets label:hover { background: var(--work-hover); }
+.snooze-presets { display: flex; justify-content: space-between; gap: 4px; max-width: 25rem; }
+.snooze-presets label { display: flex; align-items: center; gap: 5px; min-height: 42px; font-size: .875rem; cursor: pointer; }
+.snooze-presets input { width: 15px; height: 15px; accent-color: var(--work-ink); }
+.snooze-form .snooze-presets label.selected { color: var(--work-ink); font-weight: 650; }
+.snooze-form .snooze-presets label:hover { color: var(--work-ink); }
+.snooze-actions button[type=submit] { background: var(--work-ink) !important; color: var(--work-paper) !important; border-color: var(--work-ink) !important; }
+.snooze-actions button[type=submit]:enabled:hover { opacity: .85; }
 .snooze-form .alert-pause-input { height: 42px; background: var(--work-paper); color: var(--work-ink); border-color: var(--work-line); border-radius: 8px; }
 .snooze-actions { display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 767px) {
-  .snooze-form { grid-template-columns: minmax(0,1fr); padding: 12px; }
+  .snooze-form { grid-template-columns: minmax(0,1fr); }
   .snooze-actions button { flex: 1; }
   .snooze-presets label { font-size: .8125rem; }
   .alert-inbox .received-alert { padding: 14px; }

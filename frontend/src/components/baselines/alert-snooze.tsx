@@ -142,7 +142,7 @@ export default function AlertSnooze({
             <div className="snooze-presets">
               {[1, 3, 6, 24].map((hours) => (
                 <label key={hours} className={preset === hours ? "selected" : ""}>
-                  <input type="radio" name={`pause-${event.id}`} checked={preset === hours} disabled={busy} className="sr-only" onChange={() => {
+                  <input type="radio" name={`pause-${event.id}`} checked={preset === hours} disabled={busy} onChange={() => {
                     setPreset(hours);
                     setUntil(kstInput(new Date(Date.now() + hours * 3600000)));
                   }} />
@@ -169,7 +169,7 @@ export default function AlertSnooze({
             <button
               type="submit"
               disabled={busy}
-              className="action-save"
+              className="action-cancel"
             >
               {busy ? <CircleLoader size="xs" inline /> : "중지 적용"}
             </button>
