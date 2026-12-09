@@ -456,10 +456,10 @@ function AlertEventRow({
           <button type="button" disabled={!settingsAvailable} aria-expanded={showCriteria} onClick={() => setShowCriteria(!showCriteria)} className="alert-detail-link">
             알림 기준 보기<span aria-hidden="true" />
           </button>
-          {showCriteria && (
+          <Collapsible open={showCriteria} unmountOnClose>
             <CompanyAlertSettings inline siteId={event.siteId}
               metricKey={isNoData ? "__data__" : isColdChiller ? "cc-in" : isMetricMissing ? "missing" : metric?.key} />
-          )}
+          </Collapsible>
           {!recovered && <AlertSnooze event={event} />}
           {isAdmin &&
             !recovered &&
