@@ -4782,3 +4782,9 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 @media (max-width: 380px) {
   .snooze-form fieldset > div:has(.alert-pause-input) { grid-template-columns: minmax(0,1fr); }
 }
+
+/* Keep the schedule link's focus ring inside the clipped row. */
+.work-day-dialog .day-schedule-row > .day-entry:is(:active, :focus-visible) {
+  outline-offset: -2px !important;
+  border-radius: 10px;
+}
