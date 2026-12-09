@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import Collapsible from "@/components/common/collapsible";
 import AnimatedDetails from "@/components/common/animated-details";
 
@@ -443,6 +444,13 @@ function AlertEventRow({
       <Collapsible open={showDelivery} unmountOnClose>
         <div className="received-alert-manage">
           <div className="received-alert-facts">{reference && <span>{reference}</span>}<span>발송 <strong>{deliveryLabel(event.deliveryStatus)}</strong></span>{event.recoveredAt && <span>복구 <strong>{new Date(event.recoveredAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</strong></span>}</div>
+          <Link
+            href={`/sites/${encodeURIComponent(event.siteId)}`}
+            className="alert-hospital-button"
+            aria-label={`${event.siteName ?? event.siteId} 병원 상세로 이동`}
+          >
+            병원 상세로 이동 <span aria-hidden="true">→</span>
+          </Link>
           <button type="button" disabled={!settingsAvailable} onClick={onOpenSettings} className="alert-detail-link">
             알림 기준 보기<span aria-hidden="true" />
           </button>
