@@ -1937,11 +1937,6 @@ body:has(.photo-modal[open]) .x-icon-button:not(.photo-modal-close) { visibility
 .received-alert-issue strong { color: var(--work-ink); font-weight: 700; }
 .received-alert-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0 8px; }
 .received-alert-time { display: flex; flex-wrap: wrap; gap: 2px 8px; color: var(--work-muted); font-size: .75rem; }
-.received-alert-actions { display: flex; margin-inline-start: auto; }
-.received-alert-actions button { min-width: 44px; min-height: 44px; padding-inline: 8px; border-radius: 8px; color: var(--work-focus); font-size: .8125rem; }
-.received-alert-actions button:disabled { opacity: .5; }
-.received-alert-actions button:hover { background: var(--work-soft); }
-.received-alert-confirm { font-weight: 750; }
 .received-alert-manage { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--work-line); }
 .received-alert-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 10px; color: var(--work-muted); font-size: .8125rem; }
 .received-alert-facts strong { color: var(--work-ink); }
@@ -4679,15 +4674,6 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 }
 .inbox-table .received-alert-issue { margin: 5px 0 0; gap: 4px 10px; }
 .inbox-table .received-alert-issue strong { font-variant-numeric: tabular-nums; font-weight: 600; }
-.inbox-table .received-alert-actions { gap: 4px; }
-.inbox-table .received-alert-actions button { color: var(--work-muted); background: transparent; }
-.inbox-table .received-alert-actions .received-alert-confirm {
-  color: var(--work-ink);
-  border: 1px solid var(--work-line);
-  padding-inline: 15px;
-  font-weight: 600;
-}
-.inbox-table .received-alert-actions button:hover { background: var(--work-hover); }
 .inbox-table .received-alert-footer { margin-top: 8px; }
 @media (min-width: 900px) {
   .inbox-table .received-alert {
@@ -4698,7 +4684,6 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
   }
   .inbox-table .received-alert-footer { grid-column: 2; grid-row: 1 / 3; gap: 22px; margin: 0; }
   .inbox-table .received-alert-time { flex-direction: column; text-align: right; }
-  .inbox-table .received-alert-actions button { min-height: 36px; }
   .inbox-table .received-alert > :nth-child(n+4) { grid-column: 1 / -1; min-width: 0; }
 }
 
@@ -4740,41 +4725,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
   .received-alert .alert-detail-link:enabled:hover, .received-alert .received-alert-deliveries > summary:hover { background: var(--work-hover); }
 }
 
-.inbox-table .received-alert-actions .received-alert-more,
-.received-alert .alert-hospital-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 15px;
-  border: 1px solid var(--work-line);
-  border-radius: 8px;
-  background: var(--work-paper);
-  color: var(--work-ink);
-  font-size: .8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color .12s, border-color .12s;
-}
-.received-alert .alert-hospital-button { min-height: 42px; margin-bottom: 14px; }
-.inbox-table .received-alert-actions .received-alert-more[aria-expanded=true] {
-  border-color: var(--work-muted);
-  background: color-mix(in srgb, var(--work-ink) 5%, var(--work-paper));
-}
-@media (hover:hover) {
-  .inbox-table .received-alert-actions .received-alert-more:hover,
-  .received-alert .alert-hospital-button:hover {
-    border-color: var(--work-muted);
-    background: color-mix(in srgb, var(--work-ink) 10%, var(--work-paper));
-  }
-}
-.inbox-table .received-alert-actions .received-alert-more:active,
-.received-alert .alert-hospital-button:active {
-  background: color-mix(in srgb, var(--work-ink) 20%, var(--work-paper));
-  border-color: var(--work-ink);
-  transform: translateY(1px);
-}
-.received-alert :is(.received-alert-more, .alert-hospital-button):focus-visible {
-  outline: 2px solid var(--work-ink);
-  outline-offset: 2px;
-}
+.received-alert-actions { display: flex; gap: 6px; margin-inline-start: auto; }
+.received-alert-facts { align-items: center; }
+.alert-fact-values { display: flex; flex-wrap: wrap; gap: 4px 14px; min-width: 0; overflow-wrap: anywhere; }
+.received-alert-facts .work-record-hospital-link { margin-inline-start: auto; max-width: 100%; }

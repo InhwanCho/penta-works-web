@@ -426,7 +426,7 @@ function AlertEventRow({
               type="button"
               disabled={disabled}
               onClick={onAcknowledge}
-              className="received-alert-confirm"
+              className="action-cancel received-alert-confirm"
             >
               {acknowledging ? <CircleLoader size="xs" inline /> : "확인"}
             </button>
@@ -435,7 +435,7 @@ function AlertEventRow({
             type="button"
             aria-expanded={showDelivery}
             onClick={() => setShowDelivery(!showDelivery)}
-            className="received-alert-more"
+            className="action-cancel received-alert-more"
           >
             {showDelivery ? "접기" : "상세"}
           </button>
@@ -443,14 +443,18 @@ function AlertEventRow({
       </div>
       <Collapsible open={showDelivery} unmountOnClose>
         <div className="received-alert-manage">
-          <div className="received-alert-facts">{reference && <span>{reference}</span>}<span>발송 <strong>{deliveryLabel(event.deliveryStatus)}</strong></span>{event.recoveredAt && <span>복구 <strong>{new Date(event.recoveredAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</strong></span>}</div>
-          <Link
-            href={`/sites/${encodeURIComponent(event.siteId)}`}
-            className="alert-hospital-button"
-            aria-label={`${event.siteName ?? event.siteId} 병원 상세로 이동`}
-          >
-            병원 상세로 이동 <span aria-hidden="true">→</span>
-          </Link>
+          <div className="received-alert-facts">
+            <div className="alert-fact-values">{reference && <span>{reference}</span>}<span>발송 <strong>{deliveryLabel(event.deliveryStatus)}</strong></span>{event.recoveredAt && <span>복구 <strong>{new Date(event.recoveredAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</strong></span>}</div>
+            <Link
+              href={`/sites/${encodeURIComponent(event.siteId)}`}
+              className="work-record-hospital-link"
+              title={event.siteName ?? event.siteId}
+              aria-label={`${event.siteName ?? event.siteId} 병원 상세로 이동`}
+            >
+              <span>{event.siteName ?? event.siteId}</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
           <button type="button" disabled={!settingsAvailable} onClick={onOpenSettings} className="alert-detail-link">
             알림 기준 보기<span aria-hidden="true" />
           </button>
