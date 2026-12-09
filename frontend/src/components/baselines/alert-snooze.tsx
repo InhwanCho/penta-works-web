@@ -128,20 +128,20 @@ export default function AlertSnooze({
       </div>
       <Collapsible open={open}>
         <form
-          className="max-w-lg space-y-4 pb-5 pt-1"
+          className="snooze-form"
           onSubmit={(e) => {
             e.preventDefault();
             void save(until);
           }}
         >
           <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
-            같은 병원·항목·유형의 알림만 중지합니다. 설정한 시간이 지나면 자동으로 다시 받습니다.
+            이 병원의 같은 항목과 유형만 중지합니다. 설정한 시각에 자동으로 재개됩니다.
           </p>
           <fieldset>
-            <legend className="mb-2 text-sm font-semibold">얼마 동안 중지할까요?</legend>
-            <div className="grid grid-cols-4 gap-2">
+            <legend className="mb-2 text-sm font-semibold">중지 시간</legend>
+            <div className="snooze-presets">
               {[1, 3, 6, 24].map((hours) => (
-                <label key={hours} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-1 text-sm font-semibold ${preset === hours ? "border-current bg-neutral-100 ring-1 ring-current dark:bg-neutral-800" : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900"}`}>
+                <label key={hours} className={preset === hours ? "selected" : ""}>
                   <input type="radio" name={`pause-${event.id}`} checked={preset === hours} disabled={busy} className="sr-only" onChange={() => {
                     setPreset(hours);
                     setUntil(kstInput(new Date(Date.now() + hours * 3600000)));
@@ -152,26 +152,26 @@ export default function AlertSnooze({
             </div>
           </fieldset>
           <fieldset className="min-w-0">
-            <legend className="mb-2 text-sm font-semibold">다시 받을 날짜·시간 <span className="font-normal text-slate-500 dark:text-slate-400">(한국 시간)</span></legend>
+            <legend className="mb-2 text-sm font-semibold">알림 재개 시각 <span className="font-normal text-slate-500 dark:text-slate-400">(한국 시간)</span></legend>
             <div className="grid min-w-0 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
-              <label className="min-w-0 text-sm text-slate-600 dark:text-slate-300">날짜
+              <label className="min-w-0 text-sm text-slate-600 dark:text-slate-300"> <span className="sr-only">날짜</span>
                 <input required disabled={busy} type="date" value={until.slice(0, 10)} min={kstInput(new Date()).slice(0, 10)} max={kstInput(new Date(Date.now() + 7 * 86400000)).slice(0, 10)}
-                  onChange={(e) => { setPreset(null); setUntil(`${e.target.value}T${until.slice(11) || "09:00"}`); }} className="alert-pause-input mt-1" />
+                  onChange={(e) => { setPreset(null); setUntil(`${e.target.value}T${until.slice(11) || "09:00"}`); }} className="alert-pause-input" />
               </label>
-              <label className="min-w-0 text-sm text-slate-600 dark:text-slate-300">시간
+              <label className="min-w-0 text-sm text-slate-600 dark:text-slate-300"> <span className="sr-only">시간</span>
                 <input required disabled={busy} type="time" value={until.slice(11)}
-                  onChange={(e) => { setPreset(null); setUntil(`${until.slice(0, 10)}T${e.target.value}`); }} className="alert-pause-input mt-1" />
+                  onChange={(e) => { setPreset(null); setUntil(`${until.slice(0, 10)}T${e.target.value}`); }} className="alert-pause-input" />
               </label>
             </div>
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">최대 7일까지 중지할 수 있습니다.</p>
           </fieldset>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <div className="snooze-actions">
             <button
               type="submit"
               disabled={busy}
-              className="min-h-11 rounded-lg bg-neutral-800 px-4 text-sm font-semibold text-white dark:bg-neutral-100 dark:text-neutral-900 disabled:opacity-50"
+              className="action-save"
             >
-              {busy ? <CircleLoader size="xs" inline /> : "알림 중지 적용"}
+              {busy ? <CircleLoader size="xs" inline /> : "중지 적용"}
             </button>
             <button
               type="button"

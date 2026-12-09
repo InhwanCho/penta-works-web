@@ -57,7 +57,8 @@ function SettingsSection({ title, summary, children, open }: {
   );
 }
 
-function AlertCriterion({ title, summary, description, warning, kakao, note, editor }: {
+function AlertCriterion({ expanded, title, summary, description, warning, kakao, note, editor }: {
+  expanded?: boolean;
   title: string;
   summary: string;
   description?: string;
@@ -67,7 +68,7 @@ function AlertCriterion({ title, summary, description, warning, kakao, note, edi
   editor?: ReactNode;
 }) {
   return (
-    <SettingsSection title={title} summary={summary}>
+    <SettingsSection title={title} summary={summary} open={expanded || undefined}>
       {description && <p className={muted}>{description}</p>}
       <dl className="alert-criterion-facts">
         {warning && <div>
@@ -92,7 +93,7 @@ function duration(minutes: number) {
   return hours ? `${hours}시간${rest ? ` ${rest}분` : ""}` : `${rest}분`;
 }
 
-export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { siteId?: string; metricKey?: string; siteIds?: string[] }) {
+export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inline = false }: { inline?: boolean; siteId?: string; metricKey?: string; siteIds?: string[] }) {
   const client = useQueryClient();
   const query = useQuery({queryKey:["company-alert-policy"],queryFn:()=>apiFetch<PolicyView>("/alerts/company-policy")});
   const [editor, setEditor] = useState<{section: string; revision: number; policy: Policy} | null>(null);
@@ -130,7 +131,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
   }
 
   function sectionEditor(section: string, fields: (policy: Policy) => ReactNode) {
-    if (!view?.canEdit) return null;
+    if (inline || !view?.canEdit) return null;
     if (editor?.section !== section) return (
       <button type="button" disabled={saving} onClick={() => {
         setError("");
@@ -159,18 +160,18 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
   const hospitals = view.hospitals.filter(h => (!siteId || h.siteId === siteId) &&
     (!siteIds || siteIds.includes(h.siteId)) && (!search || h.name.includes(search) || editor?.section === `hospital:${h.siteId}`));
   const selectedHospital = siteId ? view.hospitals.find(hospital => hospital.siteId === siteId)?.name : undefined;
-  return <div className="space-y-3 text-sm leading-relaxed">
+  return <div className={`alert-policy space-y-3 text-sm leading-relaxed ${inline ? "inline-policy" : ""}`}>
     {process.env.NEXT_PUBLIC_DEPLOY_ENV === "development" && <p className="rounded-lg bg-slate-100 p-4 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">개발용 화면 · 실제 카톡은 발송되지 않습니다.</p>}
-    <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+    {!inline && <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
       <div className="min-w-0">
         <h2 className="text-base font-bold">{metricKey ? "선택 항목 알림 기준" : "우리 회사 알림 기준"}</h2>
         {selectedHospital && <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{selectedHospital}</p>}
         <p className="mt-0.5 text-[.8125rem] text-(--work-muted)">회사 공통 · 관리자만 변경</p>
       </div>
       {(siteId || siteIds) && <NotificationSettingsLink />}
-    </section>
+    </section>}
     <div className="work-panel divide-y divide-(--work-line)">
-    {(!metricKey || metricKey === "hepres") && <AlertCriterion
+    {(!metricKey || metricKey === "hepres") && <AlertCriterion expanded={inline}
       title="헬륨 압력"
       summary={`카톡 · ${p.pressureCritical} psi 초과 2회`}
       description="7일 평균 · 고정 압력 기준"
@@ -191,7 +192,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
         {number(policy, "카톡을 보내는 초과 기준", "pressureCritical", "psi", 0.01, 100, 0.01)}
       </>)}
     />}
-    {(!metricKey || metricKey === "hepres") && <AlertCriterion
+    {(!metricKey || (inline ? metricKey === "missing" : metricKey === "hepres")) && <AlertCriterion expanded={inline}
       title="헬륨 압력 측정 누락"
       summary={`카톡 · ${p.missingCritical}회 연속 누락부터`}
       description="압력값만 누락된 경우"
@@ -203,7 +204,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
         {number(policy, "카톡을 보낼 연속 누락", "missingCritical", "회", 2, 288)}
       </>)}
     />}
-    {(!metricKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(metricKey)) && <AlertCriterion
+    {(!metricKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(metricKey)) && <AlertCriterion expanded={inline}
       title={metricKey ? ({heleve:"헬륨 잔량",gctemp:"그래디언트칠러", "cc-in":"실드쿨러 IN","cc-out":"실드쿨러 OUT",actemp:"항온항습 온도",achumi:"항온항습 습도"}[metricKey] ?? "평균 비교") : "온도·습도·헬륨 잔량"}
       description="24시간 평균 기준"
       summary={`화면 주의 · 평균에서 ±${p.tolerancePercent}% 초과`}
@@ -211,14 +212,14 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
       note="헬륨 압력의 7일 평균에도 같은 비율을 적용합니다. 미측정 값은 평균에서 제외합니다."
       editor={sectionEditor("average", policy => number(policy, "평균에서 벗어나는 비율", "tolerancePercent", "%", 0.1, 100, 0.1))}
     />}
-    {(!metricKey || metricKey === "gctemp") && <AlertCriterion
+    {(!metricKey || metricKey === "gctemp") && <AlertCriterion expanded={inline}
       title="그래디언트칠러 고온"
       summary={`카톡 · ${p.gradientCritical}°C 초과 2회`}
       warning={<><strong>{p.gradientCritical}°C</strong>를 처음 초과</>}
       kakao={<><strong>{p.gradientCritical}°C 초과</strong>가 <strong>2회 연속</strong></>}
       editor={sectionEditor("gradient", policy => number(policy, "카톡을 보내는 초과 온도", "gradientCritical", "°C", 0.1, 100, 0.1))}
     />}
-    {(!metricKey || ["cc-in", "cc-out"].includes(metricKey)) && <AlertCriterion
+    {(!metricKey || ["cc-in", "cc-out"].includes(metricKey)) && <AlertCriterion expanded={inline}
       title="콜드칠러 정지 의심"
       summary={p.coldChillerEnabled ? "카톡 · 온도 차이 0.1°C 이하" : "알림 꺼짐"}
       description={p.coldChillerEnabled ? "알림 켜짐 · 공냉식 병원은 제외됩니다." : "알림 꺼짐"}
@@ -228,7 +229,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
         정지 의심 알림 사용
       </label>)}
     />}
-    {(!metricKey) && <AlertCriterion
+    {(!metricKey || metricKey === "__data__") && <AlertCriterion expanded={inline}
       title="병원 전체 데이터 수집 지연"
       summary={`카톡 · 수집 주기의 ${p.collectionCritical}배 지연`}
       description="마지막 데이터가 들어온 시점부터 계산합니다. 병원별 수집 주기는 아래에서 확인할 수 있습니다."
@@ -241,12 +242,12 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
       </>)}
     />}
     </div>
-    <div className="work-panel">
-      <SettingsSection title="병원별 알림 설정" summary={siteId ? undefined : "알림 사용 · 수집 주기"} open={siteId && !metricKey ? true : undefined}>
+    <section className="hospital-policy-list">
+        {!siteId && <h2 className="font-semibold">병원별 알림 설정</h2>}
         {!siteId && <label className="block max-w-sm font-semibold">병원 찾기
           <input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="병원 이름 입력" className={field}/>
         </label>}
-        <div className="work-panel divide-y divide-(--work-line)">
+        <div className="divide-y divide-(--work-line)">
           {hospitals.map(h => {
             const config = p.hospitals[h.siteId] ?? h.settings;
             return (
@@ -254,7 +255,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
                 key={h.siteId}
                 title={h.name}
                 summary={<>알림 {config.enabled ? "켜짐" : <strong className="font-bold">꺼짐</strong>} · {duration(config.intervalMinutes)} 주기</>}
-                open={siteId && !metricKey ? true : undefined}
+                open={inline || (siteId && !metricKey) ? true : undefined}
               >
                 {config.enabled && <dl className="alert-criterion-facts">
                   <div><dt className="text-amber-800 dark:text-amber-300">화면 주의</dt><dd className="font-semibold">{duration(config.intervalMinutes * p.collectionWarning)} 지연</dd></div>
@@ -273,13 +274,12 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds }: { s
                     </label>
                   </>;
                 })}
-                {h.coldHeadReplacedAt && <p className={muted}>콜드헤드 교체 {h.coldHeadReplacedAt} · 압력 카톡 중지 {h.quietUntil} 00시까지</p>}
+                {h.coldHeadReplacedAt && <p className={muted}>콜드헤드 교체 {h.coldHeadReplacedAt}{h.quietUntil && <> · 압력 카톡 중지 {h.quietUntil} 00시까지</>}</p>}
               </SettingsSection>
             );
           })}
           {hospitals.length === 0 && <p className="p-3 text-text-secondary">해당 병원이 없습니다.</p>}
         </div>
-      </SettingsSection>
-    </div>
+    </section>
   </div>;
 }

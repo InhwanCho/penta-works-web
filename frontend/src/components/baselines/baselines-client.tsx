@@ -110,14 +110,14 @@ export default function BaselinesClient({
     <CompanyAlertSettings />
   </main>;
   return (
-    <main className="mx-auto w-full max-w-7xl px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5">
+    <main className="mx-auto w-full max-w-6xl px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5">
       {view === "events" ? <header className="alert-inbox-heading">
         <div className="flex items-center justify-between gap-3">
           <h1 className="!mt-0">알림</h1>
           <button
             type="button"
             onClick={() => navigateView("settings")}
-            className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold whitespace-nowrap hover:bg-slate-50 active:bg-slate-100 dark:border-slate-700 dark:bg-background-dark-card dark:hover:bg-slate-800 dark:active:bg-slate-800"
+            className="work-secondary"
           >
             알림 설정
           </button>
@@ -147,14 +147,13 @@ export default function BaselinesClient({
           </div>
         </article>)}</div>
         {filtered.length === 0 && <EmptyState />}
-      </section> : <AlertEventsPanel onOpenSettings={event => router.push(`/alert-settings/${encodeURIComponent(event.siteId)}`)} availableSites={entries} onAcknowledge={onAcknowledge} onAcknowledgeMany={onAcknowledgeMany} onRetryDelivery={onRetryDelivery} />}
+      </section> : <AlertEventsPanel availableSites={entries} onAcknowledge={onAcknowledge} onAcknowledgeMany={onAcknowledgeMany} onRetryDelivery={onRetryDelivery} />}
 
     </main>
   );
 }
 
-function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, onOpenSettings, availableSites }: {
-  onOpenSettings: (event: AlertEventSummary) => void;
+function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, availableSites }: {
   availableSites: Pick<SiteAlertSettings, "siteid" | "name">[];
   onAcknowledge: (eventId: number) => Promise<AlertEventSummary>;
   onAcknowledgeMany: (eventIds: number[]) => Promise<{ ok: boolean; count: number }>;
@@ -254,8 +253,8 @@ function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, o
                 : "알림 기록이 없어요."}
         </p>
       )}
-      <div className={filter === "all" ? "alert-inbox-list" : "alert-inbox-list inbox-table"}>
-        {filtered.map((event) => <AlertEventRow key={event.id} selecting={selecting} event={event} selected={selected.includes(event.id)} onSelect={(checked) => setSelected((current) => checked ? Array.from(new Set([...current, event.id])) : current.filter((id) => id !== event.id))} disabled={busy} acknowledging={acknowledging === event.id} retrying={retrying === event.id} onAcknowledge={() => acknowledge(event.id)} onRetry={() => retry(event.id)} onOpenSettings={() => onOpenSettings(event)} settingsAvailable={availableSites.some(site => site.siteid === event.siteId)} />)}
+      <div className="alert-inbox-list inbox-table">
+        {filtered.map((event) => <AlertEventRow key={event.id} selecting={selecting} event={event} selected={selected.includes(event.id)} onSelect={(checked) => setSelected((current) => checked ? Array.from(new Set([...current, event.id])) : current.filter((id) => id !== event.id))} disabled={busy} acknowledging={acknowledging === event.id} retrying={retrying === event.id} onAcknowledge={() => acknowledge(event.id)} onRetry={() => retry(event.id)} settingsAvailable={availableSites.some(site => site.siteid === event.siteId)} />)}
       </div>
       {(total > 20 || currentPage > 1) && <Pagination page={currentPage} total={total} onPageChange={setPage} disabled={history.isFetching} label="알림 이력 페이지" />}
     </section>
@@ -272,7 +271,6 @@ function AlertEventRow({
   retrying,
   onAcknowledge,
   onRetry,
-  onOpenSettings,
   settingsAvailable,
 }: {
   event: AlertEventSummary;
@@ -284,10 +282,10 @@ function AlertEventRow({
   retrying: boolean;
   onAcknowledge: () => void;
   onRetry: () => void;
-  onOpenSettings: () => void;
   settingsAvailable: boolean;
 }) {
   const { isAdmin } = useAuth();
+  const [showCriteria, setShowCriteria] = useState(false);
   const [showDelivery, setShowDelivery] = useState(false);
   const queryClient = useQueryClient();
   const [resolving, setResolving] = useState(false);
@@ -455,9 +453,13 @@ function AlertEventRow({
               <span aria-hidden="true">→</span>
             </Link>
           </div>
-          <button type="button" disabled={!settingsAvailable} onClick={onOpenSettings} className="alert-detail-link">
+          <button type="button" disabled={!settingsAvailable} aria-expanded={showCriteria} onClick={() => setShowCriteria(!showCriteria)} className="alert-detail-link">
             알림 기준 보기<span aria-hidden="true" />
           </button>
+          {showCriteria && (
+            <CompanyAlertSettings inline siteId={event.siteId}
+              metricKey={isNoData ? "__data__" : isColdChiller ? "cc-in" : isMetricMissing ? "missing" : metric?.key} />
+          )}
           {!recovered && <AlertSnooze event={event} />}
           {isAdmin &&
             !recovered &&
