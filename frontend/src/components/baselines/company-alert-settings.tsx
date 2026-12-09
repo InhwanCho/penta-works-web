@@ -117,9 +117,15 @@ function duration(minutes: number) {
   return hours ? `${hours}시간${rest ? ` ${rest}분` : ""}` : `${rest}분`;
 }
 
+export const companyAlertPolicyQuery = {
+  queryKey: ["company-alert-policy"],
+  queryFn: () => apiFetch<PolicyView>("/alerts/company-policy"),
+  staleTime: 30_000,
+};
+
 export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inline = false }: { inline?: boolean; siteId?: string; metricKey?: string; siteIds?: string[] }) {
   const client = useQueryClient();
-  const query = useQuery({queryKey:["company-alert-policy"],queryFn:()=>apiFetch<PolicyView>("/alerts/company-policy")});
+  const query = useQuery(companyAlertPolicyQuery);
   const [editor, setEditor] = useState<{section: string; revision: number; policy: Policy} | null>(null);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");

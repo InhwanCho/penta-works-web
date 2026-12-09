@@ -3,7 +3,7 @@ import Link from "next/link";
 import Collapsible from "@/components/common/collapsible";
 import AnimatedDetails from "@/components/common/animated-details";
 
-import CompanyAlertSettings, { NotificationSettingsLink } from "./company-alert-settings";
+import CompanyAlertSettings, { companyAlertPolicyQuery, NotificationSettingsLink } from "./company-alert-settings";
 import { ArrowBackIconMini } from "@/components/icons/arrow-back-icon";
 import Select from "@/components/common/select";
 import Pagination from "@/components/common/pagination";
@@ -287,6 +287,11 @@ function AlertEventRow({
   const { isAdmin } = useAuth();
   const [showCriteria, setShowCriteria] = useState(false);
   const [showDelivery, setShowDelivery] = useState(false);
+  const criteriaQuery = useQuery({
+    ...companyAlertPolicyQuery,
+    enabled: showDelivery && settingsAvailable,
+  });
+  const criteriaExpanded = showCriteria && !criteriaQuery.isPending;
   const queryClient = useQueryClient();
   const [resolving, setResolving] = useState(false);
   const [deliveryMessage, setDeliveryMessage] = useState("");
@@ -453,10 +458,10 @@ function AlertEventRow({
               <span aria-hidden="true">→</span>
             </Link>
           </div>
-          <button type="button" disabled={!settingsAvailable} aria-expanded={showCriteria} onClick={() => setShowCriteria(!showCriteria)} className="alert-detail-link">
+          <button type="button" disabled={!settingsAvailable} aria-expanded={criteriaExpanded} aria-busy={showCriteria && criteriaQuery.isPending} onClick={() => setShowCriteria(!showCriteria)} className="alert-detail-link">
             알림 기준 보기<span aria-hidden="true" />
           </button>
-          <Collapsible open={showCriteria} unmountOnClose>
+          <Collapsible open={criteriaExpanded} unmountOnClose>
             <CompanyAlertSettings inline siteId={event.siteId}
               metricKey={isNoData ? "__data__" : isColdChiller ? "cc-in" : isMetricMissing ? "missing" : metric?.key} />
           </Collapsible>
