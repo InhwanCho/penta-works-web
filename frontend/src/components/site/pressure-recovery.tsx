@@ -26,7 +26,6 @@ export default function PressureRecovery({
   until: string | null;
 }) {
   const [days, setDays] = useState(7);
-  const [view, setView] = useState<"pressure" | "rate">("pressure");
   const hours = useOperatingHours();
   const settings = hours.data?.[site]?.settings;
   const calendar = useQuery({
@@ -89,10 +88,7 @@ export default function PressureRecovery({
       means[i + 1] !== null &&
       means[i + 1]! - means[i]! >= 0.05 - 1e-9,
   );
-  const values =
-    view === "pressure"
-      ? means.slice(1)
-      : labels.map((date) => rows.find((r) => r.date === date)?.rate ?? null);
+  const values = labels.map((date) => rows.find((r) => r.date === date)?.rate ?? null);
   const failed =
     hours.isError || history.isError || (settings?.enabled && calendar.isError);
   const loading =
@@ -102,8 +98,7 @@ export default function PressureRecovery({
   return (
     <div className="mt-3 min-w-0">
       <HospitalSection
-        title="아침 압력 · 야간 회복"
-        defaultOpen
+        title="야간 회복률"
         anchor="pressure-recovery"
         allScreens
       >
@@ -140,65 +135,47 @@ export default function PressureRecovery({
                   ))}
                 </div>
               </div>
-              <div
-                className="work-pills"
-                aria-label="그래프 선택"
-              >
-                {(["pressure", "rate"] as const).map((key) => (
-                  <button
-                    type="button"
-                    key={key}
-                    aria-pressed={view === key}
-                    onClick={() => setView(key)}
-                  >
-                    {key === "pressure" ? "아침 압력" : "야간 회복률"}
-                  </button>
-                ))}
-              </div>
               <p className="text-text-secondary text-xs">
-                {view === "pressure"
-                  ? "08~09시 평균 (psi) · ▲ 전날보다 0.05 psi 이상 상승"
-                  : "주간 상승분 중 익일 아침까지 회복한 비율 (%) · 날짜는 주간 측정일"}
+                주간 상승분 중 익일 아침까지 회복한 비율 (%) · ▲ 해당일 아침 압력이 전날보다 0.05 psi 이상 상승
               </p>
-              {values.some((v) => v !== null) ? (
+              {values.some((v) => v !== null) || rising.some(Boolean) ? (
                 <div className="relative h-48">
                   <Line
                     role="img"
-                    aria-label={
-                      view === "pressure"
-                        ? "아침 헬륨 압력과 첫날부터의 상승 표시"
-                        : "일별 야간 압력 회복률"
-                    }
+                    aria-label="일별 야간 회복률과 아침 압력 상승일"
                     data={{
                       labels: labels.map((d) => d.slice(5)),
                       datasets: [
                         {
-                          label:
-                            view === "pressure"
-                              ? "아침 압력 (psi)"
-                              : "회복률 (%)",
+                          label: "회복률 (%)",
+                          yAxisID: "y",
                           data: values,
                           borderColor: "#308a86",
                           borderWidth: 2,
-                          pointBackgroundColor: rising.map((r) =>
-                            view === "pressure" && r ? "#c26b12" : "#308a86",
-                          ),
-                          pointStyle: rising.map((r) =>
-                            view === "pressure" && r ? "triangle" : "circle",
-                          ),
-                          pointRadius: rising.map((r) =>
-                            view === "pressure" && r ? 6 : 3,
-                          ),
+                          pointRadius: 3,
                           spanGaps: false,
+                        },
+                        {
+                          label: "아침 압력 상승",
+                          data: rising.map((signal) => signal ? 1 : null),
+                          yAxisID: "signal",
+                          showLine: false,
+                          pointStyle: "triangle",
+                          pointRadius: 5,
+                          backgroundColor: "#c26b12",
                         },
                       ],
                     }}
                     options={{
                       responsive: true,
                       maintainAspectRatio: false,
-                      plugins: { legend: { display: false } },
+                      plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (item) => item.dataset.yAxisID === "signal" ? "아침 압력 상승" : `회복률 ${item.formattedValue}%` } },
+                      },
                       scales: {
-                        x: { ticks: { maxTicksLimit: 7 } },
+                        signal: { axis: "y", display: false, min: 0, max: 1.06 },
+                        x: { offset: true, ticks: { maxTicksLimit: 7 } },
                         y: { ticks: { maxTicksLimit: 5 } },
                       },
                     }}
