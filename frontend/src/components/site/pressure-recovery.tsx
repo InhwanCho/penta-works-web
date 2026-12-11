@@ -4,10 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useOperatingHours } from "@/lib/site-operating-hours";
 import { recoveries, type Point } from "@/lib/pressure-recovery";
+import { Line } from "react-chartjs-2";
+import {
+  Chart,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip,
+} from "chart.js";
+Chart.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
 import HospitalSection from "./hospital-section";
 
-const signed = (n: number) => (n > 0 ? "+" : "") + n.toFixed(3);
-const percent = (n: number | null) => (n === null ? "—" : n.toFixed(0) + "%");
 export default function PressureRecovery({
   slug,
   site,
@@ -18,6 +26,7 @@ export default function PressureRecovery({
   until: string | null;
 }) {
   const [days, setDays] = useState(7);
+  const [view, setView] = useState<"pressure" | "rate">("pressure");
   const hours = useOperatingHours();
   const settings = hours.data?.[site]?.settings;
   const calendar = useQuery({
@@ -51,11 +60,39 @@ export default function PressureRecovery({
     settings,
     calendar.data?.dates,
   );
-  const latest = rows[0];
-  const rates = rows.flatMap((row) => (row.rate === null ? [] : [row.rate]));
-  const average = rates.length
-    ? rates.reduce((a, b) => a + b, 0) / rates.length
-    : null;
+  const mornings = new Map<string, number[]>();
+  for (const point of history.data ?? []) {
+    if (point.time > end) continue;
+    const local = new Date((point.time + 9 * 3600) * 1000).toISOString();
+    if (local.slice(11, 13) !== "08") continue;
+    const key = local.slice(0, 10);
+    if (!mornings.has(key)) mornings.set(key, []);
+    mornings.get(key)!.push(point.pressure);
+  }
+  const dates = Array.from({ length: days + 1 }, (_, i) =>
+    new Date((end + 9 * 3600 - (days - i) * 86400) * 1000)
+      .toISOString()
+      .slice(0, 10),
+  );
+  const means = dates.map((date) => {
+    const values = mornings.get(date);
+    return values &&
+      values.length >= 2 &&
+      Date.parse(date + "T09:00:00+09:00") <= end * 1000
+      ? values.reduce((a, b) => a + b, 0) / values.length
+      : null;
+  });
+  const labels = dates.slice(1);
+  const rising = labels.map(
+    (_, i) =>
+      means[i] !== null &&
+      means[i + 1] !== null &&
+      means[i + 1]! - means[i]! >= 0.05 - 1e-9,
+  );
+  const values =
+    view === "pressure"
+      ? means.slice(1)
+      : labels.map((date) => rows.find((r) => r.date === date)?.rate ?? null);
   const failed =
     hours.isError || history.isError || (settings?.enabled && calendar.isError);
   const loading =
@@ -65,7 +102,8 @@ export default function PressureRecovery({
   return (
     <div className="mt-3 min-w-0">
       <HospitalSection
-        title="야간 압력 회복"
+        title="아침 압력 · 야간 회복"
+        defaultOpen
         anchor="pressure-recovery"
         allScreens
       >
@@ -102,113 +140,73 @@ export default function PressureRecovery({
                   ))}
                 </div>
               </div>
-              {latest ? (
-                <>
-                  <p className="text-text-secondary text-xs">
-                    {latest.date} 밤 · 최근 분석 가능일
-                  </p>
-                  <dl className="grid grid-cols-2 gap-3">
-                    {[
-                      ["회복률", percent(latest.rate)],
-                      ["아침 압력 변화", signed(latest.delta) + " psi"],
-                      [
-                        "야간 하강량",
-                        latest.drop === null
-                          ? "—"
-                          : signed(latest.drop) + " psi/h",
-                      ],
-                      [
-                        days + "일 평균 (" + rates.length + "일)",
-                        percent(average),
-                      ],
-                    ].map(([label, value]) => (
-                      <div key={label}>
-                        <dt className="text-text-secondary text-xs">{label}</dt>
-                        <dd className="mt-1 font-semibold">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-right text-xs leading-6 whitespace-nowrap">
-                      <caption className="text-text-secondary text-left">
-                        일별 압력 (psi)
-                      </caption>
-                      <thead>
-                        <tr>
-                          {[
-                            "날짜",
-                            "시작 전",
-                            "주간 최고",
-                            "익일 아침",
-                            "회복률",
-                            "아침 변화",
-                            "하강량/h",
-                          ].map((title) => (
-                            <th
-                              key={title}
-                              className="px-2 py-1 first:text-left"
-                            >
-                              {title}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows.map((r) => (
-                          <tr
-                            key={r.date}
-                            className="border-t border-(--work-line)"
-                          >
-                            {[
-                              r.date.slice(5),
-                              r.base.toFixed(3),
-                              r.peak.toFixed(3),
-                              r.end.toFixed(3),
-                              percent(r.rate),
-                              signed(r.delta),
-                              r.drop === null ? "—" : signed(r.drop),
-                            ].map((value, i) => (
-                              <td
-                                key={i}
-                                className="px-2 py-1 first:text-left"
-                              >
-                                {value}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              ) : (
-                <p>이 기간에 비교 가능한 야간 기록이 없습니다.</p>
-              )}
-              <p className="text-text-secondary text-xs leading-5">
-                {settings?.enabled
-                  ? "현재 병원 운영시간을 과거 기록에도 적용합니다."
-                  : "운영시간 미설정으로 매일 09~18시를 기준으로 비교합니다."}{" "}
-                실제 스캔 시간과 차이가 있을 수 있습니다.
+              <div
+                className="work-pills"
+                aria-label="그래프 선택"
+              >
+                {(["pressure", "rate"] as const).map((key) => (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={view === key}
+                    onClick={() => setView(key)}
+                  >
+                    {key === "pressure" ? "아침 압력" : "야간 회복률"}
+                  </button>
+                ))}
+              </div>
+              <p className="text-text-secondary text-xs">
+                {view === "pressure"
+                  ? "08~09시 평균 (psi) · ▲ 전날보다 0.05 psi 이상 상승"
+                  : "주간 상승분 중 익일 아침까지 회복한 비율 (%) · 날짜는 주간 측정일"}
               </p>
-              <details className="text-text-secondary text-xs leading-5">
-                <summary className="cursor-pointer py-2">계산 기준</summary>
-                <p>
-                  시작 전 1시간 평균에서 주간 최고까지 오른 폭 중 다음 날 시작
-                  전까지 떨어진 비율입니다. 100%면 원래 압력으로 돌아온
-                  상태입니다. 음수와 100% 초과도 그대로 표시합니다.
-                </p>
-                <p>
-                  아침 변화는 익일 평균에서 전일 평균을 뺀 값입니다. 야간
-                  하강량은 종료 직후와 익일 시작 직전 각 1시간 평균의 차이를
-                  실제 평균 측정 시각 간격으로 나눕니다. 양수면 하강입니다.
-                </p>
-                <p>
-                  주간 상승폭이 0.05 psi 미만이면 회복률과 평균에서 제외합니다.
-                  각 평균에 2건 이상, 주간 시간대의 70% 이상에 기록이
-                  필요합니다. 휴무 전날은 같은 시작 시각을 사용합니다. 비교할
-                  밤이 2시간 미만인 날은 제외합니다.
-                </p>
-              </details>
+              {values.some((v) => v !== null) ? (
+                <div className="relative h-48">
+                  <Line
+                    role="img"
+                    aria-label={
+                      view === "pressure"
+                        ? "아침 헬륨 압력과 첫날부터의 상승 표시"
+                        : "일별 야간 압력 회복률"
+                    }
+                    data={{
+                      labels: labels.map((d) => d.slice(5)),
+                      datasets: [
+                        {
+                          label:
+                            view === "pressure"
+                              ? "아침 압력 (psi)"
+                              : "회복률 (%)",
+                          data: values,
+                          borderColor: "#308a86",
+                          borderWidth: 2,
+                          pointBackgroundColor: rising.map((r) =>
+                            view === "pressure" && r ? "#c26b12" : "#308a86",
+                          ),
+                          pointStyle: rising.map((r) =>
+                            view === "pressure" && r ? "triangle" : "circle",
+                          ),
+                          pointRadius: rising.map((r) =>
+                            view === "pressure" && r ? 6 : 3,
+                          ),
+                          spanGaps: false,
+                        },
+                      ],
+                    }}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: { legend: { display: false } },
+                      scales: {
+                        x: { ticks: { maxTicksLimit: 7 } },
+                        y: { ticks: { maxTicksLimit: 5 } },
+                      },
+                    }}
+                  />
+                </div>
+              ) : (
+                <p>이 기간에 표시할 측정값이 없습니다.</p>
+              )}
             </div>
           )}
         </div>
