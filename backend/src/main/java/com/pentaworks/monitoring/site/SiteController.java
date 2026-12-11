@@ -33,6 +33,24 @@ public class SiteController {
         return siteService.list(currentUsers.visibleSiteIds(user));
     }
 
+    @GetMapping("/{siteid}/pressure-history")
+    public List<SiteService.PressurePoint> pressureHistory(
+            @PathVariable String siteid,
+            @RequestParam(required = false) Instant until,
+            Authentication authentication) {
+        var user = currentUsers.require(authentication);
+        String site = SiteService.normalizeSiteId(siteid);
+        currentUsers.requireSiteAccess(user, site);
+        var registry = hospitals == null ? null : hospitals.getIfAvailable();
+        if (registry != null) {
+            String canonical = registry.canonicalSite(user.companyId(), site);
+            currentUsers.requireSiteAccess(user, canonical);
+            site = registry.binding(user.companyId(), canonical).monitoringSiteId();
+        }
+        Instant now = Instant.now();
+        return siteService.pressureHistory(site, until == null || until.isAfter(now) ? now : until);
+    }
+
     @GetMapping("/{siteid}")
     public SiteResponse detail(@PathVariable String siteid, @RequestParam(defaultValue = "200") int take,
                                @RequestParam(defaultValue = "1") int page,

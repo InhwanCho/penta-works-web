@@ -16,6 +16,18 @@ public class SiteService {
     private final JdbcTemplate jdbcTemplate;
     public SiteService(JdbcTemplate jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
+    public record PressurePoint(long time, double pressure) {}
+
+    public List<PressurePoint> pressureHistory(String site, Instant end) {
+        if (site == null) return List.of();
+        Instant start = end.minus(java.time.Duration.ofDays(33));
+        return jdbcTemplate.query(
+            "SELECT UNIX_TIMESTAMP(date), hepres_value FROM mrtb WHERE siteid=? AND date BETWEEN ? AND ? "
+                + "AND hepres_value IS NOT NULL ORDER BY date",
+            (rs, row) -> new PressurePoint(rs.getLong(1), rs.getDouble(2)),
+            site, Timestamp.from(start), Timestamp.from(end));
+    }
+
     public List<SiteResponse.SiteSummary> list(Set<String> allowedSiteIds) {
         return jdbcTemplate.query("SELECT site, name FROM site ORDER BY site",
             (rs, row) -> new SiteResponse.SiteSummary(rs.getString("site"), rs.getString("name"))).stream()
