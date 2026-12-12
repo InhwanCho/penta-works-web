@@ -1,4 +1,6 @@
 "use client";
+import ChevronRightIcon from "@/components/icons/chevron-right-icon";
+import SearchIcon from "@/components/icons/search-icon";
 import AutoTextarea from "@/components/common/auto-textarea";
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,8 +20,16 @@ export default function MeetingsPage() {
   const query=useQuery({queryKey:["workspace-meetings",session?.id],queryFn:()=>apiFetch<Meeting[]>("/workspace/meetings"),enabled:!!access.data?.allowed});
   const qc=useQueryClient();
   const [search,setSearch]=useState(""), [selected,setSelected]=useState<number|null>(null), [editing,setEditing]=useState<Meeting|"new"|null>(null), [error,setError]=useState("");
-  const rows=useMemo(()=>(query.data||[]).map(row=>({...row,plain:meetingText(row.contentMarkdown)})),[query.data]);
-  const filtered=rows.filter(row=>`${row.title} ${row.plain} ${row.authorName}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const rows = useMemo(() => (query.data ?? []).map(row => {
+    const sections = splitMeeting(row.contentMarkdown);
+    return {
+      ...row,
+      preview: meetingText(sections[0]) || meetingText(sections[1]) || meetingText(sections[2]),
+      searchText: [row.title, row.authorName, meetingText(row.contentMarkdown)].join(" ").toLowerCase(),
+    };
+  }), [query.data]);
+  const term = search.trim().toLowerCase();
+  const filtered = rows.filter(row => row.searchText.includes(term));
   const current=rows.find(row=>row.id===selected);
   if(isLoading||session&&access.isPending)return <PageLoader as="main" />;
   if(!session)return <main className="work-page"><Link href="/login?next=/meetings">로그인 후 회의록을 이용하세요.</Link></main>;
@@ -31,23 +41,59 @@ export default function MeetingsPage() {
     catch(e){setError(errorText(e));}
   }
   return <main className="work-page meetings-page">
-    <header className="work-heading meeting-directory-heading"><div><h1>회의록</h1></div><input type="search" className="work-input work-search" aria-label="회의록 검색" placeholder="제목 · 내용 · 작성자 검색" value={search} onChange={event=>setSearch(event.target.value)} /><button type="button" className="work-secondary hospital-register" aria-label="회의록 작성" onClick={()=>setEditing("new")}>＋ 작성</button></header>
-    {error&&<p role="alert" className="work-error">{error}</p>}
-    {query.isPending?<PageLoader />:query.error?<div className="work-panel"><p className="work-error">{errorText(query.error)}</p><button className="work-secondary" onClick={()=>void query.refetch()}>다시 시도</button></div>:<div className="meeting-list">
-      {filtered.map(row=><button type="button" className="meeting-card" key={row.id} onClick={()=>{setSelected(row.id);setError("");}} aria-haspopup="dialog">
-        <div className="meeting-card-main">
-          <h2>{row.title}</h2>
-          <div className="meeting-card-meta"><span className="meeting-card-author">작성 {row.authorName}</span><span className="meeting-card-period">지난주 보고 · {meetingReportPeriod(row.meetingAt)}</span></div>
-          <p className="meeting-preview">{meetingText(splitMeeting(row.contentMarkdown)[0])||"지난주 진행 내용이 없습니다."}</p>
+    <header className="work-heading meeting-directory-heading">
+      <h1>회의록</h1>
+      <label className="meeting-search">
+        <SearchIcon />
+        <input type="search" className="work-input" aria-label="회의록 검색" placeholder="제목, 내용, 작성자 검색" value={search} onChange={event=>setSearch(event.target.value)} />
+      </label>
+      <button type="button" className="work-secondary hospital-register" aria-label="회의록 작성" onClick={()=>setEditing("new")}>＋ 작성</button>
+    </header>
+    {error && !current && <p role="alert" className="work-error">{error}</p>}
+    {query.isPending ? <PageLoader /> : query.error ? (
+      <div className="work-panel work-empty">
+        <p className="work-error">{errorText(query.error)}</p>
+        <button className="work-secondary" onClick={() => void query.refetch()}>다시 시도</button>
+      </div>
+    ) : filtered.length ? (
+      <div className="work-panel meeting-list">
+        <div className="meeting-list-header" aria-hidden="true">
+          <span>회의 일시</span><span>제목 및 요약</span><span>작성자</span>
         </div>
-      </button>)}
-      {!filtered.length&&<div className="work-panel meeting-empty">{rows.length?"검색에 맞는 회의록이 없습니다.":"첫 회의록을 작성해주세요."}</div>}
-    </div>}
-    {current&&!editing&&<WorkspaceDrawer title={current.title} onClose={()=>setSelected(null)} className="meeting-detail-drawer">
+        {filtered.map(row => (
+          <button type="button" className="meeting-card" key={row.id} onClick={()=>{setSelected(row.id);setError("");}} aria-haspopup="dialog">
+            <time dateTime={row.meetingAt}>
+              {row.meetingAt.slice(0,10).replaceAll("-", ".")}
+              <span>{row.meetingAt.slice(11,16)}</span>
+            </time>
+            <span className="meeting-card-main">
+              <strong>{row.title}</strong>
+              {row.preview && <span className="meeting-preview">{row.preview}</span>}
+            </span>
+            <span className="meeting-card-author">{row.authorName}</span>
+            <ChevronRightIcon />
+          </button>
+        ))}
+      </div>
+    ) : (
+      <div className="work-panel work-empty" role="status">
+        {rows.length ? "검색에 맞는 회의록이 없습니다." : "첫 회의록을 작성해주세요."}
+      </div>
+    )}
+    {current&&!editing&&<WorkspaceDrawer title="회의록 상세" onClose={()=>setSelected(null)} className="meeting-detail-drawer">
       <div className="meeting-detail">
         {error&&<p role="alert" className="work-error">{error}</p>}
-        <div className="meeting-detail-toolbar"><p>{current.meetingAt.replace("T"," ")} · 작성 {current.authorName}</p><div className="meeting-detail-actions"><button type="button" className="work-secondary" onClick={() => setEditing(current)}>수정</button>{(isAdmin || current.authorId === session.id) && <button type="button" className="work-secondary action-danger" onClick={() => void remove(current)}>삭제</button>}</div></div>
-        <p className="meeting-period">지난주 보고 · {meetingReportPeriod(current.meetingAt)}</p>
+        <h3 className="meeting-detail-title">{current.title}</h3>
+        <div className="meeting-detail-toolbar">
+          <div>
+            <p><time dateTime={current.meetingAt}>{current.meetingAt.slice(0, 16).replace("T", " ")}</time> · 작성 {current.authorName}</p>
+            <p className="meeting-period">지난주 보고 · {meetingReportPeriod(current.meetingAt)}</p>
+          </div>
+          <div className="meeting-detail-actions">
+            <button type="button" className="work-secondary" onClick={() => setEditing(current)}>수정</button>
+            {(isAdmin || current.authorId === session.id) && <button type="button" className="work-secondary action-danger" onClick={() => void remove(current)}>삭제</button>}
+          </div>
+        </div>
         <article className="meeting-content" dangerouslySetInnerHTML={{__html:meetingHtml(current.contentMarkdown)}} />
         <PhotoGallery meetingId={current.id} />
         <p className="work-hint meeting-updated">최근 수정 {current.updatedByName} · {current.updatedAt}</p>
@@ -77,9 +123,11 @@ function MeetingForm({row,onSaved,onCancel}:{row?:Meeting;onSaved:(id:number)=>P
     } catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
   return <form className="work-form meeting-form" onSubmit={submit}>
-    <label>제목<input className="work-input" maxLength={200} value={title} placeholder="비우면 회의 날짜로 제목을 만듭니다" disabled={busy} onChange={event=>setTitle(event.target.value)} /></label>
-    <label>회의 일시<input className="work-input" type="datetime-local" required value={date} disabled={busy} onChange={event=>setDate(event.target.value)} /></label>
-    <p className="work-hint">지난주 보고 · {meetingReportPeriod(date)}</p>
+    <div className="meeting-form-fields">
+      <label>제목<input className="work-input" maxLength={200} value={title} placeholder="비우면 회의 날짜로 자동 입력" disabled={busy} onChange={event=>setTitle(event.target.value)} /></label>
+      <label>회의 일시<input className="work-input" type="datetime-local" required value={date} disabled={busy} onChange={event=>setDate(event.target.value)} /></label>
+    </div>
+    {date && <p className="meeting-period">지난주 보고 · {meetingReportPeriod(date)}</p>}
     {meetingHeadings.map((heading,i)=><label key={heading}>{heading}<AutoTextarea className="work-input" rows={i===0?7:4} value={sections[i]} disabled={busy} placeholder={["방문·점검·수리 내용과 결과","계속 진행 중인 작업, 병원별 이슈","이번 주 방문·PM·수리 계획"][i]} onChange={event=>setSections(value=>value.map((text,index)=>index===i?event.target.value:text) as MeetingSections)} /></label>)}
     <PhotoAttachments meetingId={row?.id} disabled={busy} onChange={setPhotoIds} onBusy={setPhotoBusy} />
     {error&&<p className="work-error" role="alert">{error}</p>}

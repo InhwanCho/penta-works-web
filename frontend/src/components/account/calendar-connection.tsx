@@ -55,10 +55,10 @@ export default function CalendarConnection({ userId }: { userId: number }) {
   return <section ref={section} id="google-calendar" className="work-panel settings-section calendar-connection-section">
     {(message || storedError) && <div className="calendar-connection-result" role="status" aria-live="polite"><strong>{message || storedError}</strong></div>}
     <h2>외부 연동</h2>
-    <div className="settings-link calendar-settings-row">
+    <div className="calendar-settings-row">
       <span>
-        <strong>구글캘린더</strong>
-        <small role="status">{query.isPending ? <CircleLoader size="xs" inline /> : query.isError ? "상태 확인 실패" : query.data.connected ? "연동완료" : query.data.status === "RECONNECT_REQUIRED" ? "재연동 필요" : "연동 안 됨"}</small>
+        <strong>구글 캘린더</strong>
+        <small role="status">{query.isPending ? <CircleLoader size="xs" inline /> : query.isError ? "상태 확인 실패" : query.data.connected ? "연동 완료" : query.data.status === "RECONNECT_REQUIRED" ? "재연동 필요" : "연동 안 됨"}</small>
       </span>
       <div className="calendar-settings-actions">
         {query.isError ? <button type="button" onClick={() => query.refetch()}>다시 확인</button> : query.data && (

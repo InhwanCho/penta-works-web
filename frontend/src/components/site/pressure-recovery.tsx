@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTheme } from "@/components/provider/theme-provider";
 import { apiFetch } from "@/lib/api";
 import { useOperatingHours } from "@/lib/site-operating-hours";
 import { recoveries, type Point } from "@/lib/pressure-recovery";
@@ -26,6 +27,13 @@ export default function PressureRecovery({
   until: string | null;
 }) {
   const [days, setDays] = useState(7);
+  const { isDark, isLargeText } = useTheme();
+  const ticks = {
+    color: isDark ? "#c3d4e0" : "#465e70",
+    font: { size: isLargeText ? 14 : 12 },
+  };
+  const grid = { color: isDark ? "#385062" : "#e2eaf0" };
+  const lineColor = isDark ? "#5ccac2" : "#267b76";
   const hours = useOperatingHours();
   const settings = hours.data?.[site]?.settings;
   const calendar = useQuery({
@@ -122,7 +130,7 @@ export default function PressureRecovery({
                 <span className="text-text-secondary">
                   {until ? "조회 종료일" : "오늘"} 기준 · 한국 시간
                 </span>
-                <div className="work-pills">
+                <div className="work-pills mb-0!">
                   {[7, 30].map((n) => (
                     <button
                       key={n}
@@ -150,7 +158,8 @@ export default function PressureRecovery({
                           label: "회복률 (%)",
                           yAxisID: "y",
                           data: values,
-                          borderColor: "#308a86",
+                          borderColor: lineColor,
+                          pointBackgroundColor: lineColor,
                           borderWidth: 2,
                           pointRadius: 3,
                           spanGaps: false,
@@ -162,7 +171,7 @@ export default function PressureRecovery({
                           showLine: false,
                           pointStyle: "triangle",
                           pointRadius: 5,
-                          backgroundColor: "#c26b12",
+                          backgroundColor: isDark ? "#ffb75b" : "#af5e0b",
                         },
                       ],
                     }}
@@ -175,8 +184,8 @@ export default function PressureRecovery({
                       },
                       scales: {
                         signal: { axis: "y", display: false, min: 0, max: 1.06 },
-                        x: { offset: true, ticks: { maxTicksLimit: 7 } },
-                        y: { ticks: { maxTicksLimit: 5 } },
+                        x: { offset: true, ticks: { ...ticks, maxRotation: 0, maxTicksLimit: 7 }, grid },
+                        y: { ticks: { ...ticks, maxTicksLimit: 5 }, grid, grace: "16%" },
                       },
                     }}
                   />
