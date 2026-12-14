@@ -72,20 +72,48 @@ export default function CalendarConnection({ userId }: { userId: number }) {
       <div className="calendar-settings-actions">
         {query.isError ? <button type="button" onClick={() => query.refetch()}>다시 확인</button> : query.data && (
           query.data.connected
-            ? <><button type="button" disabled={busy} onClick={syncNow}>{busy ? <CircleLoader size="xs" inline /> : "지금 반영"}</button><button type="button" disabled={busy} onClick={disconnect}>해제</button></>
+            ? <><button type="button" disabled={busy} onClick={syncNow}>{busy ? <CircleLoader size="xs" inline /> : "지금 동기화"}</button><button type="button" disabled={busy} onClick={disconnect}>해제</button></>
             : <button type="button" disabled={busy || !query.data.configured} onClick={() => { setUnderstood(false); setShowNotice(true); }}>{busy ? <CircleLoader size="xs" inline /> : query.data.status === "RECONNECT_REQUIRED" ? "다시 연동" : "연동하기"}</button>
         )}
       </div>
     </div>
-    <p className="calendar-settings-note">{query.data && !query.data.configured ? "연동 기능을 준비 중입니다." : query.data?.connected ? query.data.syncError ? "동기화에 실패했습니다. 다시 반영하거나 재연동해주세요." : query.data.lastSyncedAt ? `${query.data.syncedEventCount}개 일정 반영 · ${query.data.lastSyncedAt.slice(0, 16)} · 변경 시 자동 반영 · 10분마다 재확인` : <CircleLoader size="xs" inline /> : "업무기록·일정·점검 예정을 내 구글캘린더에 자동 반영합니다."}</p>
-    {query.data?.connected && <div className="mt-3 border-t border-slate-300 pt-3 text-sm leading-6">
-      <label className="flex min-h-11 items-center gap-2 font-bold">
-        <input type="checkbox" className="h-5 w-5" disabled={busy || (!query.data.syncEnabled && !query.data.twoWay)} checked={!!query.data.twoWay} onChange={e => direction(e.target.checked)} />
-        양방향 연동 {!query.data.syncEnabled ? "· 서버 동기화 꺼짐" : query.data.twoWay && !query.data.ready && "· 초기 동기화 중"}
-      </label>
-      <p>초기 동기화 후 ‘MReyes 업무 일정’에서 수정·삭제한 일정과 업무기록이 회사에 반영됩니다. 참석자와 반복 설정이 없는 새 일정은 회사 공용 일정으로 등록됩니다. 개인 일정은 다른 캘린더에 저장하세요.</p>
-      <p>점검기한은 날짜만 변경할 수 있습니다. 삭제하면 지정일을 해제하고 완료 이력으로 다시 계산합니다. 장비·부품 변경 기록은 웹앱에서만 정정할 수 있습니다. 동시에 수정하면 웹앱이 우선하며 최고관리자가 변경 이력에서 복구할 수 있습니다.</p>
-    </div>}
+    <p className="calendar-settings-note">{query.data && !query.data.configured ? "연동 기능을 준비 중입니다." : query.data?.connected ? query.data.syncError ? "동기화에 실패했습니다. 다시 반영하거나 재연동해주세요." : query.data.lastSyncedAt ? `${query.data.syncedEventCount}개 일정 반영 · ${query.data.lastSyncedAt.slice(0, 16)} · 10분마다 동기화` : <CircleLoader size="xs" inline /> : "업무기록·일정·점검 예정을 내 구글캘린더에 자동 반영합니다."}</p>
+    {query.data?.connected && <>
+      <button
+        type="button"
+        role="switch"
+        aria-label="양방향 연동"
+        aria-describedby="calendar-direction"
+        aria-checked={query.data.twoWay}
+        className="settings-switch disabled:opacity-60"
+        disabled={busy || (!query.data.syncEnabled && !query.data.twoWay)}
+        onClick={() => direction(!query.data?.twoWay)}
+      >
+        <span>
+          <strong>양방향 연동</strong>
+          <span id="calendar-direction" role="status" className="mt-1 block text-[0.8125rem] text-[var(--work-muted)]">
+            {!query.data.syncEnabled ? "서버 동기화 꺼짐" : !query.data.twoWay ? "MReyes → Google 캘린더" :
+              !query.data.ready ? (query.data.syncError ? "초기 동기화 실패" : "초기 동기화 중…") : "MReyes ↔ Google 캘린더"}
+          </span>
+        </span>
+        <span aria-hidden="true" className="reference-switch-track"><span /></span>
+      </button>
+      <div className="!mt-0 text-[0.8125rem] leading-relaxed break-keep text-[var(--work-muted)]">
+        <p>양방향 연동을 켜면 <strong className="text-[var(--work-ink)]">‘MReyes 업무 일정’</strong>의 변경·삭제가 회사에 반영됩니다. 개인 일정은 다른 캘린더에 저장하세요.</p>
+        <details className="group mt-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-[var(--work-ink)] [&::-webkit-details-marker]:hidden">
+            연동 범위와 복구 방법
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+          </summary>
+          <dl className="space-y-3 rounded-xl bg-[var(--work-soft)] p-3 [&_dt]:font-semibold [&_dt]:text-[var(--work-ink)]">
+            <div><dt>일정</dt><dd>초기 동기화 후 Google에서 참석자와 반복 설정 없이 만든 일정은 회사 공용 일정으로 등록됩니다.</dd></div>
+            <div><dt>업무기록</dt><dd>제목·내용·날짜 수정과 삭제가 반영됩니다. 장비·부품 변경 기록은 웹앱에서만 정정할 수 있습니다.</dd></div>
+            <div><dt>점검기한</dt><dd>날짜만 바꿀 수 있습니다. 삭제하면 지정일이 해제되고 완료 이력이 있으면 기한을 다시 계산합니다.</dd></div>
+            <div><dt>동시 수정과 복구</dt><dd>양쪽에서 동시에 수정하면 웹앱 내용이 우선합니다. 최고관리자는 설정의 ‘캘린더 변경 이력·복구’에서 되돌릴 수 있습니다.</dd></div>
+          </dl>
+        </details>
+      </div>
+    </>}
     {showNotice && <div className="mt-4 rounded-xl border border-slate-300 p-4 dark:border-slate-600">
       <h3 className="font-bold">Google로 보낼 정보를 확인해주세요</h3>
       <p className="mt-2 text-sm leading-6">접근 가능한 업무기록·일정·점검 기한의 제목, 날짜, 내용, 병원명과 관련 링크가 전용 캘린더에 반영됩니다. 내용에 적힌 다른 직원의 이름도 포함될 수 있으므로 회사에서 공유할 수 있는 정보인지 확인해주세요.</p>
