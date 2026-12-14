@@ -39,6 +39,16 @@ const kinds: Record<string, string> = {
   acr_doc: "ACR 서류",
 };
 
+const seoulTime = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
 function describe(value: Snapshot, due: boolean) {
   if (value.deleted) return "삭제됨";
   if (due) return value.start || "지정일 없음 (자동 계산)";
@@ -140,7 +150,7 @@ export default function CalendarHistory({ userId }: { userId: number }) {
                       <span className="block">{change.current.title}</span>
                     )}
                     <span className="block text-xs">
-                      {change.createdAt.replace("T", " ").slice(0, 16)} ·{" "}
+                      {seoulTime.format(new Date(change.createdAt))} ·{" "}
                       {change.origin === "GOOGLE" ? "Google 연결 계정" : "웹앱"}{" "}
                       · {change.actor || "탈퇴 계정"}
                     </span>
