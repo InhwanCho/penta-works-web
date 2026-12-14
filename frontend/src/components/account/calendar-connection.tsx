@@ -15,7 +15,7 @@ export default function CalendarConnection({ userId }: { userId: number }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const key = ["google-calendar-connection", userId];
-  const query = useQuery({ queryKey: key, queryFn: () => apiFetch<{ configured: boolean; connected: boolean; status: string; errorCode: string; syncError: string; lastSyncedAt: string; syncedEventCount: number }>("/integrations/google-calendar") });
+  const query = useQuery({ queryKey: key, refetchInterval: q => q.state.data?.syncEnabled && q.state.data.twoWay && !q.state.data.ready && !q.state.data.syncError ? 5000 : false, queryFn: () => apiFetch<{ syncEnabled: boolean; twoWay: boolean; ready: boolean; configured: boolean; connected: boolean; status: string; errorCode: string; syncError: string; lastSyncedAt: string; syncedEventCount: number }>("/integrations/google-calendar") });
   useEffect(() => {
     const url = new URL(window.location.href);
     const result = url.searchParams.get("googleCalendar");
@@ -45,9 +45,18 @@ export default function CalendarConnection({ userId }: { userId: number }) {
     catch (e) { setMessage(e instanceof Error ? e.message : "연결을 해제하지 못했습니다."); }
     finally { setBusy(false); }
   }
+  async function direction(enabled: boolean) {
+    if (enabled && !window.confirm("전용 캘린더를 수정할 수 있는 다른 사람의 변경·삭제도 내 계정으로 회사에 반영됩니다. 새 일정은 회사에 공개됩니다. 양방향 연동을 켤까요?")) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/integrations/google-calendar/direction", {method: "POST", body: JSON.stringify({ enabled })});
+      await cache.invalidateQueries({ queryKey: key });
+    } catch (e) { setMessage(e instanceof Error ? e.message : "연동 방향을 변경하지 못했습니다."); }
+    finally { setBusy(false); }
+  }
   async function syncNow() {
     setBusy(true);setMessage("");
-    try { await apiFetch("/integrations/google-calendar/sync", { method: "POST" }); await cache.invalidateQueries({ queryKey: key }); setMessage("일정을 구글캘린더에 반영했습니다."); }
+    try { await apiFetch("/integrations/google-calendar/sync", { method: "POST" }); await cache.invalidateQueries(); setMessage("캘린더 동기화를 완료했습니다."); }
     catch(e) { setMessage(e instanceof Error ? e.message : "일정을 전송하지 못했습니다."); await cache.invalidateQueries({ queryKey: key }); }
     finally { setBusy(false); }
   }
@@ -68,7 +77,15 @@ export default function CalendarConnection({ userId }: { userId: number }) {
         )}
       </div>
     </div>
-    <p className="calendar-settings-note">{query.data && !query.data.configured ? "연동 기능을 준비 중입니다." : query.data?.connected ? query.data.syncError ? "일정 전송에 실패했습니다. 다시 반영하거나 재연동해주세요." : query.data.lastSyncedAt ? `${query.data.syncedEventCount}개 일정 반영 · ${query.data.lastSyncedAt.slice(0, 16)} · 변경 시 자동 반영 · 10분마다 재확인` : <CircleLoader size="xs" inline /> : "업무기록·일정·점검 예정을 내 구글캘린더에 자동 반영합니다."}</p>
+    <p className="calendar-settings-note">{query.data && !query.data.configured ? "연동 기능을 준비 중입니다." : query.data?.connected ? query.data.syncError ? "동기화에 실패했습니다. 다시 반영하거나 재연동해주세요." : query.data.lastSyncedAt ? `${query.data.syncedEventCount}개 일정 반영 · ${query.data.lastSyncedAt.slice(0, 16)} · 변경 시 자동 반영 · 10분마다 재확인` : <CircleLoader size="xs" inline /> : "업무기록·일정·점검 예정을 내 구글캘린더에 자동 반영합니다."}</p>
+    {query.data?.connected && <div className="mt-3 border-t border-slate-300 pt-3 text-sm leading-6">
+      <label className="flex min-h-11 items-center gap-2 font-bold">
+        <input type="checkbox" className="h-5 w-5" disabled={busy || (!query.data.syncEnabled && !query.data.twoWay)} checked={!!query.data.twoWay} onChange={e => direction(e.target.checked)} />
+        양방향 연동 {!query.data.syncEnabled ? "· 서버 동기화 꺼짐" : query.data.twoWay && !query.data.ready && "· 초기 동기화 중"}
+      </label>
+      <p>초기 동기화 후 ‘MReyes 업무 일정’에서 수정·삭제한 일정과 업무기록이 회사에 반영됩니다. 참석자와 반복 설정이 없는 새 일정은 회사 공용 일정으로 등록됩니다. 개인 일정은 다른 캘린더에 저장하세요.</p>
+      <p>점검기한은 날짜만 변경할 수 있습니다. 삭제하면 지정일을 해제하고 완료 이력으로 다시 계산합니다. 장비·부품 변경 기록은 웹앱에서만 정정할 수 있습니다. 동시에 수정하면 웹앱이 우선하며 최고관리자가 변경 이력에서 복구할 수 있습니다.</p>
+    </div>}
     {showNotice && <div className="mt-4 rounded-xl border border-slate-300 p-4 dark:border-slate-600">
       <h3 className="font-bold">Google로 보낼 정보를 확인해주세요</h3>
       <p className="mt-2 text-sm leading-6">접근 가능한 업무기록·일정·점검 기한의 제목, 날짜, 내용, 병원명과 관련 링크가 전용 캘린더에 반영됩니다. 내용에 적힌 다른 직원의 이름도 포함될 수 있으므로 회사에서 공유할 수 있는 정보인지 확인해주세요.</p>

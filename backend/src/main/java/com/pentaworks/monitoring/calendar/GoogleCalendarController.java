@@ -32,6 +32,7 @@ public class GoogleCalendarController {
  private final RestClient http;
  @org.springframework.beans.factory.annotation.Autowired private GoogleCalendarSync sync;
  private final SecureRandom random=new SecureRandom();
+ @Value("${google.calendar.sync-enabled:false}") private boolean syncEnabled;
  @Value("${google.calendar.client-id:}") private String clientId;
  @Value("${google.calendar.client-secret:}") private String clientSecret;
  @Value("${google.calendar.encryption-key:}") private String encryptionKey;
@@ -50,14 +51,31 @@ public class GoogleCalendarController {
  @GetMapping
  public Map<String,Object> status(Authentication auth){
   var u=users.require(auth);
-  var rows=db.queryForList("SELECT status,calendar_id,last_error_code,sync_error_code,last_synced_at,synced_event_count FROM user_calendar_connection WHERE user_id=? AND company_id=? AND provider='GOOGLE'",u.id(),u.companyId());
+  var rows=db.queryForList("SELECT inbound_since,sync_token,status,calendar_id,last_error_code,sync_error_code,last_synced_at,synced_event_count FROM user_calendar_connection WHERE user_id=? AND company_id=? AND provider='GOOGLE'",u.id(),u.companyId());
   String status=rows.isEmpty()?"DISCONNECTED":rows.get(0).get("status").toString();
   var result=new LinkedHashMap<String,Object>();result.put("configured",configured());result.put("status",status);result.put("connected",status.equals("CONNECTED"));
   var row=rows.isEmpty()?Map.<String,Object>of():rows.get(0);
+  result.put("syncEnabled",syncEnabled);
+  result.put("twoWay",row.get("inbound_since")!=null);
+  result.put("ready",row.get("sync_token")!=null);
   result.put("errorCode",Objects.toString(row.get("last_error_code"),""));
   result.put("syncError",Objects.toString(row.get("sync_error_code"),""));
   result.put("lastSyncedAt",Objects.toString(row.get("last_synced_at"),""));
   result.put("syncedEventCount",row.getOrDefault("synced_event_count",0));return result;
+ }
+ public record Direction(boolean enabled) {}
+ @PostMapping("/direction")
+ @Transactional
+ public Map<String,Boolean> direction(Authentication auth,@RequestBody Direction direction){
+  var u=users.require(auth);
+  if(direction.enabled() && !syncEnabled)throw new BadRequestException("서버에서 캘린더 동기화가 꺼져 있습니다.");
+  int n=db.update("""
+   UPDATE user_calendar_connection SET inbound_since=IF(?,NOW(6),NULL),sync_token=NULL
+   WHERE user_id=? AND company_id=? AND provider='GOOGLE' AND status='CONNECTED'
+   """,direction.enabled(),u.id(),u.companyId());
+  if(n!=1)throw new BadRequestException("구글캘린더를 먼저 연동해주세요.");
+  changes.publishEvent(new CalendarChanged(u.companyId()));
+  return Map.of("twoWay",direction.enabled());
  }
  @PostMapping("/sync")
  public Map<String,Object> sync(Authentication auth){return sync.syncUser(users.require(auth));}
@@ -106,7 +124,7 @@ public class GoogleCalendarController {
       if(calendar==null||calendar.get("id")==null)throw new IllegalStateException();calendarId=calendar.get("id").toString();
      }
      if(!Objects.equals(calendarId,row.get("calendar_id")))db.update("DELETE FROM calendar_event_mapping WHERE connection_id=?",id);
-     db.update("UPDATE user_calendar_connection SET calendar_id=?,refresh_token_encrypted=?,status='CONNECTED',last_error_code=NULL WHERE id=?",calendarId,encrypt(refresh),id);
+     db.update("UPDATE user_calendar_connection SET inbound_since=NULL,sync_token=NULL,calendar_id=?,refresh_token_encrypted=?,status='CONNECTED',last_error_code=NULL WHERE id=?",calendarId,encrypt(refresh),id);
      changes.publishEvent(new CalendarChanged(((Number)row.get("company_id")).longValue()));
      outcome="connected";
     }catch(Exception e){
@@ -136,7 +154,7 @@ public class GoogleCalendarController {
   var rows=db.queryForList("SELECT id FROM user_calendar_connection WHERE user_id=? AND company_id=? FOR UPDATE",u.id(),u.companyId());
   if(!rows.isEmpty()){
    Object id=rows.get(0).get("id");db.update("DELETE FROM calendar_oauth_state WHERE connection_id=?",id);
-   db.update("UPDATE user_calendar_connection SET refresh_token_encrypted=NULL,status='DISCONNECTED',last_error_code=NULL WHERE id=?",id);
+   db.update("UPDATE user_calendar_connection SET inbound_since=NULL,sync_token=NULL,refresh_token_encrypted=NULL,status='DISCONNECTED',last_error_code=NULL WHERE id=?",id);
   }
   // Existing Google events remain; clearing the token stops this application's access.
   return Map.of("disconnected",true);

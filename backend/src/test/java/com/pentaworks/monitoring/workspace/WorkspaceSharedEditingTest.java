@@ -14,7 +14,7 @@ class WorkspaceSharedEditingTest {
  final Authentication auth=mock(Authentication.class);
  final CurrentUserService.CurrentUser user=new CurrentUserService.CurrentUser(2,3,"user@test","User","USER","ACTIVE");
  final WorkspaceController controller=new WorkspaceController(db,users,mock(org.springframework.context.ApplicationEventPublisher.class));
- @BeforeEach void setup(){when(users.require(auth)).thenReturn(user);when(db.queryForList(anyString(),eq(10L),eq(3L))).thenReturn(List.of(Map.of("author_id",4L,"revision",1L)));when(db.queryForObject(anyString(),eq(Long.class),eq(10L),eq(3L))).thenReturn(1L);}
+ @BeforeEach void setup(){when(db.queryForList(contains("deleted_at,revision FROM"),eq(3L),eq(10L))).thenReturn(List.of(Map.of("d","2026-10-30","revision",1L)));when(users.require(auth)).thenReturn(user);when(db.queryForList(anyString(),eq(10L),eq(3L))).thenReturn(List.of(Map.of("author_id",4L,"revision",1L)));when(db.queryForObject(anyString(),eq(Long.class),eq(10L),eq(3L))).thenReturn(1L);}
  WorkspaceController.ScheduleInput schedule(long revision){return new WorkspaceController.ScheduleInput(null,"일정","메모",LocalDateTime.of(2026,10,30,0,0),LocalDateTime.of(2026,10,30,23,59),"GENERAL","etc",null,revision);}
  @Test void colleagueCanEditRecord(){assertTrue((Boolean)controller.update(10,new WorkspaceController.WorkInput("GENERAL",null,null,"업무","내용",LocalDate.of(2026,10,30),"COMPLETED",Map.of(),null,1L),auth).get("saved"));}
  @Test void colleagueCanEditSchedule(){assertTrue(controller.updateSchedule(10,schedule(1),auth).get("saved"));}

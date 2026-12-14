@@ -18,7 +18,8 @@ class WorkspaceDatabaseTest {
  JdbcTemplate db; TransactionTemplate tx; WorkspaceController controller; Authentication auth; CurrentUserService users;
  @BeforeEach void setup(){
   var ds=new DriverManagerDataSource(System.getenv("WORKSPACE_TEST_DB_URL"),"root","");db=new JdbcTemplate(ds);tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
-  for(String t:List.of("workspace_office_snapshot","workspace_hospital_plan","workspace_change_history","workspace_asset_history","workspace_preparation","workspace_photo","workspace_record","workspace_schedule","workspace_hospital","app_user","site"))db.execute("DROP TABLE IF EXISTS "+t);
+  for(String t:List.of("calendar_change_history","workspace_office_snapshot","workspace_hospital_plan","workspace_change_history","workspace_asset_history","workspace_preparation","workspace_photo","workspace_record","workspace_schedule","workspace_hospital","app_user","site"))db.execute("DROP TABLE IF EXISTS "+t);
+  db.execute("CREATE TABLE calendar_change_history(company_id BIGINT,actor_id BIGINT,source_key VARCHAR(160),origin VARCHAR(12),operation VARCHAR(12),before_json LONGTEXT,after_json LONGTEXT,restored_from BIGINT)");
   db.execute("CREATE TABLE workspace_office_snapshot(site_id VARCHAR(32),company_id BIGINT,response_json LONGTEXT)");
   db.execute("CREATE TABLE app_user(id BIGINT PRIMARY KEY,name VARCHAR(100))");db.execute("INSERT INTO app_user VALUES(1,'QA')");
   db.execute("CREATE TABLE site(site VARCHAR(32) PRIMARY KEY,name VARCHAR(100))");db.execute("INSERT INTO site VALUES('001','허용병원'),('002','비허용병원')");

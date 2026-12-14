@@ -19,9 +19,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.*;
 
-/** One-way projection of calendar entries visible to each connected user. */
+/** Reconcile the dedicated Google calendar with the current user’s visible workspace. */
 @Service
 public class GoogleCalendarSync {
+ @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher changes;
  private final JdbcTemplate db; private final CurrentUserService users; private final TransactionTemplate tx;
  private final ObjectMapper json; private final RestClient http;
  @Value("${google.calendar.client-id:}") private String clientId;
@@ -42,7 +43,12 @@ public class GoogleCalendarSync {
   return Map.of("synced",true);
  }
  boolean sync(long id){
-  try{return Boolean.TRUE.equals(tx.execute(status->syncLocked(id)));}
+  try{
+   // Commit inbound writes and their cursor before sending any remote changes.
+   var session=new SyncSession();
+   if(!Boolean.TRUE.equals(tx.execute(status->syncLocked(id,true,session))))return false;
+   return Boolean.TRUE.equals(tx.execute(status->syncLocked(id,false,session)));
+  }
   catch(Exception e){
    String code="sync_failed";boolean reconnect=false;
    if(e instanceof RestClientResponseException re){
@@ -54,7 +60,12 @@ public class GoogleCalendarSync {
    return false;
   }
  }
- private boolean syncLocked(long id){
+ // Kept only for the two phases of this invocation. Never reuse a token across reconnects.
+ private static final class SyncSession {
+  String credential;
+  String access;
+ }
+ private boolean syncLocked(long id,boolean inbound,SyncSession session){
   // Serializes sync with disconnect/reconnect. The active account and company are rechecked every run.
   var rows=db.queryForList("""
    SELECT c.*,u.email,u.name,u.role,u.status user_status FROM user_calendar_connection c
@@ -62,13 +73,19 @@ public class GoogleCalendarSync {
    WHERE c.id=? AND c.status='CONNECTED' AND u.status='ACTIVE' AND co.status='ACTIVE' FOR UPDATE
    """,id);
   if(rows.isEmpty())return false;var c=rows.get(0);
+  if(inbound && c.get("inbound_since")==null)return true;
   long company=((Number)c.get("company_id")).longValue(),user=((Number)c.get("user_id")).longValue();
   var current=new CurrentUser(user,company,c.get("email").toString(),c.get("name").toString(),c.get("role").toString(),"ACTIVE");
   var allowed=users.allowedSiteIds(current);
-  var form=new LinkedMultiValueMap<String,String>();form.add("client_id",clientId);form.add("client_secret",clientSecret);
-  form.add("refresh_token",decrypt(c.get("refresh_token_encrypted").toString()));form.add("grant_type","refresh_token");
-  Map<?,?> token=http.post().uri("https://oauth2.googleapis.com/token").body(form).retrieve().body(Map.class);
-  if(token==null||!(token.get("access_token") instanceof String access))throw new IllegalStateException("No access token");
+  String credential=c.get("refresh_token_encrypted").toString();
+  if(!credential.equals(session.credential)){
+   var form=new LinkedMultiValueMap<String,String>();form.add("client_id",clientId);form.add("client_secret",clientSecret);
+   form.add("refresh_token",decrypt(credential));form.add("grant_type","refresh_token");
+   Map<?,?> token=http.post().uri("https://oauth2.googleapis.com/token").body(form).retrieve().body(Map.class);
+   if(token==null||!(token.get("access_token") instanceof String value))throw new IllegalStateException("No access token");
+   session.credential=credential;session.access=value;
+  }
+  String access=session.access;
   String calendar=c.get("calendar_id").toString();
   var schedules=db.queryForList("""
    SELECT w.*,h.name hospital_name,p.address hospital_address FROM workspace_schedule w
@@ -77,7 +94,13 @@ public class GoogleCalendarSync {
    WHERE w.company_id=? AND w.deleted_at IS NULL ORDER BY w.start_at,w.id
    """,company).stream().filter(r->r.get("site_id")==null||allowed.contains(r.get("site_id").toString())).toList();
   var entries=new LinkedHashMap<String,Map<String,Object>>();
-  for(var schedule:schedules)entries.put("schedule:"+schedule.get("id"),event(schedule,publicBase));
+  var sources=new HashMap<String,Map<String,Object>>();
+  var lastDates=new HashMap<String,LocalDate>();
+  for(var schedule:schedules){
+   String key="schedule:"+schedule.get("id");
+   sources.put(key,schedule);
+   entries.put(key,event(schedule,publicBase));
+  }
   var records=db.queryForList("""
    SELECT w.*,COALESCE(h.name,s.name) hospital_name FROM workspace_record w
    LEFT JOIN workspace_hospital h ON h.company_id=w.company_id AND h.site_id=w.site_id
@@ -89,6 +112,7 @@ public class GoogleCalendarSync {
    String label=switch(type){case "PM"->"PM";case "REPAIR"->"고장수리";case "CALL"->"콜";case "ACR"->"ACR";case "GENERAL"->"일반 업무";default->"기타";};
    String title=Objects.toString(r.get("hospital_name"),"일반 업무")+" · "+r.get("title");
    String state=switch(Objects.toString(r.get("status"),"")){case "COMPLETED"->"완료";case "REVISIT"->"재방문";default->"진행 중";};
+   sources.put("record:"+rid,r);
    entries.put("record:"+rid,dayEvent("["+label+" · "+state+"] "+title,date(r.get("work_date")),Objects.toString(r.get("body"),""),"/work/"+rid,"record:"+rid,publicBase));
   }
   // Inspection completion dates must cover ALL records, independently of calendar display/export windows.
@@ -114,34 +138,71 @@ public class GoogleCalendarSync {
     LocalDate due=nextDue(last,date(plan.get(kind+"_override")),months);if(due==null)continue;
     String label=kind.equals("pm")?"PM":kind.equals("acr_full")?"ACR 정밀":"ACR 서류";
     String key="due:"+site+":"+kind;
+    sources.put(key,plan);lastDates.put(key,last);
     entries.put(key,dayEvent("["+label+"] "+plan.get("hospital_name"),due,"점검 기준에 따라 계산된 기한입니다. 방문 일정과는 별도입니다.","/sites/"+site+"#inspection-plan",key,publicBase));
    }
   }
   var desired=entries.keySet();
   var mappings=new HashMap<String,Map<String,Object>>();
   for(var m:db.queryForList("SELECT * FROM calendar_event_mapping WHERE connection_id=?",id))mappings.put(m.get("source_key").toString(),m);
+  if(inbound){
+   if(new CalendarInbound(db,http,current,id,calendar,access).pull(c,mappings,entries,sources,lastDates,this::hash))
+    changes.publishEvent(new CalendarChanged(company));
+   return true;
+  }
   for(var entry:entries.entrySet()){
    String sid=entry.getKey();
    Map<String,Object> payload=entry.getValue();String hash=hash(payload);
    var mapping=mappings.get(sid);
    if(mapping!=null&&hash.equals(mapping.get("payload_hash"))&&"SYNCED".equals(mapping.get("sync_status")))continue;
-   String eventId=mapping==null?"mre"+digest(company+":"+id+":"+calendar+":"+sid):mapping.get("google_event_id").toString();
-   if(mapping==null){
+   // Older JVMs serialized Map.of(dateTime,timeZone) in either order. Upgrade the
+   // digest locally rather than rewriting unchanged events on a server restart.
+   if(mapping!=null && "SYNCED".equals(mapping.get("sync_status")) && legacyTimedHashMatches(payload,mapping.get("payload_hash"))){
+    db.update("UPDATE calendar_event_mapping SET payload_hash=? WHERE connection_id=? AND source_key=?",hash,id,sid);
+    continue;
+   }
+   String prior=mapping==null?"":mapping.get("google_event_id").toString();
+   String eventId=mapping==null||"REMOVED".equals(mapping.get("sync_status"))?null:prior;
+   String etag=null;
+   if(eventId!=null){
+    var request=http.put().uri(EVENTS+"/{e}?sendUpdates=none",calendar,eventId).header("Authorization","Bearer "+access);
+    precondition(request,c,mapping);
+    try{etag=request.body(payload).retrieve().body(com.fasterxml.jackson.databind.JsonNode.class).required("etag").asText();}
+    catch(HttpClientErrorException e){if(!missing(e))throw e;}
+   }
+   if(etag==null){
+    // A retry after a partial network failure reuses its ID. A restore follows the retired ID.
+    eventId="mre"+digest(company+":"+id+":"+calendar+":"+sid+":"+prior);
     var insert=new LinkedHashMap<>(payload);insert.put("id",eventId);
-    try{http.post().uri("https://www.googleapis.com/calendar/v3/calendars/{c}/events?sendUpdates=none",calendar).header("Authorization","Bearer "+access).body(insert).retrieve().toBodilessEntity();}
-    catch(HttpClientErrorException e){if(e.getStatusCode().value()!=409)throw e;update(calendar,eventId,access,payload);}
-   }else update(calendar,eventId,access,payload);
-   db.update("INSERT INTO calendar_event_mapping(connection_id,source_key,google_event_id,sync_status,payload_hash) VALUES(?,?,?,'SYNCED',?) ON DUPLICATE KEY UPDATE google_event_id=VALUES(google_event_id),sync_status='SYNCED',payload_hash=VALUES(payload_hash)",id,sid,eventId,hash);
+    try{etag=http.post().uri(EVENTS+"?sendUpdates=none",calendar).header("Authorization","Bearer "+access)
+     .body(insert).retrieve().body(com.fasterxml.jackson.databind.JsonNode.class).required("etag").asText();
+    }catch(HttpClientErrorException e){
+     if(e.getStatusCode().value()!=409)throw e;
+     etag=http.put().uri(EVENTS+"/{e}?sendUpdates=none",calendar,eventId).header("Authorization","Bearer "+access)
+       .body(payload).retrieve().body(com.fasterxml.jackson.databind.JsonNode.class).required("etag").asText();
+    }
+   }
+   db.update("""
+    INSERT INTO calendar_event_mapping(connection_id,source_key,google_event_id,sync_status,payload_hash,google_etag)
+    VALUES(?,?,?,'SYNCED',?,?) ON DUPLICATE KEY UPDATE google_event_id=VALUES(google_event_id),
+    sync_status='SYNCED',payload_hash=VALUES(payload_hash),google_etag=VALUES(google_etag)
+    """,id,sid,eventId,hash,etag);
   }
-  for(var entry:mappings.entrySet())if(!desired.contains(entry.getKey())){
-   try{http.delete().uri("https://www.googleapis.com/calendar/v3/calendars/{c}/events/{e}?sendUpdates=none",calendar,entry.getValue().get("google_event_id")).header("Authorization","Bearer "+access).retrieve().toBodilessEntity();}
-   catch(HttpClientErrorException e){if(e.getStatusCode().value()!=404&&e.getStatusCode().value()!=410)throw e;}
-   db.update("DELETE FROM calendar_event_mapping WHERE connection_id=? AND source_key=?",id,entry.getKey());
+  for(var entry:mappings.entrySet())if(!desired.contains(entry.getKey()) && !"REMOVED".equals(entry.getValue().get("sync_status"))){
+   var request=http.delete().uri(EVENTS+"/{e}?sendUpdates=none",calendar,entry.getValue().get("google_event_id")).header("Authorization","Bearer "+access);
+   precondition(request,c,entry.getValue());
+   try{request.retrieve().toBodilessEntity();}
+   catch(HttpClientErrorException e){if(!missing(e))throw e;}
+   db.update("UPDATE calendar_event_mapping SET sync_status='REMOVED',payload_hash=NULL,google_etag=NULL WHERE connection_id=? AND source_key=?",id,entry.getKey());
   }
   db.update("UPDATE user_calendar_connection SET last_synced_at=NOW(6),synced_event_count=?,sync_error_code=NULL WHERE id=?",desired.size(),id);
   return true;
  }
- private void update(String calendar,String event,String access,Map<String,Object> payload){http.put().uri("https://www.googleapis.com/calendar/v3/calendars/{c}/events/{e}?sendUpdates=none",calendar,event).header("Authorization","Bearer "+access).body(payload).retrieve().toBodilessEntity();}
+ private static final String EVENTS="https://www.googleapis.com/calendar/v3/calendars/{c}/events";
+ private static boolean missing(HttpClientErrorException e){return e.getStatusCode().value()==404||e.getStatusCode().value()==410;}
+ private static void precondition(RestClient.RequestHeadersSpec<?> request,Map<String,Object> account,Map<String,Object> mapping){
+  if(account.get("inbound_since")!=null && mapping.get("google_etag") instanceof String tag)request.header("If-Match",tag);
+ }
  static Map<String,Object> event(Map<String,Object> s,String base){
   String label=s.get("site_id")==null?switch(Objects.toString(s.get("personal_kind"),"")){case "office"->"사무실";case "edu"->"교육·세미나";case "leave"->"휴가";case "annual"->"연차";default->"일정";}:switch(Objects.toString(s.get("service_type"),"")){case "PM"->"PM";case "REPAIR"->"고장수리";case "CALL"->"콜";case "ACR"->"ACR";case "COLDHEAD"->"콜드헤드";case "INSTALL"->"설치";default->"방문";};
   String title=Objects.toString(s.get("title"),"");String hospital=s.get("site_id")==null?"":Objects.toString(s.get("hospital_name"),"");
@@ -150,7 +211,7 @@ public class GoogleCalendarSync {
   var event=new LinkedHashMap<String,Object>();event.put("summary",summary);event.put("colorId",eventColor(label));
   boolean allDay=start.toLocalTime().equals(LocalTime.MIDNIGHT)&&end.toLocalTime().compareTo(LocalTime.of(23,59))>=0;
   if(allDay){event.put("start",Map.of("date",start.toLocalDate().toString()));event.put("end",Map.of("date",end.toLocalDate().plusDays(1).toString()));}
-  else{event.put("start",Map.of("dateTime",start.atZone(ZoneId.of("Asia/Seoul")).toOffsetDateTime().format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME),"timeZone","Asia/Seoul"));event.put("end",Map.of("dateTime",(end.isAfter(start)?end:start.plusMinutes(1)).atZone(ZoneId.of("Asia/Seoul")).toOffsetDateTime().format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME),"timeZone","Asia/Seoul"));}
+  else{event.put("start",new TreeMap<>(Map.of("dateTime",start.atZone(ZoneId.of("Asia/Seoul")).toOffsetDateTime().format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME),"timeZone","Asia/Seoul")));event.put("end",new TreeMap<>(Map.of("dateTime",(end.isAfter(start)?end:start.plusMinutes(1)).atZone(ZoneId.of("Asia/Seoul")).toOffsetDateTime().format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME),"timeZone","Asia/Seoul")));}
   String link=base.replaceAll("/$","")+"/schedule?date="+start.toLocalDate()+"#schedule-"+s.get("id");
   event.put("description",escape(Objects.toString(s.get("body"),""))+"\n\nMReyes에서 일정 관리: "+link);
   if(s.get("hospital_address")!=null)event.put("location",s.get("hospital_address"));
@@ -181,6 +242,17 @@ public class GoogleCalendarSync {
   result.put("reminders",Map.of("useDefault",false));return result;
  }
  private static String escape(String text){return text.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");}
+ private boolean legacyTimedHashMatches(Map<String,Object> payload,Object previous){
+  if(!(payload.get("start") instanceof Map<?,?> start) || !start.containsKey("dateTime"))return false;
+  var old=new LinkedHashMap<>(payload);
+  for(String key:List.of("start","end")){
+   var time=(Map<?,?>)payload.get(key);
+   var reversed=new LinkedHashMap<String,Object>();
+   reversed.put("timeZone",time.get("timeZone"));reversed.put("dateTime",time.get("dateTime"));
+   old.put(key,reversed);
+  }
+  return hash(old).equals(previous);
+ }
  private String hash(Object value){try{return digest(json.writeValueAsString(value));}catch(Exception e){throw new IllegalStateException(e);}}
  private static String digest(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(Exception e){throw new IllegalStateException(e);}}
  private String decrypt(String value){try{byte[] bytes=Base64.getDecoder().decode(value);var cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,new SecretKeySpec(Base64.getDecoder().decode(encryptionKey),"AES"),new GCMParameterSpec(128,Arrays.copyOf(bytes,12)));return new String(cipher.doFinal(Arrays.copyOfRange(bytes,12,bytes.length)),StandardCharsets.UTF_8);}catch(Exception e){throw new IllegalStateException("Token unavailable");}}

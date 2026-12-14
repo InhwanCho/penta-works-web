@@ -10,6 +10,7 @@ import com.pentaworks.monitoring.site.SiteService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import com.pentaworks.monitoring.calendar.CalendarHistory;
 import java.util.Map;
 import java.util.Set;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -211,11 +212,16 @@ public class WorkspaceController {
     }
     @PutMapping("/records/{id}") @Transactional
     public Map<String,Object> update(@PathVariable long id,@RequestBody WorkInput input,Authentication auth){
-        var u=users.require(auth);requireRecordAccess(id,u);checkRevision(input.revision(),db.queryForObject("SELECT revision FROM workspace_record WHERE id=? AND company_id=?",Long.class,id,u.companyId()));snapshot(u,"RECORD",id,"BEFORE");validate(input);String sid="FIELD".equals(input.kind())?site(u,input.siteId()):null;
-        db.update("UPDATE workspace_record SET revision=revision+1,site_id=?,kind=?,service_type=?,title=?,body=?,work_date=?,status=?,details_json=JSON_MERGE_PATCH(COALESCE(details_json,JSON_OBJECT()),?) WHERE id=? AND company_id=? AND deleted_at IS NULL",sid,input.kind(),sid==null?null:input.serviceType(),input.title().trim(),input.body(),input.workDate(),input.status(),detailsJson(input),id,u.companyId());new WorkspacePhotos(db,users).attach(u,id,input.photoIds());syncRecordFields(u,id,sid,input);syncPreparation(u,id,sid,input.details());new WorkspaceAssets(db,users).sync(u,id,sid,input.details());snapshot(u,"RECORD",id,"UPDATE");changed(u.companyId());return Map.of("saved",true,"revision",input.revision()+1);
+        var u=users.require(auth);requireRecordAccess(id,u);checkRevision(input.revision(),db.queryForObject("SELECT revision FROM workspace_record WHERE id=? AND company_id=?",Long.class,id,u.companyId()));var calendarBefore=CalendarHistory.lock(db,u,"record:"+id);
+        snapshot(u,"RECORD",id,"BEFORE");validate(input);String sid="FIELD".equals(input.kind())?site(u,input.siteId()):null;
+        db.update("UPDATE workspace_record SET revision=revision+1,site_id=?,kind=?,service_type=?,title=?,body=?,work_date=?,status=?,details_json=JSON_MERGE_PATCH(COALESCE(details_json,JSON_OBJECT()),?) WHERE id=? AND company_id=? AND deleted_at IS NULL",sid,input.kind(),sid==null?null:input.serviceType(),input.title().trim(),input.body(),input.workDate(),input.status(),detailsJson(input),id,u.companyId());new WorkspacePhotos(db,users).attach(u,id,input.photoIds());syncRecordFields(u,id,sid,input);syncPreparation(u,id,sid,input.details());new WorkspaceAssets(db,users).sync(u,id,sid,input.details());snapshot(u,"RECORD",id,"UPDATE");
+        CalendarHistory.logWeb(db,u,"record:"+id,calendarBefore);changed(u.companyId());return Map.of("saved",true,"revision",input.revision()+1);
     }
     @DeleteMapping("/records/{id}") @Transactional
-    public Map<String,Boolean> delete(@PathVariable long id,Authentication auth){var u=users.require(auth);requireRecordAccess(id,u);if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM workspace_asset_history WHERE record_id=? AND change_kind IN ('REGISTER','UPDATE'))",Boolean.class,id)))throw new BadRequestException("장비·부품 변경 이력은 삭제할 수 없습니다. 정보 변경에서 정정 내용을 남겨주세요.");snapshot(u,"RECORD",id,"DELETE");db.update("DELETE FROM workspace_preparation WHERE record_id=? AND company_id=? AND done=FALSE",id,u.companyId());db.update("UPDATE workspace_record SET deleted_at=CURRENT_TIMESTAMP(6) WHERE id=? AND company_id=?",id,u.companyId());changed(u.companyId());return Map.of("deleted",true);}
+    public Map<String,Boolean> delete(@PathVariable long id,Authentication auth){var u=users.require(auth);requireRecordAccess(id,u);if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM workspace_asset_history WHERE record_id=? AND change_kind IN ('REGISTER','UPDATE'))",Boolean.class,id)))throw new BadRequestException("장비·부품 변경 이력은 삭제할 수 없습니다. 정보 변경에서 정정 내용을 남겨주세요.");snapshot(u,"RECORD",id,"DELETE");
+        var before=CalendarHistory.lock(db,u,"record:"+id);
+        db.update("UPDATE workspace_record SET revision=revision+1,deleted_at=CURRENT_TIMESTAMP(6) WHERE id=? AND company_id=?",id,u.companyId());
+        CalendarHistory.logWeb(db,u,"record:"+id,before);changed(u.companyId());return Map.of("deleted",true);}
     @GetMapping("/schedules")
     public List<Map<String,Object>> schedules(@RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,@RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate to,Authentication auth){var u=users.require(auth);var allowed=users.allowedSiteIds(u);var rows=db.queryForList("""
         SELECT w.id,w.revision,w.author_id authorId,u.name authorName,w.site_id siteId,COALESCE(h.name,s.name) siteName,w.target_kind targetKind,w.personal_kind personalKind,w.service_type serviceType,w.title,w.body,DATE_FORMAT(w.start_at,'%Y-%m-%dT%H:%i:%s') startAt,DATE_FORMAT(w.end_at,'%Y-%m-%dT%H:%i:%s') endAt
@@ -277,10 +283,15 @@ public class WorkspaceController {
         if(row.get("site_id")!=null)users.requireSiteAccess(u,row.get("site_id").toString());
         checkRevision(input.revision(),row.get("revision"));
         if(!java.util.Objects.equals(sid,row.get("site_id"))&&Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM workspace_record WHERE company_id=? AND schedule_id=? AND deleted_at IS NULL)",Boolean.class,u.companyId(),id)))throw new BadRequestException("연결된 업무기록이 있어 병원은 변경할 수 없습니다. 날짜와 내용은 수정할 수 있습니다.");
+        var calendarBefore=CalendarHistory.lock(db,u,"schedule:"+id);
         snapshot(u,"SCHEDULE",id,"BEFORE");
         db.update("UPDATE workspace_schedule SET site_id=?,title=?,body=?,start_at=?,end_at=?,target_kind=?,personal_kind=?,service_type=?,revision=revision+1 WHERE id=? AND company_id=?",sid,input.title().trim(),input.body()==null?"":input.body(),input.startAt(),input.endAt(),target,personal,service,id,u.companyId());
-        snapshot(u,"SCHEDULE",id,"UPDATE");changed(u.companyId());return Map.of("saved",true);
+        snapshot(u,"SCHEDULE",id,"UPDATE");
+        CalendarHistory.logWeb(db,u,"schedule:"+id,calendarBefore);changed(u.companyId());return Map.of("saved",true);
     }
     @DeleteMapping("/schedules/{id}") @Transactional
-    public Map<String,Boolean> deleteSchedule(@PathVariable long id,Authentication auth){var u=users.require(auth);var rows=db.queryForList("SELECT author_id,site_id siteId FROM workspace_schedule WHERE id=? AND company_id=? AND deleted_at IS NULL",id,u.companyId());if(rows.isEmpty())throw new NotFoundException("일정을 찾을 수 없습니다.");var r=rows.get(0);if(r.get("siteId")!=null)users.requireSiteAccess(u,r.get("siteId").toString());db.update("UPDATE workspace_schedule SET deleted_at=CURRENT_TIMESTAMP(6) WHERE id=? AND company_id=?",id,u.companyId());changed(u.companyId());return Map.of("deleted",true);}
+    public Map<String,Boolean> deleteSchedule(@PathVariable long id,Authentication auth){var u=users.require(auth);var rows=db.queryForList("SELECT author_id,site_id siteId FROM workspace_schedule WHERE id=? AND company_id=? AND deleted_at IS NULL FOR UPDATE",id,u.companyId());if(rows.isEmpty())throw new NotFoundException("일정을 찾을 수 없습니다.");var r=rows.get(0);if(r.get("siteId")!=null)users.requireSiteAccess(u,r.get("siteId").toString());
+        var before=CalendarHistory.lock(db,u,"schedule:"+id);
+        db.update("UPDATE workspace_schedule SET revision=revision+1,deleted_at=CURRENT_TIMESTAMP(6) WHERE id=? AND company_id=?",id,u.companyId());
+        CalendarHistory.logWeb(db,u,"schedule:"+id,before);changed(u.companyId());return Map.of("deleted",true);}
 }

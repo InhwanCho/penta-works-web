@@ -4,6 +4,7 @@ import com.pentaworks.monitoring.common.*;
 import com.pentaworks.monitoring.site.SiteService;
 import java.time.LocalDate;
 import java.util.*;
+import com.pentaworks.monitoring.calendar.CalendarHistory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -30,10 +31,15 @@ public class WorkspacePlanning {
   var plan=merged.computeIfAbsent(sid,key->{var row=new LinkedHashMap<String,Object>();row.put("siteId",key);row.put("pmIntervalMonths",2);return row;});
   for(String key:List.of("lastPmDate","lastAcrFullDate","lastAcrDocDate","lastVisitDate")){Object value=last.get(key),previous=plan.get(key);if(value!=null&&(previous==null||value.toString().compareTo(previous.toString())>0))plan.put(key,value);}
  }
- var prep=db.queryForList("SELECT p.id,p.author_id authorId,p.site_id siteId,COALESCE(h.name,s.name) siteName,p.content,p.done FROM workspace_preparation p LEFT JOIN site s ON s.site=p.site_id LEFT JOIN workspace_hospital h ON h.company_id=p.company_id AND h.site_id=p.site_id WHERE p.company_id=? AND (p.done=FALSE OR p.completed_at IS NULL OR p.completed_at>DATE_SUB(CURRENT_TIMESTAMP(6), INTERVAL 24 HOUR)) ORDER BY p.created_at,p.id",u.companyId()).stream().filter(p->p.get("siteId")==null||sites.contains(p.get("siteId"))).toList();return Map.of("plans",new ArrayList<>(merged.values()),"preparations",prep);}
+ var prep=db.queryForList("SELECT p.id,p.author_id authorId,p.site_id siteId,COALESCE(h.name,s.name) siteName,p.content,p.done FROM workspace_preparation p LEFT JOIN site s ON s.site=p.site_id LEFT JOIN workspace_hospital h ON h.company_id=p.company_id AND h.site_id=p.site_id WHERE p.company_id=? AND NOT EXISTS (SELECT 1 FROM workspace_record r WHERE r.id=p.record_id AND r.company_id=p.company_id AND r.deleted_at IS NOT NULL) AND (p.done=FALSE OR p.completed_at IS NULL OR p.completed_at>DATE_SUB(CURRENT_TIMESTAMP(6), INTERVAL 24 HOUR)) ORDER BY p.created_at,p.id",u.companyId()).stream().filter(p->p.get("siteId")==null||sites.contains(p.get("siteId"))).toList();return Map.of("plans",new ArrayList<>(merged.values()),"preparations",prep);}
  public record PlanInput(int pmIntervalMonths,LocalDate pmOverride,LocalDate acrFullOverride,LocalDate acrDocOverride){}
  @PutMapping("/planning/{siteId}") @org.springframework.transaction.annotation.Transactional
- public Map<String,Boolean> plan(@PathVariable String siteId,@RequestBody PlanInput input,Authentication auth){var u=users.require(auth);String sid=SiteService.normalizeSiteId(siteId);users.requireSiteAccess(u,sid);if(!u.isAdmin())throw new ForbiddenException("관리자만 점검 주기를 변경할 수 있습니다.");if(input.pmIntervalMonths()<0||input.pmIntervalMonths()>120)throw new BadRequestException("PM 주기는 0(없음)~120개월로 입력해주세요.");db.update("INSERT INTO workspace_hospital_plan(company_id,site_id,pm_interval_months,pm_override,acr_full_override,acr_doc_override) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE pm_interval_months=VALUES(pm_interval_months),pm_override=VALUES(pm_override),acr_full_override=VALUES(acr_full_override),acr_doc_override=VALUES(acr_doc_override)",u.companyId(),sid,input.pmIntervalMonths(),input.pmOverride(),input.acrFullOverride(),input.acrDocOverride());changes.publishEvent(new com.pentaworks.monitoring.calendar.CalendarChanged(u.companyId()));return Map.of("saved",true);}
+ public Map<String,Boolean> plan(@PathVariable String siteId,@RequestBody PlanInput input,Authentication auth){var u=users.require(auth);String sid=SiteService.normalizeSiteId(siteId);users.requireSiteAccess(u,sid);if(!u.isAdmin())throw new ForbiddenException("관리자만 점검 주기를 변경할 수 있습니다.");if(input.pmIntervalMonths()<0||input.pmIntervalMonths()>120)throw new BadRequestException("PM 주기는 0(없음)~120개월로 입력해주세요.");
+  var prior=new LinkedHashMap<String,CalendarHistory.State>();
+  for(String kind:List.of("pm","acr_full","acr_doc")) { String key="due:"+sid+":"+kind; prior.put(key,CalendarHistory.lock(db,u,key)); }
+  db.update("INSERT INTO workspace_hospital_plan(company_id,site_id,pm_interval_months,pm_override,acr_full_override,acr_doc_override) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE pm_interval_months=VALUES(pm_interval_months),pm_override=VALUES(pm_override),acr_full_override=VALUES(acr_full_override),acr_doc_override=VALUES(acr_doc_override)",u.companyId(),sid,input.pmIntervalMonths(),input.pmOverride(),input.acrFullOverride(),input.acrDocOverride());
+  prior.forEach((key,value)->CalendarHistory.logWeb(db,u,key,value));
+  changes.publishEvent(new com.pentaworks.monitoring.calendar.CalendarChanged(u.companyId()));return Map.of("saved",true);}
 
  public record InspectionMemo(String memo) {}
 
@@ -75,7 +81,10 @@ public class WorkspacePlanning {
    ) completed_pm
    """,LocalDate.class,u.companyId(),sid,u.companyId(),sid);
   if(last!=null&&!input.date().isAfter(last))throw new BadRequestException("최근 PM 날짜("+last+") 이후로 선택해주세요.");
+  String key="due:"+sid+":pm";
+  var prior=CalendarHistory.lock(db,u,key);
   db.update("INSERT INTO workspace_hospital_plan(company_id,site_id,pm_interval_months,pm_override) VALUES(?,?,2,?) ON DUPLICATE KEY UPDATE pm_override=VALUES(pm_override)",u.companyId(),sid,input.date());
+  CalendarHistory.logWeb(db,u,key,prior);
   changes.publishEvent(new com.pentaworks.monitoring.calendar.CalendarChanged(u.companyId()));return Map.of("saved",true);
  }
  public record DueDateInput(String type,LocalDate date,boolean automatic){}
@@ -95,7 +104,10 @@ public class WorkspacePlanning {
    if(input.automatic()&&last==null)throw new BadRequestException("최근 점검 기록이 없어 자동 계산할 수 없습니다. 지정일을 유지합니다.");
    if(!input.automatic()&&last!=null&&!input.date().isAfter(last))throw new BadRequestException("최근 점검 날짜("+last+") 이후로 선택해주세요.");
   }
+  String key="due:"+sid+":"+column.replace("_override","");
+  var prior=CalendarHistory.lock(db,u,key);
   db.update("INSERT INTO workspace_hospital_plan(company_id,site_id,pm_interval_months,"+column+") VALUES(?,?,2,?) ON DUPLICATE KEY UPDATE "+column+"=VALUES("+column+")",u.companyId(),sid,input.automatic()?null:input.date());
+  CalendarHistory.logWeb(db,u,key,prior);
   changes.publishEvent(new com.pentaworks.monitoring.calendar.CalendarChanged(u.companyId()));return Map.of("saved",true);
  }
  public record PreparationInput(String siteId,String content){}
