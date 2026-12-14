@@ -92,14 +92,14 @@ export default function CalendarConnection({ userId }: { userId: number }) {
         <span>
           <strong>양방향 연동</strong>
           <span id="calendar-direction" role="status" className="mt-1 block text-[0.8125rem] text-[var(--work-muted)]">
-            {!query.data.syncEnabled ? "서버 동기화 꺼짐" : !query.data.twoWay ? "MReyes → Google 캘린더" :
+            {!query.data.syncEnabled ? "서버 동기화 꺼짐" : !query.data.twoWay ? "MReyes ↔ Google 캘린더 · 꺼짐" :
               !query.data.ready ? (query.data.syncError ? "초기 동기화 실패" : "초기 동기화 중…") : "MReyes ↔ Google 캘린더"}
           </span>
         </span>
         <span aria-hidden="true" className="reference-switch-track"><span /></span>
       </button>
       <div className="!mt-0 text-[0.8125rem] leading-relaxed break-keep text-[var(--work-muted)]">
-        <p>양방향 연동을 켜면 <strong className="text-[var(--work-ink)]">‘MReyes 업무 일정’</strong>의 변경·삭제가 회사에 반영됩니다. 개인 일정은 다른 캘린더에 저장하세요.</p>
+        {query.data.twoWay && <p>양방향 연동을 켜면 <strong className="text-[var(--work-ink)]">‘MReyes 업무 일정’</strong>의 변경·삭제가 회사에 반영됩니다. 개인 일정은 다른 캘린더에 저장하세요.</p>}
         <details className="group mt-1">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-[var(--work-ink)] [&::-webkit-details-marker]:hidden">
             연동 범위와 복구 방법
