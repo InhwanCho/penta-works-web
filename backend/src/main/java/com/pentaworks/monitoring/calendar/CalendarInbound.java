@@ -63,6 +63,12 @@ final class CalendarInbound {
             boolean removed=remote==null || "cancelled".equals(remote.path("status").asText());
             String etag=removed?null:remote.required("etag").asText();
             if(!removed && etag.equals(mapping.get("google_etag"))) continue;
+            // Enabling inbound sync establishes a cursor, not an edit. Preserve existing
+            // Google-only fields and avoid rewriting every previously exported event.
+            if(token==null && !removed) {
+                db.update("UPDATE calendar_event_mapping SET google_etag=? WHERE connection_id=? AND source_key=?",etag,connection,key);
+                continue;
+            }
             var local=entries.get(key);
             // Trust only a server-side mapping and a currently visible, unchanged source.
             // Initial authorization never imports historical edits or deletions.

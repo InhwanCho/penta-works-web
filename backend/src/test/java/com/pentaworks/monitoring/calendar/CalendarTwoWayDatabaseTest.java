@@ -207,4 +207,14 @@ class CalendarTwoWayDatabaseTest {
         restore(latest());runSync();
         assertEquals("2026-12-24",events.get(eventId("schedule:1")).at("/end/date").asText());
     }
+
+    @Test void enablingInboundDoesNotRewriteExistingEvents() {
+        db.update("UPDATE user_calendar_connection SET sync_token=NULL");
+        db.update("UPDATE calendar_event_mapping SET google_etag=NULL");
+        int original=version;
+        runSync();
+        assertEquals(original,version);
+        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM calendar_event_mapping WHERE google_etag IS NOT NULL",Integer.class));
+        assertTrue(history.history(null,0).isEmpty());
+    }
 }
