@@ -7,7 +7,6 @@ import Link from "@/components/common/app-link";
 import { useAuth } from "@/components/provider/auth-provider";
 import { useTheme } from "@/components/provider/theme-provider";
 import { ChoiceGroup } from "@/components/workspace/choice-group";
-import CalendarHistory from "./calendar-history";
 import CalendarConnection from "./calendar-connection";
 import LogoutControls from "./logout-controls";
 import { useQuery } from "@tanstack/react-query";
@@ -83,7 +82,11 @@ export default function SettingsClient() {
             <SettingsLink href="/baselines?view=settings" title="알림 설정" description="병원별 기준과 수신 시간, 반복 주기" />
           </section>
           <CalendarConnection userId={session.id} />
-          {(session.role === "SUPER_ADMIN" || session.role === "PLATFORM_ADMIN") && <CalendarHistory userId={session.id} />}
+          {(session.role === "SUPER_ADMIN" || session.role === "PLATFORM_ADMIN") && (
+            <section className="work-panel settings-section">
+              <SettingsLink href="/settings/calendar-history" title="캘린더 변경 이력·복구" description="삭제한 일정과 업무기록 찾기 · 변경 전후 비교" />
+            </section>
+          )}
         </div>
         <div className="settings-column">
           {(isAdmin || meetingAccess.data?.allowed) && (

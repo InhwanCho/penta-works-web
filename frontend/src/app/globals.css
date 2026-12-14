@@ -1914,8 +1914,8 @@ body:has(.photo-modal[open]) .x-icon-button:not(.photo-modal-close) { visibility
 .settings-account-action { font-size: .8125rem; color: var(--work-focus); font-weight: 600; }
 .settings-display .work-radio-group { margin: 14px var(--settings-pad); }
 .settings-display .work-radio-group legend { margin-bottom: 8px; font-size: .875rem; font-weight: 600; }
-.settings-display .work-radio-group > div { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 6px; }
-.settings-display .work-radio-group label { position: relative; justify-content: center; min-width: 0; padding: 8px 4px; border-radius: 8px; font-weight: 600; word-break: keep-all; }
+.settings-display .work-radio-group > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 6px; }
+.settings-display .work-radio-group label { position: relative; width: 100%; min-height: 44px; text-align: center; justify-content: center; min-width: 0; padding: 8px 4px; border-radius: 8px; font-weight: 600; word-break: keep-all; }
 .settings-display .work-radio-group input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .settings-switch { border-top: 1px solid var(--work-line); }
 .workspace-frame .settings-page :is(.settings-link, .settings-switch):focus-visible,

@@ -60,6 +60,8 @@ class CalendarTwoWayDatabaseTest {
         }
         db.execute("ALTER TABLE workspace_schedule ADD target_kind VARCHAR(20),ADD personal_kind VARCHAR(24),ADD service_type VARCHAR(24)");
         db.execute("ALTER TABLE workspace_record ADD counts_as_pm BOOLEAN DEFAULT FALSE,ADD acr_kind VARCHAR(20)");
+        db.execute("ALTER TABLE workspace_record ADD schedule_id BIGINT");
+        migrateHistory();
         db.execute("INSERT INTO company VALUES(1,'ACTIVE')");
         db.execute("INSERT INTO app_user VALUES(12,1,'qa@test','QA','SUPER_ADMIN','ACTIVE')");
         db.execute("INSERT INTO workspace_hospital VALUES(1,'001','병원')");
@@ -216,5 +218,55 @@ class CalendarTwoWayDatabaseTest {
         assertEquals(original,version);
         assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM calendar_event_mapping WHERE google_etag IS NOT NULL",Integer.class));
         assertTrue(history.history(null,0).isEmpty());
+    }
+
+    void migrateHistory() throws Exception {
+        var sql=new ClassPathResource("db/migration/V68__calendar_history_search.sql").getContentAsString(StandardCharsets.UTF_8);
+        for(String line:sql.split(";")) if(!line.isBlank()) db.execute(line);
+    }
+    Map<String,Object> find(String q,boolean trash) {
+        return history.search(null,q,"","","",null,null,trash,1);
+    }
+    @Test void historicalDeletesCanBeFoundEditedAndRestoredWithoutResurrectingConversions() throws Exception {
+        db.execute("ALTER TABLE calendar_change_history DROP INDEX ix_calendar_history_time,DROP COLUMN trashed_at,DROP COLUMN trashed_by");
+        db.update("INSERT INTO workspace_schedule(company_id,author_id,title,body,start_at,end_at,deleted_at) VALUES(1,12,'방문','지난 일정','2020-01-03','2020-01-04','2020-02-01'),(1,12,'전환된 일정','메모','2020-01-03','2020-01-04','2020-02-01')");
+        db.update("UPDATE workspace_record SET deleted_at='2020-02-02',schedule_id=2");
+        migrateHistory();
+        assertEquals(2L,find("",false).get("total"));
+        assertEquals(0L,find("전환된",false).get("total"));
+        assertEquals(1L,find("병원",false).get("total"));
+        assertEquals(1L,history.search(null,"지난 일정","schedule","DELETE","LEGACY",java.time.LocalDate.parse("2020-02-01"),java.time.LocalDate.parse("2020-02-01"),false,1).get("total"));
+        var rows=history.history(null,0);
+        for(var item:rows) {
+            long id=((Number)item.get("id")).longValue();
+            if(item.get("sourceKey").equals("schedule:1")) restore(id);
+            else tx.executeWithoutResult(s->history.restoreEdited(null,id,new CalendarHistory.Edit("수정 복구","메모","2020-01-03",null)));
+        }
+        assertEquals("수정 복구",db.queryForObject("SELECT title FROM workspace_record WHERE deleted_at IS NULL",String.class));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM workspace_schedule WHERE deleted_at IS NULL",Integer.class));
+    }
+    @Test void paginationSearchAndTrashNeverChangeSourceAndRequireCompanyAdmin() {
+        var before=CalendarHistory.lock(db,admin,"record:1");
+        for(int i=0;i<25;i++) CalendarHistory.log(db,admin,"record:1","WEB","UPDATE",
+            before.edited("복구대상"+i,"내용",before.start(),null),before,null);
+        assertEquals(25L,find("복구대상",false).get("total"));
+        assertEquals(5,((List<?>)history.search(null,"","record","","WEB",null,null,false,2).get("items")).size());
+        assertEquals(1L,find("복구대상0",false).get("total"));
+        long id=latest();
+        history.trash(null,id,new CalendarHistory.Trash(true));
+        assertEquals(24L,find("",false).get("total"));
+        assertEquals(1L,find("",true).get("total"));
+        assertThrows(NotFoundException.class,()->restore(id));
+        assertEquals(before,CalendarHistory.lock(db,admin,"record:1"));
+        when(users.require(null)).thenReturn(new CurrentUser(13,2,"a@test","X","SUPER_ADMIN","ACTIVE"));
+        assertEquals(0L,find("",true).get("total"));
+        assertThrows(NotFoundException.class,()->history.trash(null,id,new CalendarHistory.Trash(false)));
+        when(users.require(null)).thenReturn(new CurrentUser(14,1,"b@test","Y","ADMIN","ACTIVE"));
+        assertThrows(ForbiddenException.class,()->find("",true));
+        assertThrows(ForbiddenException.class,()->history.trash(null,id,new CalendarHistory.Trash(false)));
+        when(users.require(null)).thenReturn(admin);
+        history.trash(null,id,new CalendarHistory.Trash(false));
+        restore(id);
+        assertEquals("복구대상24",CalendarHistory.lock(db,admin,"record:1").title());
     }
 }

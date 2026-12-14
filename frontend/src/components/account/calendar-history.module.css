@@ -1,0 +1,437 @@
+.page,
+.dialog {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.page .back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--work-focus);
+  font-weight: 600;
+}
+.heading,
+.result,
+.pager,
+.dialog header,
+.dialog footer,
+.tabs,
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.heading,
+.result,
+.dialog header,
+.dialog footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.heading h1 {
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+.page p,
+.page small,
+.list time span,
+.dialog small,
+.body p {
+  color: var(--work-muted);
+}
+.page p {
+  margin: 8px 0;
+}
+.page button,
+.dialog button,
+.page input,
+.page select,
+.dialog input:not([type="checkbox"]),
+.dialog textarea {
+  min-height: 42px;
+  background: var(--work-paper);
+  border: 1px solid var(--work-line);
+  color: var(--work-ink);
+  padding: 8px 12px;
+  border-radius: 9px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.page button,
+.dialog button {
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.35;
+}
+.page button:disabled,
+.dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.page button[aria-pressed="true"],
+.list button {
+  color: var(--work-focus);
+  background: var(--work-soft);
+  border-color: var(--work-focus);
+}
+.page button.primary,
+.dialog button.primary {
+  color: white;
+  background: #185fc2;
+  border-color: #185fc2;
+}
+.dialog button.danger {
+  color: white;
+  background: #b42318;
+  border-color: #b42318;
+}
+.filters {
+  padding: 18px;
+  margin: 18px 0;
+}
+.search input {
+  flex: 1;
+}
+.controls,
+.fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(
+      2,
+      minmax(152px, 1.15fr)
+    );
+  margin-top: 12px;
+}
+.controls label,
+.fields label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--work-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.controls select,
+.controls input,
+.fields input,
+.fields textarea {
+  width: 100%;
+  font-weight: 400;
+  box-sizing: border-box;
+}
+.result {
+  margin: 18px 0 10px;
+}
+.result button,
+.list button {
+  font-size: 0.8125rem;
+  min-height: 38px;
+}
+.list,
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  table-layout: fixed;
+}
+.list th,
+.list td,
+.compare th,
+.compare td {
+  padding: 13px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--work-line);
+}
+.list th,
+.compare th {
+  background: var(--work-soft);
+  color: var(--work-muted);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.list th:nth-child(1) {
+  width: 122px;
+}
+.list th:nth-child(2) {
+  width: 96px;
+}
+.list th:nth-child(3) {
+  width: 32%;
+}
+.list th:nth-child(5) {
+  width: 15%;
+}
+.list th:last-child,
+.list td:last-child {
+  width: 116px;
+  text-align: center;
+}
+.list tbody tr {
+  cursor: pointer;
+}
+.list tbody tr:hover,
+.list tbody tr:focus-within {
+  background: var(--work-hover);
+}
+.list tbody tr:last-child td {
+  border-bottom: 0;
+}
+.list small,
+.list strong,
+.list time span {
+  display: block;
+}
+.list strong {
+  margin: 3px 0;
+}
+.list small,
+.list time span {
+  font-size: 0.78rem;
+}
+.badge {
+  display: inline-block;
+  padding: 3px 9px;
+  background: var(--work-soft);
+  color: var(--work-focus);
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.badge[data-action="DELETE"] {
+  background: #fee4e2;
+  color: #9b2419;
+}
+.badge[data-action="RESTORE"] {
+  background: #dbf6e6;
+  color: #10623d;
+}
+.pager {
+  justify-content: center;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.empty {
+  text-align: center;
+  padding: 28px;
+}
+.dialog {
+  position: fixed;
+  margin: auto;
+  width: min(680px, calc(100vw - 24px));
+  max-height: 90dvh;
+  padding: 0;
+  border: 1px solid var(--work-line);
+  border-radius: 16px;
+  background: var(--work-paper);
+  color: var(--work-ink);
+  overscroll-behavior: contain;
+}
+.dialog::backdrop {
+  background: #07182788;
+}
+.dialog header,
+.dialog footer {
+  padding: 14px 18px;
+  background: var(--work-paper);
+}
+.dialog header {
+  border-bottom: 1px solid var(--work-line);
+  flex-wrap: nowrap;
+}
+.dialog header button {
+  flex: none;
+  font-size: 1.25rem;
+}
+.dialog h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.dialog footer {
+  border-top: 1px solid var(--work-line);
+  position: sticky;
+  bottom: 0;
+}
+.body {
+  padding: 16px 18px;
+}
+.body p {
+  font-size: 0.8125rem;
+}
+.body p[role="alert"] {
+  color: var(--work-ink);
+  font-weight: bold;
+}
+.compare {
+  margin: 16px 0;
+  border: 1px solid var(--work-line);
+}
+.compare th:first-child {
+  width: 80px;
+}
+.compare td,
+.compare th {
+  vertical-align: top;
+  white-space: pre-wrap;
+  border: 1px solid var(--work-line);
+}
+.compare tr[data-diff="true"] td:nth-child(2) {
+  background: var(--work-soft);
+  font-weight: 600;
+}
+.edit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+  min-height: 44px;
+}
+.edit input {
+  width: 18px;
+  height: 18px;
+}
+.fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 8px 0 14px;
+}
+.fields label:first-child,
+.fields label:last-child {
+  grid-column: 1/-1;
+}
+@media (max-width: 980px) {
+  .controls {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .controls label {
+    grid-column: span 2;
+  }
+  .controls label:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .list th:nth-child(1) {
+    width: 104px;
+  }
+  .list th:nth-child(2) {
+    width: 75px;
+  }
+  .list th:last-child,
+  .list td:last-child {
+    width: 100px;
+  }
+  .list td,
+  .list th {
+    padding: 10px 7px;
+  }
+}
+@media (max-width: 800px) {
+  .page {
+    padding: 12px 12px 32px;
+  }
+  .filters {
+    padding: 12px;
+  }
+  .search {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .search input {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .controls select,
+  .controls input {
+    padding-inline: 5px;
+    font-size: 0.8125rem;
+  }
+  .list,
+  .list tbody {
+    display: block;
+  }
+  .list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .list tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 8px;
+    align-items: center;
+    padding: 14px;
+    border-bottom: 1px solid var(--work-line);
+  }
+  .list tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .list tbody td {
+    display: block;
+    border: none;
+    padding: 0;
+    min-width: 0;
+  }
+  .list td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+    color: var(--work-muted);
+    font-size: 0.78rem;
+  }
+  .list td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .list td:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .list td:nth-child(4) {
+    font-size: 0.8125rem;
+    color: var(--work-focus);
+  }
+  .list td:nth-child(5) {
+    grid-column: 1;
+    font-size: 0.78rem;
+    color: var(--work-muted);
+  }
+  .list td:last-child {
+    grid-column: 2;
+    grid-row: 3/5;
+    width: auto;
+  }
+  .list time span,
+  .list td:nth-child(5) small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .list button {
+    min-height: 44px;
+  }
+  .dialog footer button {
+    flex: 1;
+    font-size: 0.8125rem;
+    padding-inline: 6px;
+  }
+  .dialog header,
+  .dialog footer,
+  .body {
+    padding: 12px;
+  }
+  .compare th:first-child {
+    width: 52px;
+  }
+  .compare td,
+  .compare th {
+    padding: 8px 6px;
+    font-size: 0.8rem;
+  }
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pager button {
+    padding-inline: 8px;
+  }
+}
