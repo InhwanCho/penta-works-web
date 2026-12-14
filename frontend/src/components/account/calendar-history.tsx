@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import ChevronDownIcon from "@/components/icons/chevron-down-icon";
 import { apiFetch } from "@/lib/api";
 
 type Snapshot = {
@@ -104,18 +105,19 @@ export default function CalendarHistory({ userId }: { userId: number }) {
   return (
     <section className="work-panel settings-section">
       <button
-        className="flex min-h-11 w-full items-center justify-between font-bold"
+        type="button"
+        className="settings-link"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        캘린더 변경 이력·복구{" "}
-        <span className="text-sm">{open ? "닫기" : "열기"}</span>
+        <strong>캘린더 변경 이력·복구</strong>
+        <ChevronDownIcon className={open ? "rotate-180" : ""} />
       </button>
       {open && (
-        <div className="space-y-3 text-sm">
-          <p>
-            회사 전체의 웹앱·Google 변경 이력입니다. 복구 범위는 일정과
-            업무기록의 제목·내용·날짜·삭제 상태, 점검기한의 지정일입니다.
+        <div className="space-y-3 border-t border-[var(--work-line)] px-[var(--settings-pad,16px)] py-4 text-sm leading-relaxed">
+          <p className="text-[0.8125rem] break-keep text-[var(--work-muted)]">
+            회사 전체의 변경 이력입니다. 항목을 펼쳐 일정·업무기록의 제목, 내용,
+            날짜, 삭제 상태와 점검기한의 지정일을 복구할 수 있습니다.
           </p>
           {message && <p role="status">{message}</p>}
           {query.isPending ? (
@@ -138,34 +140,56 @@ export default function CalendarHistory({ userId }: { userId: number }) {
               return (
                 <details
                   key={change.id}
-                  className="rounded-xl border border-slate-300 p-3"
+                  className="group overflow-hidden rounded-xl border border-[var(--work-line)]"
                 >
-                  <summary className="cursor-pointer break-words">
-                    <strong>
-                      {label} · {actions[change.operation]}{" "}
-                      {change.current.site &&
-                        " · " + (change.hospitalName || change.current.site)}
-                    </strong>
-                    {!due && (
-                      <span className="block">{change.current.title}</span>
-                    )}
-                    <span className="block text-xs">
-                      {seoulTime.format(new Date(change.createdAt))} ·{" "}
-                      {change.origin === "GOOGLE" ? "Google 연결 계정" : "웹앱"}{" "}
-                      · {change.actor || "탈퇴 계정"}
+                  <summary className="flex cursor-pointer list-none items-center gap-3 p-3 hover:bg-[var(--work-soft)] [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <strong>{label}</strong>
+                        <span className="rounded-md bg-[var(--work-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--work-ink)]">
+                          {actions[change.operation]}
+                        </span>
+                      </span>
+                      <span className="mt-1 block">
+                        {[
+                          change.hospitalName || change.current.site,
+                          !due && change.current.title,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-[var(--work-muted)]">
+                        <time dateTime={change.createdAt}>
+                          {seoulTime.format(new Date(change.createdAt))}
+                        </time>
+                        {" · "}
+                        {change.origin === "GOOGLE"
+                          ? "Google 연결 계정"
+                          : "웹앱"}
+                        {" · "}
+                        {change.actor || "탈퇴 계정"}
+                      </span>
                     </span>
+                    <ChevronDownIcon className="shrink-0 text-[var(--work-muted)] group-open:rotate-180" />
                   </summary>
-                  <div className="mt-3 space-y-2 break-words whitespace-pre-wrap">
-                    <p>
-                      <b>변경 전</b>
-                      {"\n"}
-                      {describe(change.previous, due)}
-                    </p>
-                    <p>
-                      <b>변경 후</b>
-                      {"\n"}
-                      {describe(change.current, due)}
-                    </p>
+                  <div className="space-y-3 border-t border-[var(--work-line)] bg-[var(--work-soft)] p-3 [overflow-wrap:anywhere]">
+                    <dl className="space-y-3">
+                      {(
+                        [
+                          ["변경 전", change.previous],
+                          ["변경 후", change.current],
+                        ] as const
+                      ).map(([name, value]) => (
+                        <div key={name}>
+                          <dt className="mb-1 text-xs font-semibold text-[var(--work-muted)]">
+                            {name}
+                          </dt>
+                          <dd className="whitespace-pre-wrap">
+                            {describe(value, due)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
                     {change.operation === "RECREATE" ? (
                       <p>
                         완료 기록에서 계산한 기한이라 Google 삭제 후 다시
@@ -175,7 +199,7 @@ export default function CalendarHistory({ userId }: { userId: number }) {
                       <button
                         type="button"
                         disabled={busy}
-                        className="work-primary min-h-11 rounded-lg px-4 font-bold"
+                        className="work-primary min-h-11 w-full rounded-lg px-4 font-semibold"
                         onClick={() => restore(change)}
                       >
                         변경 전으로 복구
@@ -186,24 +210,26 @@ export default function CalendarHistory({ userId }: { userId: number }) {
               );
             })
           )}
-          <div className="flex justify-between">
-            {pages.length > 1 && (
-              <button
-                className="min-h-11"
-                onClick={() => setPages(pages.slice(0, -1))}
-              >
-                최신 쪽으로
-              </button>
-            )}
-            {nextCursor !== undefined && (
-              <button
-                className="min-h-11"
-                onClick={() => setPages([...pages, nextCursor])}
-              >
-                이전 이력
-              </button>
-            )}
-          </div>
+          {(pages.length > 1 || nextCursor !== undefined) && (
+            <div className="flex justify-between">
+              {pages.length > 1 && (
+                <button
+                  className="min-h-11"
+                  onClick={() => setPages(pages.slice(0, -1))}
+                >
+                  최신 이력
+                </button>
+              )}
+              {nextCursor !== undefined && (
+                <button
+                  className="min-h-11"
+                  onClick={() => setPages([...pages, nextCursor])}
+                >
+                  이전 이력
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>
