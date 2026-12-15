@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/api";
 export default function CalendarConnection({ userId }: { userId: number }) {
   const cache = useQueryClient();
   const section = useRef<HTMLElement>(null);
+  const [showSyncHelp, setShowSyncHelp] = useState(false);
   const [showNotice, setShowNotice] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,25 +80,48 @@ export default function CalendarConnection({ userId }: { userId: number }) {
     </div>
     <p className="calendar-settings-note">{query.data && !query.data.configured ? "연동 기능을 준비 중입니다." : query.data?.connected ? query.data.syncError ? "동기화에 실패했습니다. 다시 반영하거나 재연동해주세요." : query.data.lastSyncedAt ? `${query.data.syncedEventCount}개 일정 반영 · ${query.data.lastSyncedAt.slice(0, 16)} · 10분마다 동기화` : <CircleLoader size="xs" inline /> : "업무기록·일정·점검 예정을 내 구글캘린더에 자동 반영합니다."}</p>
     {query.data?.connected && <>
-      <button
-        type="button"
-        role="switch"
-        aria-label="양방향 연동"
-        aria-describedby="calendar-direction"
-        aria-checked={query.data.twoWay}
-        className="settings-switch disabled:opacity-60"
-        disabled={busy || (!query.data.syncEnabled && !query.data.twoWay)}
-        onClick={() => direction(!query.data?.twoWay)}
-      >
-        <span>
-          <strong>양방향 연동</strong>
+      <div className="settings-switch relative !m-0">
+        <div className="min-w-0">
+          <div className="flex items-center">
+            <strong>양방향 연동</strong>
+            <button
+              type="button"
+              aria-label="연동 전 Google 일정 처리 안내"
+              aria-expanded={showSyncHelp}
+              aria-controls="calendar-sync-help"
+              className="relative z-10 -my-2 grid size-10 shrink-0 place-items-center text-[var(--work-focus)]"
+              onClick={() => setShowSyncHelp(open => !open)}
+            >
+              <span aria-hidden="true" className="grid size-5 place-items-center rounded-full border border-current text-xs font-bold">?</span>
+            </button>
+          </div>
           <span id="calendar-direction" role="status" className="mt-1 block text-[0.8125rem] text-[var(--work-muted)]">
             {!query.data.syncEnabled ? "서버 동기화 꺼짐" : !query.data.twoWay ? "MReyes ↔ Google 캘린더 · 꺼짐" :
               !query.data.ready ? (query.data.syncError ? "초기 동기화 실패" : "초기 동기화 중…") : "MReyes ↔ Google 캘린더"}
           </span>
-        </span>
-        <span aria-hidden="true" className="reference-switch-track"><span /></span>
-      </button>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-label="양방향 연동"
+          aria-describedby="calendar-direction"
+          aria-checked={query.data.twoWay}
+          className="shrink-0 after:absolute after:inset-0 disabled:opacity-60"
+          disabled={busy || (!query.data.syncEnabled && !query.data.twoWay)}
+          onClick={() => direction(!query.data?.twoWay)}
+        >
+          <span aria-hidden="true" className="reference-switch-track"><span /></span>
+        </button>
+      </div>
+      <div id="calendar-sync-help" hidden={!showSyncHelp} className="!mt-0 space-y-2 rounded-xl bg-[var(--work-soft)] p-3 text-[0.8125rem] leading-relaxed break-keep">
+        <strong>연동 전에 Google에서 바꾼 일정은 어떻게 되나요?</strong>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 [&_dt]:font-semibold">
+          <dt>수정</dt><dd>날짜·제목·내용 변경은 Google에만 남습니다.</dd>
+          <dt>삭제</dt><dd>웹앱에 남아 있는 일정은 Google에 다시 생성됩니다.</dd>
+          <dt>새로 등록</dt><dd>기존 Google 일정은 웹앱으로 가져오지 않습니다.</dd>
+        </dl>
+        <p className="text-[var(--work-muted)]">초기 동기화가 끝난 뒤부터 새 변경 사항이 양쪽에 반영됩니다.</p>
+      </div>
       <div className="!mt-0 text-[0.8125rem] leading-relaxed break-keep text-[var(--work-muted)]">
         {query.data.twoWay && <p>양방향 연동을 켜면 <strong className="text-[var(--work-ink)]">‘MReyes 업무 일정’</strong>의 변경·삭제가 회사에 반영됩니다. 개인 일정은 다른 캘린더에 저장하세요.</p>}
         <details className="group mt-1">
