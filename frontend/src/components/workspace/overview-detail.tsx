@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/api";
 import PmDateEditor from "./pm-date-editor";
 import WorkspaceDrawer from "./workspace-drawer";
 import HospitalSection from "@/components/site/hospital-section";
-import { ReadRecord } from "./work-editor";
+import { ReadRecord, RecordMeta } from "./work-editor";
 import HospitalPlanning from "./hospital-planning";
 import HospitalWork from "./hospital-work";
 import { HospitalProfile, useHospitalProfile } from "./hospital-profile";
@@ -61,8 +61,8 @@ export default function OverviewDetail({ href, onClose }: { href: string; onClos
     onOpenDetail={next => setHistory(value => [...value, next])} scrollKey={current} className="overview-detail-drawer">
     <div className="overview-detail-body" key={current}>
       {recordId ? record.isPending ? <PageLoader /> : record.error ? <ErrorState error={record.error} retry={() => void record.refetch()} /> : record.data && <>
-        <p className="work-hint">{record.data.workDate} · {record.data.authorName}</p>
-        <ReadRecord record={record.data} />
+        <p className="work-hint overview-record-info"><span>{record.data.workDate} · {record.data.authorName}</span><RecordMeta record={record.data} /></p>
+        <ReadRecord record={record.data} overview />
         <Link href={`/work/${recordId}?view=page`} className="work-secondary">업무기록 페이지 열기</Link>
       </> : siteId ? <>
         <HospitalSection key={`${siteId}-info`} title="병원 정보" anchor="hospital-info" allScreens defaultOpen>

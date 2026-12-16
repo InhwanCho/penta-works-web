@@ -4543,29 +4543,59 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 .work-due-row > .inspection-due-date { flex-shrink: 0; }
 @media (max-width: 767px) {
  .workspace-frame .work-overview #work-due > summary > small { white-space: nowrap; }
- #work-due .work-due-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 8px;
-  row-gap: 8px;
- }
- #work-due .overview-due-content { grid-column: 1 / -1; overflow-wrap: anywhere; }
- #work-due .overview-due-content > a { display: block; padding-inline-end: 84px; }
- #work-due .overview-due-count { grid-column: 2; grid-row: 1; justify-self: end; }
- #work-due .inspection-due-date { grid-column: 1 / -1; min-width: 0; gap: 6px 8px; }
- #work-due .inspection-due-date input { flex: 0 1 155px; min-width: 0; max-width: 100%; }
- #work-due .overview-due-meta { font-size: 12px; }
- #work-due .inspection-source-record:has(.inspection-source-copy) {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) auto;
-  grid-template-areas: "date badge ." "title title arrow";
-  gap: 3px 8px;
- }
- #work-due .inspection-source-date { grid-area: date; }
- #work-due .inspection-source-badge { grid-area: badge; justify-self: start; max-width: 100%; }
- #work-due .inspection-source-copy { grid-area: title; white-space: normal; overflow-wrap: anywhere; }
- #work-due .inspection-source-arrow { grid-area: arrow; }
+}
+.overview-record-info, .overview-detail-body .work-record-detail-heading {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+}
+.overview-record-info .work-status { display:flex; align-items:center; gap:5px; }
+.overview-record-info .work-status.done::before { content:""; width:6px; height:6px; border-radius:50%; background:#179968; }
+@media(max-width:420px) {
+  .overview-detail-body .work-record-detail-heading h2 { font-size:16px; }
+  .overview-detail-body .overview-record-info { font-size:11px; }
+  .overview-record-info .work-record-detail-heading-meta { gap:5px; }
+}
+
+#work-due .work-panel { container-type:inline-size; }
+#work-due .work-due-row {
+  display:grid; grid-template-columns:46px clamp(104px,14%,160px) minmax(0,1fr) 274px;
+  gap:10px; align-items:center; padding:14px 8px; border-radius:0;
+}
+#work-due .work-due-row + .work-due-row { border-top:1px solid var(--work-line); }
+#work-due .overview-due-count { grid-area:1/1; justify-self:center; }
+#work-due .overview-due-content {
+  display:flex; flex-direction:column; align-items:center; gap:5px; text-align:center; overflow-wrap:anywhere;
+}
+#work-due .overview-due-type { font-size:12px; }
+#work-due .due-history { min-width:0; padding-left:12px; border-left:1px solid var(--work-line); }
+#work-due .inspection-source-record { display:grid; gap:4px; margin:0; padding:0; }
+#work-due .inspection-source-date { font-size:12px; }
+#work-due .inspection-source-copy {
+  display:flex; gap:5px; color:var(--work-focus); font-weight:550; line-height:19px;
+  white-space:normal; overflow-wrap:anywhere;
+}
+#work-due .inspection-source-copy svg { flex:none; margin-top:2px; }
+#work-due .inspection-source-record:hover .inspection-source-copy { text-decoration:underline; text-underline-offset:3px; }
+#work-due .inspection-due-date {
+  display:grid; position:relative; grid-template-columns:minmax(0,1fr) 88px; gap:6px; min-width:0;
+}
+#work-due .inspection-due-date label { position:absolute; top:21px; transform:translateY(-50%); left:9px; font-size:12px; pointer-events:none; }
+#work-due .inspection-due-date input { width:100%; min-width:0; padding:0 6px 0 49px; min-height:42px; font-size:14px; }
+#work-due .inspection-due-auto { padding:4px; min-height:42px; font-size:12px; }
+#work-due .inspection-due-date :is(small,.work-error) { grid-column:1/-1; }
+@container (max-width:680px) {
+  #work-due .work-due-row { grid-template-columns:minmax(0,1fr) auto; padding:14px 6px; }
+  #work-due .overview-due-count { grid-area:1/2; }
+  #work-due .overview-due-content { flex-direction:row; flex-wrap:wrap; gap:8px; text-align:left; }
+  #work-due :is(.due-history,.inspection-due-date,.due-readonly) { grid-column:1/-1; }
+  #work-due .due-history { border-left-width:2px; padding-left:10px; }
+}
+@container (max-width:310px) {
+  #work-due .inspection-due-date input { font-size:13px; padding-left:44px; padding-right:2px; }
+  #work-due .inspection-due-date label { left:6px; font-size:11px; }
+}
+@container (max-width:273px) {
+  #work-due .inspection-due-date { grid-template-columns:1fr; }
+  #work-due .inspection-due-auto { justify-self:end; }
 }
 
 /* Shared neutral feedback for navigable cards, rows and disclosure headers. */

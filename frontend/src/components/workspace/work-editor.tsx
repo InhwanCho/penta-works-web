@@ -663,7 +663,18 @@ export default function WorkEditor({ id }: { id?: string }) {
     </main>
   );
 }
-export function ReadRecord({ record: r }: { record: WorkRecord }) {
+export function RecordMeta({ record: r }: { record: WorkRecord }) {
+  return (
+        <span className="work-record-detail-heading-meta">
+          <span className={`work-badge service-${r.serviceType?.toLowerCase() || "general"}`}>
+            {r.kind === "GENERAL" ? "일반 업무" : serviceLabels[r.serviceType || ""]}
+          </span>
+          <span className={r.status === "COMPLETED" ? "work-status done" : "work-status"}>{statusLabels[r.status]}</span>
+        </span>
+  );
+}
+
+export function ReadRecord({ record: r, overview = false }: { record: WorkRecord; overview?: boolean }) {
   const d = parseDetails(r.detailsJson);
   const hospitalName = r.siteName?.trim() || "병원 상세";
   const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -677,10 +688,7 @@ export function ReadRecord({ record: r }: { record: WorkRecord }) {
       <header className="work-record-detail-heading">
         <h2>{r.title}</h2>
         <div className="work-record-detail-heading-meta">
-          <span className={`work-badge service-${r.serviceType?.toLowerCase() || "general"}`}>
-            {r.kind === "GENERAL" ? "일반 업무" : serviceLabels[r.serviceType || ""]}
-          </span>
-          <span className="work-status">{statusLabels[r.status]}</span>
+          {!overview && <RecordMeta record={r} />}
           {r.siteId && (
             <Link href={`/sites/${Number(r.siteId) || r.siteId}`} className="work-record-hospital-link" title={hospitalName}>
               <span>{hospitalName}</span>
@@ -688,6 +696,7 @@ export function ReadRecord({ record: r }: { record: WorkRecord }) {
             </Link>
           )}
         </div>
+
       </header>
       <dl className="work-details">
         {[

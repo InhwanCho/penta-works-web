@@ -4,7 +4,7 @@ import { useAuth } from "@/components/provider/auth-provider";
 import { apiFetch } from "@/lib/api";
 import { serviceLabels, type WorkRecord } from "./workspace-data";
 import { parseDetails } from "./service-form-model";
-export default function InspectionSourceRecord({siteId,type,onOpen}:{siteId:string;type:string;onOpen:(href:string)=>void}) {
+export default function InspectionSourceRecord({siteId,type,onOpen,previous}:{previous?:boolean;siteId:string;type:string;onOpen:(href:string)=>void}) {
  const {session}=useAuth();
  const query=useQuery({queryKey:["workspace-records","inspection-source",session?.id,siteId],queryFn:()=>apiFetch<WorkRecord[]>(`/workspace/records?siteId=${encodeURIComponent(siteId)}`),enabled:!!session});
  const record=query.data?.filter(row=>{
@@ -16,5 +16,16 @@ export default function InspectionSourceRecord({siteId,type,onOpen}:{siteId:stri
  if(!record)return <p className="work-hint">연결된 완료 업무기록 없음</p>;
  const category=record.serviceType === "PM" ? "PM" : serviceLabels[record.serviceType||""]||record.serviceType||"업무";
  const description=`${record.workDate} · ${serviceLabels[record.serviceType||""]||record.serviceType||"업무"} · ${record.title}`;
+ if(previous) return (
+   <button type="button" className="inspection-source-record" title={description} aria-label={`${description} 업무기록 상세 보기`} onClick={()=>onOpen(`/work/${record.id}`)}>
+     <span className="inspection-source-date">이전 점검　{record.workDate.replaceAll("-", ". ")}</span>
+     <span className="inspection-source-copy">
+       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h6"/>
+       </svg>
+       {record.title}
+     </span>
+   </button>
+ );
  return <button type="button" className="inspection-source-record" title={description} aria-label={`${description} 업무기록 상세 보기`} onClick={()=>onOpen(`/work/${record.id}`)}><span className="inspection-source-date">{record.workDate}</span><span className="inspection-source-badge">{category}</span><span className="inspection-source-copy">{record.title}</span><span className="inspection-source-arrow" aria-hidden="true">›</span></button>;
 }

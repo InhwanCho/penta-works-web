@@ -713,9 +713,12 @@ export default function OverviewPage() {
                 <div className="work-due-row" key={d.siteId + d.type}>
                   <div className="overview-due-content">
                     <Link href={`/sites/${d.siteId}`}><strong>{d.siteName}</strong></Link>
-                    <div className="overview-due-meta"><span className="overview-due-type">{d.type === "PM" ? "정기점검(PM)" : d.type}</span><span>예정일 {d.date.replaceAll("-", ". ")}</span></div>
-                    <InspectionSourceRecord siteId={d.siteId} type={d.type} onOpen={setDetailHref} />
+                    <span className="overview-due-type">{d.type === "PM" ? "정기점검(PM)" : d.type}</span>
                   </div>
+                  <div className="due-history">
+                    <InspectionSourceRecord previous siteId={d.siteId} type={d.type} onOpen={setDetailHref} />
+                  </div>
+                  {d.type !== "PM" && <span className="due-readonly">예정일 {d.date.replaceAll("-", ". ")}</span>}
                   {d.type === "PM" && <InspectionDueDate siteId={d.siteId} type="PM" date={d.date} overridden={!!planning.data?.plans.find(p=>p.siteId===d.siteId)?.pmOverride} automaticDate={d.automaticDate||null} />}
                   <span className={`work-badge overview-due-count ${d.days < 0 ? "overdue" : d.days <= 14 ? "soon" : ""}`}>{d.days < 0 ? `${-d.days}일 지남` : `D-${d.days}`}</span>
                 </div>
