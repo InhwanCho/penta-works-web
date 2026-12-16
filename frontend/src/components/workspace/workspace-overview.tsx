@@ -320,15 +320,24 @@ export default function OverviewPage() {
       <PageHeading
         title="업무 현황"
         description="점검 예정일, 일정과 방문 전 확인사항을 한눈에 확인하세요."
-        action={<Link className="work-secondary hospital-register" href={`/schedule?date=${selected}&new=1`}>＋ 작성</Link>}
+        action={
+          <div className="overview-heading-actions">
+            <Link className="work-secondary" href="/work">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5" />
+              </svg>
+              업무기록 목록
+            </Link>
+            <Link className="work-secondary hospital-register" href={`/schedule?date=${selected}&new=1`}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              작성
+            </Link>
+          </div>
+        }
       />
-      <div className="work-section overview-calendar-heading">
-        <h2>일정 달력</h2>
-        <div className="overview-shortcuts">
-          <Link href="/work">업무기록 목록</Link>
-        </div>
-      </div>
-      <section className="work-panel work-calendar" aria-busy={records.isFetching || schedules.isFetching || legacy.isFetching}>
+      <section aria-label="일정 달력" className="work-panel work-calendar" aria-busy={records.isFetching || schedules.isFetching || legacy.isFetching}>
         <div className="work-calendar-toolbar">
           <div className="calendar-month-navigation">
           <button

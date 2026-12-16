@@ -4125,22 +4125,31 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 .inspection-due-date .work-error { flex-basis:100%; }
 @media(max-width:600px) { .inspection-due-name { flex-basis:100%; } .inspection-due-links { margin-left:auto; } .inspection-due-name strong { font-size:16px; } }
 
+@media (min-width:1024px) {
+  .work-overview > .work-heading { align-items:center; gap:14px; margin:0 0 16px; }
+  .work-overview > .work-heading h1 { margin:0; font-size:23px; line-height:32px; letter-spacing:-.6px; }
+  .work-overview > .work-heading p { margin:3px 0 0; font-size:13px; line-height:20px; }
+  .overview-heading-actions { display:flex; align-items:center; gap:9px; flex:none; }
+  .overview-heading-actions a { display:inline-flex; align-items:center; gap:7px; min-height:38px; padding:0 15px; border-radius:9px; font-size:13px; font-weight:600; white-space:nowrap; }
+}
 html:not(.dark) .workspace-frame .work-overview .work-calendar {
-  background:#e8eaf2; border:1px solid #cfd4e1; border-radius:14px; overflow:hidden; box-shadow:0 3px 12px #2339510d;
+  background:#edf3fa; border:1px solid #d2dfef; border-radius:14px; overflow:hidden; box-shadow:0 3px 12px #2339510d;
 }
-html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar { background:#233951; color:white; border-bottom:1px solid #cfd4e1; }
-html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-legend { background:#e8eaf2; }
-html:not(.dark) .work-overview .work-calendar .work-calendar-day { border-color:#cfd4e1; }
-html:not(.dark) .work-overview .work-calendar .work-calendar-day.outside { background:#f2f3f8; }
-html:not(.dark) .work-overview .work-calendar .work-calendar-day.selected { background:#d7ebff !important; border-color:#206681; }
+html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar { background:white; color:#1d426b; border-bottom:1px solid #d2dfef; }
+html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-legend { background:#edf3fa; }
+html:not(.dark) .work-overview .work-calendar .work-calendar-day { border-color:#d2dfef; }
+html:not(.dark) .work-overview .work-calendar .work-calendar-day.outside { background:#f5f8fc; }
+html:not(.dark) .work-overview .work-calendar .work-calendar-day.selected { background:#e2efff !important; border-color:#2162ae; }
 html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar > .calendar-toolbar-action {
-  background:#ffffff15 !important; border-color:#ffffff40 !important; color:white !important;
+  background:#ffffffc9 !important; border-color:#d2dfef !important; color:#1d426b !important;
 }
-html:not(.dark) .work-calendar .calendar-month-navigation :is(button,label,strong) { color:white; }
-html:not(.dark) .work-calendar .overview-month-picker:focus-within { outline-color:white; }
+html:not(.dark) .work-calendar .calendar-month-navigation :is(button,label,strong) { color:#1d426b; }
+html:not(.dark) .work-calendar .overview-month-picker:focus-within { outline-color:#2162ae; }
 @media(hover:hover) {
-  html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar :is(.calendar-toolbar-action,.calendar-month-navigation button):hover { background:#ffffff30 !important; color:white !important; }
+  html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar :is(.calendar-toolbar-action,.calendar-month-navigation button):hover { background:#edf3fa !important; color:#1d426b !important; }
 }
+html:not(.dark) .work-overview .work-calendar .work-calendar-day.selected > span { background:#2162ae; }
+html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar :is(button,a):focus-visible { outline:2px solid #2162ae; outline-offset:2px; }
 .calendar-month-navigation button svg { width:18px; height:18px; }
 .calendar-month-navigation .overview-month-picker strong { line-height:20px; }
 .workspace-frame .work-overview .work-calendar .work-calendar-toolbar > .overview-search-trigger svg { width:20px; height:20px; flex-basis:20px; }
