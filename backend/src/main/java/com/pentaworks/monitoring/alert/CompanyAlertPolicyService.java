@@ -142,7 +142,7 @@ public class CompanyAlertPolicyService {
                     average = baseline.value; samples = baseline.samples;
                 }
                 boolean enabled = AVERAGE_METRICS.contains(t.key());
-                Double min = average == null ? null : average - Math.abs(average) * p.tolerancePercent / 100;
+                Double min = CompanyAlertRules.averageLowerLimit(t.key(), average, p.tolerancePercent);
                 Double max = average == null ? null : average + Math.abs(average) * p.tolerancePercent / 100;
                 return new AlertThreshold(t.key(),t.label(),t.unit(),min,max,enabled,min,max,true,p.tolerancePercent,
                     average,samples,t.excludedZeroCount(),t.averageCapturedAt(),average != null,average == null ? "NO_AVERAGE" : null,
@@ -160,12 +160,14 @@ public class CompanyAlertPolicyService {
             if (old != null && Objects.equals(old.reset,reset) && old.expires.isAfter(now)) return old;
             LocalDateTime end = LocalDateTime.now(SEOUL), start = end.minusDays(7);
             if (reset != null && reset.atStartOfDay().isAfter(start)) start = reset.atStartOfDay();
-            return db.queryForObject("""
-                SELECT AVG(hepres_value),COUNT(*) FROM mrtb
+            var readings = db.queryForList("""
+                SELECT hepres_value FROM mrtb
                 WHERE siteid=? AND date>=? AND date<=? AND hepres_unmeasured=FALSE
                   AND hepres_value>0 AND hepres_value NOT IN (0.001,0.01,0.1)
-                """, (rs,n) -> new AverageCache(reset,now.plusSeconds(60),rs.getInt(2) >= 12 ? (Double)rs.getObject(1,Double.class) : null,rs.getInt(2)),
-                site,Timestamp.valueOf(start),Timestamp.valueOf(end));
+                ORDER BY date, hepres_value
+                """, Double.class, site, Timestamp.valueOf(start), Timestamp.valueOf(end));
+            var baseline = PressureAverage.calculate(readings);
+            return new AverageCache(reset, now.plusSeconds(60), baseline.value(), baseline.samples());
         });
     }
 }

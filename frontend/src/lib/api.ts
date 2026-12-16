@@ -40,11 +40,11 @@ export type AlertThreshold = {
   key: MetricKey;
   label: string;
   unit: string | null;
-  min: number;
-  max: number;
+  min: number | null;
+  max: number | null;
   active: boolean;
-  effectiveMin: number;
-  effectiveMax: number;
+  effectiveMin: number | null;
+  effectiveMax: number | null;
   useAverage: boolean;
   tolerancePercent: number;
   averageValue: number | null;

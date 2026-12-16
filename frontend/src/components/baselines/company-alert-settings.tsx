@@ -100,7 +100,7 @@ function PressureNote({ inline }: { inline: boolean }) {
   const title = "콜드헤드 교체 후 5일간 헬륨 압력 카톡 중지";
   const body = <>
         <p className="mt-1">교체 작업일부터 압력 평균을 다시 계산합니다. 5일 동안은 압력 이상과 누락을 화면에 표시합니다. 이후에도 문제가 이어지면 카톡을 한 번 보냅니다.</p>
-        <p className="mt-1">평균은 유효한 측정값이 12개부터 표시됩니다.</p>
+        <p className="mt-1">소수점 누락이 의심되는 단발성 압력값은 평균에서만 제외합니다. 제외 후 유효한 측정값이 12개 이상이면 평균을 표시합니다.</p>
   </>;
   return inline ? <div><strong>{title}</strong>{body}</div> : (
     <AnimatedDetails className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
@@ -134,6 +134,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
   const view = query.data;
   if (!view) return <div role="alert" className={card}>설정을 불러오지 못했습니다.<button type="button" className="ml-3 min-h-10 underline" onClick={()=>query.refetch()}>다시 시도</button></div>;
   const p = view.policy;
+  const averageKey = metricKey === "cctemp" ? "cc-in" : metricKey === "ccflow" ? "cc-out" : metricKey;
 
   function change(patch: Partial<Policy>) {
     setEditor(current => current && {...current, policy: {...current.policy, ...patch}});
@@ -230,11 +231,15 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
         {number(policy, "카톡을 보낼 연속 누락", "missingCritical", "회", 2, 288)}
       </>)}
     />}
-    {(!metricKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(metricKey)) && <AlertCriterion inline={inline}
-      title={metricKey ? ({heleve:"헬륨 잔량",gctemp:"그래디언트칠러", "cc-in":"실드쿨러 IN","cc-out":"실드쿨러 OUT",actemp:"항온항습 온도",achumi:"항온항습 습도"}[metricKey] ?? "평균 비교") : "온도·습도·헬륨 잔량"}
+    {(!averageKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(averageKey)) && <AlertCriterion inline={inline}
+      title={averageKey ? ({heleve:"헬륨 잔량",gctemp:"그래디언트칠러", "cc-in":"실드쿨러 IN","cc-out":"실드쿨러 OUT",actemp:"항온항습 온도",achumi:"항온항습 습도"}[averageKey] ?? "평균 비교") : "온도·습도·헬륨 잔량"}
       description="24시간 평균 기준"
-      summary={`화면 주의 · 평균에서 ±${p.tolerancePercent}% 초과`}
-      warning={<>24시간 평균보다 <strong>{p.tolerancePercent}% 넘게</strong> 높거나 낮음</>}
+      summary={averageKey === "heleve" ? `화면 주의 · 평균 대비 ±${p.tolerancePercent}% 초과` :
+        averageKey ? `화면 주의 · 평균보다 ${p.tolerancePercent}% 초과 상승` : "온도·습도는 상한만, 헬륨 잔량은 상·하한 적용"}
+      warning={<ul className="list-disc space-y-1 pl-5">
+        {averageKey !== "heleve" && <li>온도·습도는 24시간 평균보다 <strong>{p.tolerancePercent}% 넘게 높을 때만</strong> 주의</li>}
+        {(!averageKey || averageKey === "heleve") && <li>헬륨 잔량은 24시간 평균보다 <strong>{p.tolerancePercent}% 넘게</strong> 높거나 낮을 때 주의</li>}
+      </ul>}
       note="헬륨 압력의 7일 평균에도 같은 비율을 적용합니다. 미측정 값은 평균에서 제외합니다."
       editor={sectionEditor("average", policy => number(policy, "평균에서 벗어나는 비율", "tolerancePercent", "%", 0.1, 100, 0.1))}
     />}
@@ -245,7 +250,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
       kakao={<><strong>{p.gradientCritical}°C 초과</strong>가 <strong>2회 연속</strong></>}
       editor={sectionEditor("gradient", policy => number(policy, "카톡을 보내는 초과 온도", "gradientCritical", "°C", 0.1, 100, 0.1))}
     />}
-    {(!metricKey || ["cc-in", "cc-out"].includes(metricKey)) && <AlertCriterion inline={inline}
+    {(!metricKey || ["cc-in", "cc-out"].includes(averageKey ?? "")) && <AlertCriterion inline={inline}
       title="콜드칠러 정지 의심"
       summary={p.coldChillerEnabled ? "카톡 · 온도 차이 0.1°C 이하" : "알림 꺼짐"}
       description={p.coldChillerEnabled ? "알림 켜짐 · 공냉식 병원은 제외됩니다." : "알림 꺼짐"}

@@ -37,7 +37,7 @@ export default function DashboardMetricInfo({ selection, onClose, onEdit }: { se
   }, []);
   const site = settings.data?.find(item => item.siteid === selection.siteId);
   const threshold = site?.thresholds.find(item => item.key === selection.metricKey);
-  const format = (value: number | null | undefined) => value == null ? "—" : value.toLocaleString("ko-KR", {maximumFractionDigits: 2});
+  const format = (value: number | null | undefined) => value == null ? "—" : value.toLocaleString("ko-KR", {maximumFractionDigits: 4});
   return <div ref={panelRef} role="dialog" aria-label={`${selection.hospital} ${selection.label} 알림 정보`} className="fixed right-3 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-3 z-[60] mx-auto max-w-xl rounded-xl bg-slate-900/95 px-4 py-3 text-sm text-white shadow-lg dark:bg-slate-800">
     <div className="flex items-center justify-between gap-3">
       <p className="font-bold">{selection.hospital} · {selection.label}</p>
@@ -52,8 +52,10 @@ export default function DashboardMetricInfo({ selection, onClose, onEdit }: { se
       ) : (
         <>
           <div className="min-h-24 sm:min-h-20">
-            <p>{settings.isError ? "알림 기준을 불러오지 못했습니다." : !threshold ? "설정 없음" : `회사 공통 · ${selection.metricKey === "hepres" ? "7일" : "24시간"} 평균 ${format(threshold.averageValue)} ${threshold.unit ?? ""}`}</p>
-            {threshold && <p className="mt-1 text-sm text-slate-300">{!site?.alertsEnabled ? "이 병원은 회사 전체 알림이 꺼져 있습니다." : `평균에서 ±${threshold.tolerancePercent}% 벗어나면 노란색 주의 표시`}</p>}
+            <p>{settings.isError ? "알림 기준을 불러오지 못했습니다." : !threshold ? "설정 없음" : `회사 공통 · ${selection.metricKey === "hepres" ? "7일" : "24시간"} 평균 ${format(threshold.averageValue)} ${threshold.unit ?? ""}${threshold.averageSampleCount ? ` · 유효 ${threshold.averageSampleCount.toLocaleString("ko-KR")}건` : ""}`}</p>
+            {threshold && (!site?.alertsEnabled || threshold.averageApplied) && <p className="mt-1 text-sm text-slate-300">{!site?.alertsEnabled ? "이 병원은 회사 전체 알림이 꺼져 있습니다." : threshold.effectiveMin === null && threshold.effectiveMax != null
+              ? `평균보다 ${threshold.tolerancePercent}% 넘게 높을 때만 평균 주의 표시`
+              : `평균보다 ${threshold.tolerancePercent}% 넘게 높거나 낮으면 주의 표시`}</p>}
             {threshold && !threshold.averageApplied && <p className="mt-2 text-sm text-amber-200">평균을 계산할 측정값이 부족합니다. 고정 수치 기준과 누락 횟수는 계속 확인합니다.</p>}
           </div>
           <div className="mt-3 flex min-h-11 flex-wrap gap-2">

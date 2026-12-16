@@ -20,6 +20,19 @@ class CompanyAlertRulesTest {
         var row=new DashboardRow("001","1","병원",now.toString(),lag,1,1,null,null,history.get(0).metrics(),"NORMAL",0,0,List.of());
         return CompanyAlertEvaluation.evaluate(policy,site,row,history,replacement,now,lag,true);
     }
+    @Test void temperatureAndHumidityOnlyWarnAboveAverageBand() {
+        for (String key : List.of("gctemp", "cctemp", "ccflow", "actemp", "achumi")) {
+            assertNull(CompanyAlertRules.averageLowerLimit(key, 20.0, 50));
+            for (double value : new double[]{1.0, 9.99, 10, 30}) {
+                assertEquals("NORMAL", CompanyAlertRules.reading(key, value, 20.0, 50, null, null, 0, 0, 3, 6, false).level(), key);
+            }
+            assertEquals("YELLOW", CompanyAlertRules.reading(key, 30.01, 20.0, 50, null, null, 0, 0, 3, 6, false).level(), key);
+        }
+        for (String key : List.of("hepres", "heleve")) {
+            assertEquals(1.0, CompanyAlertRules.averageLowerLimit(key, 2.0, 50));
+            assertEquals("YELLOW", CompanyAlertRules.reading(key, 0.948, 1.97656, 50, null, null, 0, 0, 3, 6, false).level());
+        }
+    }
     @Test void fixedPressureBoundariesAndTwoActualHighSamples() {
         assertEquals("NORMAL",CompanyAlertRules.reading("hepres",2.29,2.0,50,2.3,2.5,0,0,3,6,false).level());
         assertEquals("YELLOW",CompanyAlertRules.reading("hepres",2.3,2.0,50,2.3,2.5,0,0,3,6,false).level());
