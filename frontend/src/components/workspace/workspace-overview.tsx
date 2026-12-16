@@ -12,7 +12,7 @@ import PageLoader from "@/components/common/page-loader";
 
 import Link from "@/components/common/app-link";
 import InspectionDueDate from "./inspection-due-date";
-import InspectionSourceRecord from "./inspection-source-record";
+import InspectionSourceRecord, { RecordDocumentIcon } from "./inspection-source-record";
 import PmDateEditor from "./pm-date-editor";
 import WorkspaceSearch from "./workspace-search";
 import { groupRecentWorkByWeek, recentWorkWindow } from "./recent-work-weeks";
@@ -809,30 +809,21 @@ export default function OverviewPage() {
                     onNavigate={mobile ? (event) => { event.preventDefault(); setDetailHref(`/work/${r.id}`); } : undefined}
                     key={r.id}
                   >
-                    <div className="recent-work-content">
-                      <div className="recent-work-meta">
-                        <time dateTime={r.workDate}>{r.workDate}</time>
-                        {r.siteName && <small className="recent-work-site">{r.siteName}</small>}
-                        <span className="work-badge">
-                          {r.kind === "GENERAL"
-                            ? "일반 업무"
-                            : serviceLabels[r.serviceType || ""] ||
-                              "현장 서비스"}
-                        </span>
-                        <span
-                          className={`work-status ${r.status === "COMPLETED" ? "done" : ""}`}
-                        >
-                          {statusLabels[r.status] || "상태 미등록"}
-                        </span>
-                        <small>{r.authorName}</small>
-                      </div>
-                      <strong>{r.title || "제목 없는 업무기록"}</strong>
+                    <div className="recent-record-site">
+                      {r.siteName && <strong>{r.siteName}</strong>}
+                      <span className="overview-due-type">
+                        {r.kind === "GENERAL" ? "일반 업무" : serviceLabels[r.serviceType || ""] || "현장 서비스"}
+                      </span>
                     </div>
-                    <span
-                      aria-hidden="true"
-                      className="recent-work-arrow"
-                    >
-                      ›
+                    <div className="recent-record-details">
+                      <div className="recent-record-byline">
+                        <time dateTime={r.workDate}>{r.workDate.replaceAll("-", ". ")}</time>
+                        <span>{r.authorName}</span>
+                      </div>
+                      <strong className="recent-record-title"><RecordDocumentIcon />{r.title || "제목 없는 업무기록"}</strong>
+                    </div>
+                    <span className={`work-status ${r.status === "COMPLETED" ? "done" : ""}`}>
+                      {statusLabels[r.status] || "상태 미등록"}
                     </span>
                   </Link>
                 ))}

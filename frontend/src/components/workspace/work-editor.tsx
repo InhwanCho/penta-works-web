@@ -271,7 +271,7 @@ export default function WorkEditor({ id }: { id?: string }) {
     type = form.serviceType;
   return (
     <main className={`work-page work-editor${editing ? " work-editor-editing" : ""}`}>
-      {editing ? <AuthoringHeader title={id ? "업무기록 수정" : "업무기록 등록"} /> : overlay && id ? <p className="work-hint work-record-detail-meta">{record?.workDate} · 작성자 {record?.authorName}</p> : <>
+      {editing ? <AuthoringHeader title={id ? "업무기록 수정" : "업무기록 등록"} /> : overlay && id ? record && <p className="work-hint work-record-detail-meta overview-record-info"><span>{record.workDate} · 작성자 {record.authorName}</span><RecordMeta record={record} /></p> : <>
       <PageHeading
         title={id ? (editing ? "업무기록 수정" : "업무기록") : "새 업무기록"}
         description={
@@ -653,7 +653,7 @@ export default function WorkEditor({ id }: { id?: string }) {
           </div>
         </form>
       ) : (
-        record && <><ReadRecord record={record} />
+        record && <><ReadRecord record={record} overview={!!overlay && !!id} />
           <div className="work-form-actions detail-bottom-actions">
             <button type="button" className="work-secondary" onClick={() => setHistoryOpen(true)}>변경 이력</button>
             {canEdit && <button type="button" className="work-primary" disabled={saving} onClick={() => { draft.resume(); setEditing(true); }}>수정</button>}

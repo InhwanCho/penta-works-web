@@ -20,12 +20,18 @@ export default function InspectionSourceRecord({siteId,type,onOpen,previous}:{pr
    <button type="button" className="inspection-source-record" title={description} aria-label={`${description} 업무기록 상세 보기`} onClick={()=>onOpen(`/work/${record.id}`)}>
      <span className="inspection-source-date">이전 점검　{record.workDate.replaceAll("-", ". ")}</span>
      <span className="inspection-source-copy">
-       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h6"/>
-       </svg>
+       <RecordDocumentIcon />
        {record.title}
      </span>
    </button>
  );
  return <button type="button" className="inspection-source-record" title={description} aria-label={`${description} 업무기록 상세 보기`} onClick={()=>onOpen(`/work/${record.id}`)}><span className="inspection-source-date">{record.workDate}</span><span className="inspection-source-badge">{category}</span><span className="inspection-source-copy">{record.title}</span><span className="inspection-source-arrow" aria-hidden="true">›</span></button>;
+}
+
+export function RecordDocumentIcon() {
+  return (
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h6"/>
+    </svg>
+  );
 }

@@ -4579,7 +4579,6 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
   white-space:normal; overflow-wrap:anywhere;
 }
 #work-due .inspection-source-copy svg { flex:none; margin-top:2px; }
-#work-due .inspection-source-record:hover .inspection-source-copy { text-decoration:underline; text-underline-offset:3px; }
 #work-due .inspection-due-date {
   display:grid; position:relative; grid-template-columns:minmax(0,1fr) 88px; gap:6px; min-width:0;
 }
@@ -4962,4 +4961,33 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .work-day-dialog .day-schedule-row > .day-entry:is(:active, :focus-visible) {
   outline-offset: -2px !important;
   border-radius: 10px;
+}
+
+/* Recent records share the inspection list's site and document layout. */
+.workspace-dialog-content .work-editor:has(> .overview-record-info) { padding-inline-end:32px; }
+.work-editor:has(> .overview-record-info) .work-record-detail-heading {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+}
+.work-editor:has(> .overview-record-info) .work-record-detail-heading h2 { flex:1 1 16rem; min-width:0; }
+.work-editor:has(> .overview-record-info) .work-record-detail-heading-meta { margin-inline-start:auto; max-width:100%; }
+.recent-work-week { container-type:inline-size; }
+.work-overview .recent-work-week .recent-work-record {
+  display:grid; grid-template-columns:clamp(104px,16%,160px) minmax(0,1fr) auto;
+  gap:12px; padding:14px; align-items:center; border-radius:0; overflow-wrap:anywhere;
+}
+.recent-work-week .recent-work-record + .recent-work-record { border-top:1px solid var(--work-line); }
+.recent-record-site { display:flex; flex-direction:column; align-items:center; gap:5px; text-align:center; font-size:14px; }
+.recent-record-site .overview-due-type { font-size:12px; }
+.recent-record-details { border-left:1px solid var(--work-line); padding-left:14px; min-width:0; }
+.recent-record-byline { display:flex; flex-wrap:wrap; gap:4px 10px; color:var(--work-muted); font-size:12px; }
+.recent-record-title { display:flex; gap:5px; margin-top:4px; font-size:13px; line-height:19px; color:var(--work-focus); font-weight:550; }
+.recent-record-title svg { flex:none; margin-top:2px; }
+.recent-work-record:hover .recent-record-title { text-decoration:underline; text-underline-offset:3px; }
+.recent-work-record .work-status { display:flex; align-items:center; gap:5px; white-space:nowrap; margin:0; }
+.recent-work-record .work-status::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+@container (max-width:680px) {
+  .work-overview .recent-work-week .recent-work-record { grid-template-columns:minmax(0,1fr) auto; padding:14px 10px; gap:10px; }
+  .recent-record-site { flex-direction:row; flex-wrap:wrap; gap:8px; text-align:left; }
+  .recent-record-details { grid-column:1/-1; border-left-width:2px; padding-left:10px; }
+  .recent-work-record .work-status { grid-area:1/2; }
 }
