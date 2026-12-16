@@ -684,10 +684,20 @@ export default function OverviewPage() {
                 const type = d.type === "PM" ? "PM" : d.type.includes("정밀") ? "ACR_FULL" : "ACR_DOC";
                 const override = type === "PM" ? plan?.pmOverride : type === "ACR_FULL" ? plan?.acrFullOverride : plan?.acrDocOverride;
                 return <article key={`${d.siteId}-${type}`} className="inspection-due-row">
-                  <div className="inspection-due-top"><div className="inspection-due-name"><span className="inspection-due-badge">{type === "PM" ? "정기점검(PM)" : d.type}</span><strong>{d.siteName}</strong></div><div className="inspection-due-links"><InspectionMemo siteId={d.siteId} type={type} /><Link className="work-secondary" href={`/sites/${d.siteId}#inspection-plan`}>병원 보기</Link><Link className="work-primary" href={`/work/new?site=${encodeURIComponent(d.siteId)}&date=${d.date}&type=${type === "PM" ? "PM" : "ACR"}&acrKind=${type === "ACR_FULL" ? "full" : "doc"}`}>일지 작성</Link></div></div>
-                  <InspectionMemo siteId={d.siteId} type={type} preview />
-                  <InspectionSourceRecord siteId={d.siteId} type={d.type} onOpen={setDetailHref} />
+                  <div className="inspection-due-name">
+                    <strong>{d.siteName}</strong>
+                    <span className="inspection-due-badge">{type === "PM" ? "정기점검(PM)" : d.type}</span>
+                  </div>
+                  <div className="day-due-history">
+                    <InspectionSourceRecord previous siteId={d.siteId} type={d.type} onOpen={setDetailHref} />
+                    <InspectionMemo siteId={d.siteId} type={type} preview />
+                  </div>
                   <InspectionDueDate siteId={d.siteId} type={type} date={d.date} overridden={!!override} automaticDate={d.automaticDate || null} />
+                  <div className="inspection-due-links">
+                    <InspectionMemo siteId={d.siteId} type={type} />
+                    <Link className="work-secondary" href={`/sites/${d.siteId}#inspection-plan`}>병원 보기</Link>
+                    <Link className="work-primary" href={`/work/new?site=${encodeURIComponent(d.siteId)}&date=${d.date}&type=${type === "PM" ? "PM" : "ACR"}&acrKind=${type === "ACR_FULL" ? "full" : "doc"}`}>일지 작성</Link>
+                  </div>
                 </article>;
               })}</div>
             </section>
