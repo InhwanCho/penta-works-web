@@ -576,7 +576,7 @@ export default function OverviewPage() {
           onOpenDetail={mobile ? setDetailHref : undefined}
         >
           <section
-            className="day-agenda-section"
+            className="day-agenda-section agenda-panel"
           >
             <div className="day-section-toolbar">
               <h3>
@@ -597,21 +597,20 @@ export default function OverviewPage() {
             />
             {recordError && <p className="work-error" role="alert">{recordError}</p>}
             {dayRecords.length ? (
-              <div className="day-entry-list day-schedule-list">
+              <div className="agenda-list">
                 {dayRecords.map((r) => (
-                  <article className="day-schedule-row day-record-row" key={r.key}>
+                  <article className="agenda-item" key={r.key}>
                   <DayEntry
                     href={r.href}
-                    category={r.type}
                     completed={r.status === "COMPLETED"}
                     type={
-                      r.type === "PM" ? "PM" : serviceLabels[r.type] || "기타"
+                      r.type === "PM" ? "정기점검(PM)" : serviceLabels[r.type] || "기타"
                     }
                     title={r.siteName}
                     description={r.title !== r.siteName ? r.title : undefined}
                     meta={statusLabels[r.status] || r.status}
                   />
-                  {r.recordId && <div className="work-form-actions detail-bottom-actions">
+                  {r.recordId && <div className="agenda-actions">
                     <Link className="work-secondary" href={`/work/${r.recordId}?edit=1`}>수정</Link>
                     {!r.assetChange && <button type="button" className="action-danger" disabled={deletingRecord !== null} onClick={() => void removeRecord(r.recordId!)}>삭제</button>}
                   </div>}
@@ -623,7 +622,7 @@ export default function OverviewPage() {
             ) : null}
           </section>
           <section
-            className="day-agenda-section"
+            className="day-agenda-section agenda-panel"
           >
             <div className="day-section-toolbar">
               <h3>
@@ -645,24 +644,24 @@ export default function OverviewPage() {
             />
             {scheduleError && <p role="alert" className="work-error">{scheduleError}</p>}
             {daySchedules.length ? (
-              <div className="day-entry-list day-schedule-list">
+              <div className="agenda-list">
                 {daySchedules.map((s) => (
-                  <div className="day-schedule-row" key={s.id}>
+                  <div className="agenda-item" key={s.id}>
                   <DayEntry
                     href={`/schedule?date=${selected}#schedule-${s.id}`}
-                    category={s.serviceType || "GENERAL"}
-                    type={s.serviceType === "PM" ? "PM" : scheduleCategory(s)}
+                    schedule
+                    type={s.serviceType === "PM" ? "정기점검(PM)" : scheduleCategory(s)}
                     title={s.siteName || s.body?.trim() || s.title}
                     description={s.siteName ? s.body?.trim() || s.title : undefined}
                     meta={scheduleTimeLabel(s.startAt, s.endAt)}
                   />
-                  <div className="work-form-actions detail-bottom-actions">
+                  <div className="agenda-actions">
+                    {s.serviceType === "PM" && s.siteId && <PmDateEditor compact siteId={s.siteId} date={s.startAt.slice(0,10)} schedule={s} />}
                     {!!session && <>
                       <Link className="work-secondary" href={`/schedule?date=${selected}&edit=${s.id}`}>수정</Link>
                       <button type="button" className="action-danger" disabled={deletingSchedule !== null} onClick={() => void removeSchedule(s.id)}>삭제</button>
                     </>}
                   </div>
-                  {s.serviceType === "PM" && s.siteId && <PmDateEditor siteId={s.siteId} date={s.startAt.slice(0,10)} schedule={s} />}
                   </div>
                 ))}
               </div>
@@ -867,51 +866,34 @@ export default function OverviewPage() {
 }
 
 function DayEntry({
-  href,
-  type,
-  title,
-  description,
-  meta,
-  date,
-  completed,
-  category = "PM",
+  href, type, title, description, meta, completed, schedule,
 }: {
   href: string;
   type: string;
   title: string;
   description?: string;
   meta: string;
-  date?: string;
   completed?: boolean;
-  category?: string;
+  schedule?: boolean;
 }) {
   return (
-    <Link
-      href={href}
-      className={`day-entry day-category-${category.toLowerCase()}`}
-    >
-      <div className="day-entry-content">
-        <div className="day-entry-heading">
-          <strong>{title}</strong>
-          <span className="day-type">{type}</span>
-          {meta && <span className={`day-entry-status${completed ? " is-completed" : ""}`}>{meta}</span>}
+    <Link href={href} className="agenda-link">
+      <div className="agenda-site">
+        <strong>{title}</strong>
+        <span className="inspection-due-badge">{type}</span>
+      </div>
+      {description && (
+        <div className="agenda-description">
+          {schedule ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M8 3v5m8-5v5M3 11h18" />
+            </svg>
+          ) : <RecordDocumentIcon />}
+          {description}
         </div>
-        {description && <p>{description}</p>}
-      </div>
-      <div className="day-entry-aside">
-        {date && (
-          <time dateTime={date}>
-            {new Date(date + "T12:00:00+09:00").toLocaleDateString("ko-KR", {
-              year: "numeric",
-              month: "numeric",
-              day: "numeric",
-              weekday: "short",
-              timeZone: "Asia/Seoul",
-            })}
-          </time>
-        )}
-
-      </div>
+      )}
+      {meta && <span className={`agenda-meta${completed ? " done" : ""}${schedule ? " range" : ""}`}>{meta}</span>}
     </Link>
   );
 }

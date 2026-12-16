@@ -5052,3 +5052,65 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
   .recent-record-details { grid-column:1/-1; border-left-width:2px; padding-left:10px; }
   .recent-work-record .work-status { grid-area:1/2; }
 }
+
+/* Calendar day dialog — records and scheduled visits */
+.work-day-dialog .agenda-panel { align-self:start; }
+.work-day-dialog .agenda-panel .day-section-toolbar {
+  padding:0 0 11px; margin:0 0 12px; gap:8px; border-bottom:1px solid var(--work-line);
+}
+.work-day-dialog .agenda-panel .calendar-work-create { font-size:12px; padding:0 10px; min-height:34px; height:34px; }
+.agenda-item, .agenda-link { display:grid; align-items:center; min-width:0; gap:12px 18px; }
+.agenda-item { grid-template-columns:minmax(0,1fr) auto; }
+.agenda-item + .agenda-item { border-top:1px solid var(--work-line); margin-top:12px; padding-top:12px; }
+.agenda-link { grid-template-columns:145px minmax(0,1fr) auto; overflow-wrap:anywhere; }
+.agenda-link:focus-visible { outline:2px solid var(--work-focus); outline-offset:2px; }
+.agenda-site { display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; font-size:15px; }
+.agenda-description {
+  display:flex; align-items:flex-start; gap:5px; padding:9px 0 9px 15px;
+  border-left:1px solid var(--work-line); color:var(--work-focus); font-size:13px; line-height:20px; font-weight:550;
+}
+.agenda-description svg { flex:none; margin-top:2px; }
+.agenda-link:not(:has(.agenda-description)) .agenda-site { grid-column:1/3; flex-direction:row; flex-wrap:wrap; text-align:left; }
+.agenda-meta { grid-column:3; font-size:12px; font-weight:650; color:#965e12; }
+.agenda-meta.done { color:#09754c; }
+.dark .agenda-meta { color:#ffd08b; }
+.dark .agenda-meta.done { color:#90ebc9; }
+.agenda-meta.range { color:var(--work-muted); max-width:180px; }
+.agenda-meta:not(.range)::before { content:""; display:inline-block; width:6px; height:6px; margin:0 5px 2px 0; background:currentColor; border-radius:50%; }
+.agenda-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+.agenda-actions:empty, .agenda-actions .pm-date-action svg { display:none; }
+.agenda-actions .pm-quick-date { background:transparent; padding:0; border:0; }
+.work-day-dialog .agenda-actions .pm-date-action { margin:0; font:inherit; }
+.work-day-dialog .agenda-actions .pm-date-compact-trigger { gap:4px; }
+.work-day-dialog .agenda-actions .pm-date-compact-trigger > svg { display:block; flex:none; width:15px; height:15px; }
+.work-day-dialog .agenda-actions .action-danger {
+  border:1px solid #edc3c9; background:var(--work-paper); color:#b42332;
+  font-weight:600; cursor:pointer;
+}
+.dark .work-day-dialog .agenda-actions .action-danger { border-color:#b86672; color:#ffb1b8; }
+@media(hover:hover) {
+  .agenda-link:hover .agenda-description { color:var(--work-focus); }
+  .work-day-dialog .agenda-actions .action-danger:hover { background:color-mix(in srgb,#e64555 10%,var(--work-paper)); }
+}
+.work-day-dialog .agenda-actions :is(.work-secondary,.action-danger) {
+  display:inline-flex; justify-content:center; align-items:center; gap:5px; white-space:nowrap;
+  font-size:12px; padding:0 12px; min-height:36px; height:36px; border-radius:8px;
+}
+.agenda-item:has(.pm-date-fields:not([hidden])) .agenda-actions { grid-column:1/-1; flex-wrap:wrap; }
+.agenda-actions .pm-quick-date:has(.pm-date-fields:not([hidden])) { flex:1 0 100%; min-width:0; }
+@media (max-width:1023px) {
+  .agenda-item { grid-template-columns:minmax(0,1fr); gap:10px; background:var(--work-bg); padding:12px; border:1px solid var(--work-line); border-radius:10px; }
+  .agenda-link { grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+  .agenda-site, .agenda-link:not(:has(.agenda-description)) .agenda-site { grid-column:1; flex-direction:row; flex-wrap:wrap; text-align:left; }
+  .agenda-description { grid-area:2/1/3/-1; border:0; padding:0; color:var(--work-ink); font-weight:650; }
+  .agenda-meta { grid-area:1/2; border-radius:12px; background:#fff0d7; color:#965e12; padding:3px 9px; }
+  .agenda-meta.done { background:#def4e9; }
+  .dark .agenda-meta { background:#493b20; }
+  .dark .agenda-meta.done { background:#143f32; }
+  .agenda-meta.range { grid-area:auto/1/auto/-1; background:transparent; max-width:none; padding:0; }
+  .agenda-meta:not(.range)::before { display:none; }
+  .agenda-actions > * { flex:1; min-width:0; }
+  .agenda-actions .pm-quick-date { flex:1.65; }
+  .work-day-dialog .agenda-actions :is(.work-secondary,.action-danger) { height:40px; padding:0 5px; }
+  .agenda-actions .pm-date-compact-trigger { width:100%; }
+}
