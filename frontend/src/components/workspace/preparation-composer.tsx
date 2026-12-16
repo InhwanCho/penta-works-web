@@ -1,5 +1,5 @@
 "use client";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
@@ -17,9 +17,16 @@ export default function PreparationComposer({ sites }: { sites: Hospital[] }) {
   const lock = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const qc = useQueryClient();
-  function insertItems(index: number, values: string[]) {
-    setItems(current => [...current.slice(0, index), ...values, ...current.slice(index + 1)]);
-    requestAnimationFrame(() => itemInputs.current[index + values.length - 1]?.focus());
+  const filled = items.filter(item => item.trim().replace(/^(?:[-*+] +|• *|-$)/, "").trim());
+  function replaceItems(index: number, count: number, values: string[], focusIndex: number) {
+    // Keep focus within the keyboard gesture so mobile keyboards stay open.
+    flushSync(() => setItems(current => [
+      ...current.slice(0, index), ...values, ...current.slice(index + count),
+    ]));
+    itemInputs.current[focusIndex]?.focus();
+  }
+  function removeItem(index: number) {
+    replaceItems(index, 1, items.length === 1 ? [""] : [], Math.max(0, index - 1));
   }
 
   return <>
@@ -29,11 +36,11 @@ export default function PreparationComposer({ sites }: { sites: Hospital[] }) {
       </svg>
     </button>
     {open && createPortal(<WorkspaceDrawer className="preparation-composer-dialog" title="방문 전 확인사항 작성" onClose={() => { if (!lock.current) setOpen(false); }}>
-      <form className="work-form p-4" onSubmit={async event => {
+      <form className="work-form prep-form" onSubmit={async event => {
         event.preventDefault();
         if (lock.current) return;
-        const content = items.join("\n");
-        if (!siteId || !items.some(item => item.trim().replace(/^(?:[-*+]\s+|•\s*|-$)/, "").trim())) { setError("병원과 확인사항을 입력해주세요."); return; }
+        const content = filled.join("\n");
+        if (!siteId || !filled.length) { setError("병원과 확인사항을 입력해주세요."); return; }
         lock.current = true; setBusy(true); setError("");
         try {
           await apiFetch("/workspace/preparations", { method: "POST", body: JSON.stringify({ siteId, content: content.trim() }) });
@@ -43,17 +50,17 @@ export default function PreparationComposer({ sites }: { sites: Hospital[] }) {
         finally { lock.current = false; setBusy(false); }
       }}>
         <fieldset disabled={busy} className="grid gap-4">
-          <div><p className="mb-2">병원</p><HospitalPicker sites={sites} value={siteId} onChange={setSiteId} /></div>
+          <div className="prep-site"><p>병원</p><HospitalPicker sites={sites} value={siteId} onChange={setSiteId} /></div>
           <div role="group" aria-label="확인사항">
-            <p className="mb-2">확인사항</p>
-            <ul className="grid list-disc gap-2 pl-5">
+            <p className="prep-label">확인사항 <span aria-live="polite">{filled.length}건</span></p>
+            <ul className="prep-items">
               {items.map((item, index) => (
                 <li key={index}>
                   <input
                     ref={node => { itemInputs.current[index] = node; }}
-                    className="work-input w-full"
+                    enterKeyHint="next"
                     aria-label={`확인사항 ${index + 1}`}
-                    placeholder={index === 0 ? "방문 전에 확인할 내용을 적어주세요." : undefined}
+                    placeholder={index === 0 ? "확인할 내용을 입력하세요" : undefined}
                     value={item}
                     onChange={event => {
                       const value = event.target.value.replace(/^[-*+] +/, "");
@@ -64,11 +71,10 @@ export default function PreparationComposer({ sites }: { sites: Hospital[] }) {
                       if (event.key === "Enter") {
                         event.preventDefault();
                         const { selectionStart, selectionEnd } = event.currentTarget;
-                        insertItems(index, [item.slice(0, selectionStart ?? item.length), item.slice(selectionEnd ?? item.length)]);
+                        replaceItems(index, 1, [item.slice(0, selectionStart ?? item.length), item.slice(selectionEnd ?? item.length)], index + 1);
                       } else if (event.key === "Backspace" && !item && items.length > 1) {
                         event.preventDefault();
-                        setItems(current => current.filter((_, i) => i !== index));
-                        requestAnimationFrame(() => itemInputs.current[Math.max(0, index - 1)]?.focus());
+                        removeItem(index);
                       }
                     }}
                     onPaste={event => {
@@ -79,12 +85,19 @@ export default function PreparationComposer({ sites }: { sites: Hospital[] }) {
                       const { selectionStart, selectionEnd } = event.currentTarget;
                       pasted[0] = item.slice(0, selectionStart ?? item.length) + pasted[0];
                       pasted[pasted.length - 1] += item.slice(selectionEnd ?? item.length);
-                      insertItems(index, pasted);
+                      replaceItems(index, 1, pasted, index + pasted.length - 1);
                     }}
                   />
+                  <button type="button" className="prep-remove" aria-label={`확인사항 ${index + 1} 삭제`} onClick={() => removeItem(index)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                  </button>
                 </li>
               ))}
             </ul>
+            <div className="prep-tools">
+              <button type="button" onClick={() => replaceItems(items.length, 0, [""], items.length)}>＋ 항목 추가</button>
+              <span>여러 줄을 붙여넣으면 항목별로 나뉩니다.</span>
+            </div>
           </div>
           {error && <p role="alert" className="work-error">{error}</p>}
           <div className="work-form-actions"><button type="button" className="work-secondary" onClick={() => setOpen(false)}>취소</button><button type="submit" className="work-primary">{busy ? "저장 중…" : "저장"}</button></div>

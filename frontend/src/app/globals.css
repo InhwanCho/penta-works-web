@@ -5144,3 +5144,40 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
     #work-preparation .work-preparation input { appearance:auto; }
   }
 }
+
+/* Visit checklist composer */
+.work-day-dialog.preparation-composer-dialog[open]:not(.workspace-drawer-maximized) { height:fit-content; min-height:0; }
+.preparation-composer-dialog.workspace-desktop-dialog[open] { width:620px; }
+.preparation-composer-dialog > header { border-bottom:1px solid var(--work-line); }
+.preparation-composer-dialog .prep-form { padding:20px 24px; background:var(--work-paper); }
+.prep-form fieldset { min-width:0; gap:20px; }
+.prep-site,.prep-label,.prep-tools,.prep-items li { display:flex; align-items:center; gap:8px; }
+.prep-site,.prep-label { font-size:14px; font-weight:700; }
+.prep-site { gap:18px; }
+.prep-site .work-hospital-picker { flex:1; min-width:0; }
+.prep-site .work-picker-trigger { font-size:15px; font-weight:600; }
+.prep-label { margin-bottom:9px; }
+.prep-label span { font-size:12px; color:var(--work-focus); background:var(--work-soft); padding:2px 7px; border-radius:14px; }
+.prep-items { margin:0; padding:0 12px; border:1px solid var(--work-line); border-radius:10px; }
+.prep-items li { min-height:50px; }
+.prep-items li + li { border-top:1px solid var(--work-line); }
+.prep-items li::before { content:""; flex:none; width:7px; height:7px; margin:0 4px; border-radius:50%; background:var(--work-focus); }
+.prep-items:focus-within { border-color:var(--work-focus); }
+.prep-form .prep-items li input { border:0 !important; box-shadow:none !important; padding:0 !important; background:transparent !important; }
+.prep-form .prep-items li:focus-within { background:var(--work-hover); }
+.prep-items input { flex:1; min-width:0; height:44px; font-size:14px; background:transparent; }
+.prep-form .prep-remove { display:grid; place-items:center; flex:none; width:36px; color:var(--work-muted); cursor:pointer; }
+.prep-tools { margin-top:6px; justify-content:space-between; flex-wrap:wrap; color:var(--work-muted); font-size:12px; }
+.prep-tools button { min-height:36px; color:var(--work-focus); font-size:13px; font-weight:650; cursor:pointer; }
+.prep-form .work-form-actions { margin:0; padding-top:16px; border-top:1px solid var(--work-line); justify-content:flex-end; }
+.prep-form .work-form-actions button { min-width:86px; }
+@media(max-width:1023px) {
+  .work-day-dialog.preparation-composer-dialog.workspace-drawer:not(.workspace-drawer-maximized) { top:auto; bottom:0; margin-block:0; }
+  .preparation-composer-dialog .prep-form { padding:16px; }
+  .prep-items { padding-inline:8px 2px; }
+  .prep-items li { gap:5px; }
+  .prep-items input { font-size:16px; }
+  .prep-tools span { font-size:11px; }
+  .prep-form .work-form-actions button { flex:1; }
+  .prep-form .work-form-actions button[type=submit] { flex:2; }
+}
