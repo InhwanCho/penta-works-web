@@ -4982,7 +4982,6 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .recent-record-byline { display:flex; flex-wrap:wrap; gap:4px 10px; color:var(--work-muted); font-size:12px; }
 .recent-record-title { display:flex; gap:5px; margin-top:4px; font-size:13px; line-height:19px; color:var(--work-focus); font-weight:550; }
 .recent-record-title svg { flex:none; margin-top:2px; }
-.recent-work-record:hover .recent-record-title { text-decoration:underline; text-underline-offset:3px; }
 .recent-work-record .work-status { display:flex; align-items:center; gap:5px; white-space:nowrap; margin:0; }
 .recent-work-record .work-status::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
 @container (max-width:680px) {
