@@ -23,7 +23,11 @@ export default function PreparationComposer({ sites }: { sites: Hospital[] }) {
   }
 
   return <>
-    <button ref={trigger} type="button" className="work-secondary overview-preparation-write" onClick={event => { event.preventDefault(); event.stopPropagation(); setError(""); setOpen(true); }}>＋ 작성</button>
+    <button ref={trigger} type="button" className="overview-preparation-write" aria-label="방문 전 확인사항 작성" title="방문 전 확인사항 작성" aria-haspopup="dialog" onClick={event => { event.preventDefault(); event.stopPropagation(); setError(""); setOpen(true); }}>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M9 15l1-4 9-9 3 3-9 9z" />
+      </svg>
+    </button>
     {open && createPortal(<WorkspaceDrawer className="preparation-composer-dialog" title="방문 전 확인사항 작성" onClose={() => { if (!lock.current) setOpen(false); }}>
       <form className="work-form p-4" onSubmit={async event => {
         event.preventDefault();

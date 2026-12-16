@@ -4125,7 +4125,25 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 .inspection-due-date .work-error { flex-basis:100%; }
 @media(max-width:600px) { .inspection-due-name { flex-basis:100%; } .inspection-due-links { margin-left:auto; } .inspection-due-name strong { font-size:16px; } }
 
-.workspace-frame .work-overview .work-calendar .work-calendar-toolbar { background:#dce8f8; }
+html:not(.dark) .workspace-frame .work-overview .work-calendar {
+  background:#e8eaf2; border:1px solid #cfd4e1; border-radius:14px; overflow:hidden; box-shadow:0 3px 12px #2339510d;
+}
+html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar { background:#233951; color:white; border-bottom:1px solid #cfd4e1; }
+html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-legend { background:#e8eaf2; }
+html:not(.dark) .work-overview .work-calendar .work-calendar-day { border-color:#cfd4e1; }
+html:not(.dark) .work-overview .work-calendar .work-calendar-day.outside { background:#f2f3f8; }
+html:not(.dark) .work-overview .work-calendar .work-calendar-day.selected { background:#d7ebff !important; border-color:#206681; }
+html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar > .calendar-toolbar-action {
+  background:#ffffff15 !important; border-color:#ffffff40 !important; color:white !important;
+}
+html:not(.dark) .work-calendar .calendar-month-navigation :is(button,label,strong) { color:white; }
+html:not(.dark) .work-calendar .overview-month-picker:focus-within { outline-color:white; }
+@media(hover:hover) {
+  html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar :is(.calendar-toolbar-action,.calendar-month-navigation button):hover { background:#ffffff30 !important; color:white !important; }
+}
+.calendar-month-navigation button svg { width:18px; height:18px; }
+.calendar-month-navigation .overview-month-picker strong { line-height:20px; }
+.workspace-frame .work-overview .work-calendar .work-calendar-toolbar > .overview-search-trigger svg { width:20px; height:20px; flex-basis:20px; }
 .dark .workspace-frame .work-overview .work-calendar .work-calendar-toolbar { background:#294260; }
 .calendar-month-enter { animation: calendar-month-enter 150ms ease-out; }
 @keyframes calendar-month-enter { from { opacity:.65; transform:translateX(8px); } to { opacity:1; transform:translateX(0); } }
@@ -4759,8 +4777,14 @@ button.alert-settings-back, a.alert-settings-back { margin-bottom: 4px; }
 .inspection-memo-dialog .inspection-memo-editor { border: 0; }
 
 
-.overview-preparation-actions { display: flex; align-items: center; gap: 12px; }
-.overview-preparation-write { white-space: nowrap; min-height: 36px; padding: 4px 10px; }
+.overview-preparation-actions { display: flex; align-items: center; gap: 7px; }
+.overview-preparation-write {
+  display:inline-grid; place-items:center; width:36px; height:36px; flex:none;
+  border:0; border-radius:50%; padding:0; background:#e9eef4; color:#233951; cursor:pointer;
+}
+.dark .overview-preparation-write { background:var(--work-soft); color:var(--work-ink); }
+.overview-preparation-write:focus-visible { outline:2px solid var(--work-focus); outline-offset:2px; }
+@media(hover:hover) { .overview-preparation-write:hover { background:var(--work-line); } }
 
 /* Preparation form uses an opaque paper surface, including its header. */
 html:not(.dark) .work-day-dialog.preparation-composer-dialog,
