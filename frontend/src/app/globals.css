@@ -4574,28 +4574,38 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 #work-due .due-history { min-width:0; padding-left:12px; border-left:1px solid var(--work-line); }
 #work-due .inspection-source-record { display:grid; gap:4px; margin:0; padding:0; }
 #work-due .inspection-source-date { font-size:12px; }
+#work-due .inspection-source-copy, .recent-work-record .recent-record-title {
+  display:flex; gap:5px; color:var(--work-focus); font-size:13px; font-weight:550; line-height:19px;
+}
 #work-due .inspection-source-copy {
-  display:flex; gap:5px; color:var(--work-focus); font-weight:550; line-height:19px;
   white-space:normal; overflow-wrap:anywhere;
 }
 #work-due .inspection-source-copy svg { flex:none; margin-top:2px; }
 #work-due .inspection-due-date {
-  display:grid; position:relative; grid-template-columns:minmax(0,1fr) 88px; gap:6px; min-width:0;
+  display:grid; grid-template-columns:minmax(0,1fr) 88px; gap:6px; min-width:0;
 }
-#work-due .inspection-due-date label { position:absolute; top:21px; transform:translateY(-50%); left:9px; font-size:12px; pointer-events:none; }
-#work-due .inspection-due-date input { width:100%; min-width:0; padding:0 6px 0 49px; min-height:42px; font-size:14px; }
-#work-due .inspection-due-auto { padding:4px; min-height:42px; font-size:12px; }
+#work-due .inspection-due-date label {
+  grid-area:1/1; place-self:center start; margin-inline-start:9px; z-index:1;
+  font-size:12px; pointer-events:none;
+}
+#work-due .inspection-due-date input {
+  grid-area:1/1; width:100%; min-width:0; box-sizing:border-box; height:44px;
+  /* Keep the native WebKit date text centered in the 44px field. */
+  padding:11px 6px 11px 49px; font-size:14px; line-height:20px;
+}
+#work-due .inspection-due-auto { padding:4px; min-height:44px; font-size:12px; }
 #work-due .inspection-due-date :is(small,.work-error) { grid-column:1/-1; }
 @container (max-width:680px) {
   #work-due .work-due-row { grid-template-columns:minmax(0,1fr) auto; padding:14px 6px; }
   #work-due .overview-due-count { grid-area:1/2; }
   #work-due .overview-due-content { flex-direction:row; flex-wrap:wrap; gap:8px; text-align:left; }
   #work-due :is(.due-history,.inspection-due-date,.due-readonly) { grid-column:1/-1; }
+  #work-due .inspection-due-date:not(:has(.inspection-due-auto)) { grid-template-columns:1fr; }
   #work-due .due-history { border-left-width:2px; padding-left:10px; }
 }
 @container (max-width:310px) {
   #work-due .inspection-due-date input { font-size:13px; padding-left:44px; padding-right:2px; }
-  #work-due .inspection-due-date label { left:6px; font-size:11px; }
+  #work-due .inspection-due-date label { margin-inline-start:6px; font-size:11px; }
 }
 @container (max-width:273px) {
   #work-due .inspection-due-date { grid-template-columns:1fr; }
@@ -4980,7 +4990,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .recent-record-site .overview-due-type { font-size:12px; }
 .recent-record-details { border-left:1px solid var(--work-line); padding-left:14px; min-width:0; }
 .recent-record-byline { display:flex; flex-wrap:wrap; gap:4px 10px; color:var(--work-muted); font-size:12px; }
-.recent-record-title { display:flex; gap:5px; margin-top:4px; font-size:13px; line-height:19px; color:var(--work-focus); font-weight:550; }
+.recent-record-title { margin-top:4px; }
 .recent-record-title svg { flex:none; margin-top:2px; }
 .recent-work-record .work-status { display:flex; align-items:center; gap:5px; white-space:nowrap; margin:0; }
 .recent-work-record .work-status::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
