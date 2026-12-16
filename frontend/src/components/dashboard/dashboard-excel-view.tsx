@@ -107,7 +107,10 @@ export default function DashboardExcelView({
   } | null>(null);
   const headerScrollRef = useRef<HTMLDivElement>(null);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
-  const [columnWidths, setColumnWidths] = useState<number[]>([]);
+  // Widths are positional, so a reordered table must be measured again.
+  const layoutKey = columns.map(column => column.key).join(",");
+  const [layout, setLayout] = useState({key: "", widths: [] as number[]});
+  const columnWidths = layout.key === layoutKey ? layout.widths : [];
   useLayoutEffect(() => {
     const header = headerScrollRef.current;
     const body = bodyScrollRef.current;
@@ -125,16 +128,16 @@ export default function DashboardExcelView({
         }
         return Math.ceil(Math.max(head.getBoundingClientRect().width, cells[index].getBoundingClientRect().width));
       });
-      setColumnWidths(previous => previous.length === widths.length && previous.every((width, index) => width === widths[index]) ? previous : widths);
+      setLayout(previous => previous.key === layoutKey && previous.widths.every((width, index) => width === widths[index]) && previous.widths.length === widths.length ? previous : {key: layoutKey, widths});
     };
     const observer = new ResizeObserver(measure);
     observer.observe(header);
     observer.observe(body);
     measure();
-    const resize = () => setColumnWidths([]);
+    const resize = () => setLayout({key: "", widths: []});
     window.addEventListener("resize", resize);
     return () => { observer.disconnect(); window.removeEventListener("resize", resize); };
-  }, [columns, rows, columnWidths.length]);
+  }, [columns, rows, columnWidths.length, layoutKey]);
   const syncScroll = (source: HTMLDivElement, target: HTMLDivElement | null) => {
     if (target && target.scrollLeft !== source.scrollLeft) target.scrollLeft = source.scrollLeft;
   };

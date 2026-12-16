@@ -1,12 +1,13 @@
 "use client";
 import Collapsible from "@/components/common/collapsible";
 
-import XIcon from "@/components/icons/x-icon";
+import WorkspaceDrawer from "@/components/workspace/workspace-drawer";
 import CircleLoader from "@/components/icons/circle-loader";
 
 
 import { useAuth } from "@/components/provider/auth-provider";
-import { defaultPreferences, readDashboardPreferences, writeDashboardPreferences, type DashboardPreferences } from "@/lib/dashboard-preferences";
+import DashboardColumnFilter from "./dashboard-column-filter";
+import { orderedColumns, defaultPreferences, readDashboardPreferences, writeDashboardPreferences, type DashboardPreferences } from "@/lib/dashboard-preferences";
 import PullToRefresh from "@/components/common/pull-to-refresh";
 import { SiteAlertSettingsDialog } from "@/components/baselines/site-alert-settings-button";
 import { type AlertSettingsPane } from "@/components/baselines/site-alert-settings-button";
@@ -26,8 +27,7 @@ import {
 import Link from "@/components/common/app-link";
 import { companyMetrics, dashboardColumns } from "@/lib/company-metrics";
 import type { MetricDef } from "@/lib/metrics";
-import type { ReactNode } from "react";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 
@@ -71,7 +71,6 @@ export default function DashboardClient() {
   const userId = session?.id;
   const profile = useQuery({queryKey: ["my-profile", userId], queryFn: () => apiFetch<{phone: string | null}>("/auth/profile"), enabled: userId != null});
   const [preferences, setPreferences] = useState<DashboardPreferences>(defaultPreferences);
-  const [showColumns, setShowColumns] = useState(false);
   const [showDesktopFilters, setShowDesktopFilters] = useState(false);
   const queryClient = useQueryClient();
   const hiddenSitesKey = ["dashboard-hidden-sites", userId];
@@ -101,13 +100,15 @@ export default function DashboardClient() {
   const [selectedAlert, setSelectedAlert] = useState<{siteId: string; metricKey?: string; pane?: AlertSettingsPane; onlyMetric?: boolean} | null>(null);
   const openAlertSettings = useCallback((siteId: string, metricKey?: string) => setSelectedAlert({siteId, metricKey}), []);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
-  const closeMobileFilters = useCallback(() => {
-    // Release the browser's modal/inert state before React removes the dialog.
-    const dialog = document.getElementById("dashboard-mobile-tools") as HTMLDialogElement | null;
-    if (dialog?.open) dialog.close();
-    setShowMobileFilters(false);
-  }, []);
-
+  const closeMobileFilters = useCallback(() => setShowMobileFilters(false), []);
+  useEffect(() => {
+    if (!showMobileFilters) return;
+    const desktop = window.matchMedia("(min-width: 1024px) and (min-height: 761px)");
+    const closeOnDesktop = () => { if (desktop.matches) closeMobileFilters(); };
+    desktop.addEventListener("change", closeOnDesktop);
+    closeOnDesktop();
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, [showMobileFilters, closeMobileFilters]);
 
   const changeStatusFilter = useCallback((next: StatusFilter) => {
     closeMobileFilters();
@@ -168,7 +169,7 @@ export default function DashboardClient() {
 
   const { meta, ctrl } = data;
   const dashboardMetrics = metrics;
-  const allColumns = dashboardColumns(data.metricConfig);
+  const allColumns = orderedColumns(dashboardColumns(data.metricConfig), preferences.columnOrder);
   const visibleColumns = preferences.columns === null ? allColumns : allColumns.filter(column => preferences.columns!.includes(column.key));
   const displayStats = {
     total: displayedRows.length,
@@ -176,17 +177,14 @@ export default function DashboardClient() {
     noData: displayedRows.filter(row => row.alertStatus === "NO_DATA").length,
     normal: displayedRows.filter(row => row.alertStatus === "NORMAL").length,
   };
-  const viewOptions = <div className="dashboard-view-options mt-3 space-y-2 text-sm">
-    <DashboardSiteFilter rows={data.rows} hiddenSites={hiddenSites.data ?? []} disabled={hiddenSites.isError || visibilityMutation.isPending} onChange={(siteId, hidden) => visibilityMutation.mutate({siteId, hidden})} onRestore={() => visibilityMutation.mutate(null)} />
-    {visibilityMutation.isPending && <p role="status" className="text-xs"><CircleLoader size="xs" inline /></p>}
-    {visibilityMutation.isError && <p role="alert" className="text-xs text-rose-600">저장하지 못했습니다. 다시 시도해주세요.</p>}
-    {hiddenSites.isError && <button type="button" onClick={() => hiddenSites.refetch()} className="min-h-11 text-rose-600 underline">병원 표시 설정 불러오기 실패 · 다시 시도</button>}
-
-    <button type="button" aria-expanded={showColumns} onClick={() => setShowColumns(value => !value)} className="work-secondary min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-slate-800 dark:border-slate-600 dark:bg-background-dark-primary dark:text-text-dark-primary">표시할 열 ({visibleColumns.length})</button>
-    <Collapsible open={showColumns}><fieldset className="dashboard-filter-section rounded-xl border border-slate-300 bg-slate-50 p-3 dark:border-slate-600 dark:bg-background-dark-secondary"><legend>내 전체표 열 선택</legend><div className="grid grid-cols-2 gap-1">{allColumns.map(column => <label key={column.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={visibleColumns.some(item => item.key === column.key)} onChange={event => {
-      const keys = visibleColumns.map(item => item.key);
-      updatePreferences({ ...preferences, columns: event.target.checked ? [...keys, column.key] : keys.filter(key => key !== column.key) });
-    }} />{column.displayName}</label>)}</div><button type="button" onClick={() => updatePreferences({ ...preferences, columns: null })} className="work-secondary">전체 열 복원</button></fieldset></Collapsible>
+  const viewOptions = <div className="dashboard-view-options mt-3 text-sm">
+    <div className="min-w-0">
+      <DashboardSiteFilter rows={data.rows} hiddenSites={hiddenSites.data ?? []} disabled={hiddenSites.isError || visibilityMutation.isPending} onChange={(siteId, hidden) => visibilityMutation.mutate({siteId, hidden})} onRestore={() => visibilityMutation.mutate(null)} />
+      {visibilityMutation.isPending && <p role="status" className="text-xs"><CircleLoader size="xs" inline /></p>}
+      {visibilityMutation.isError && <p role="alert" className="text-xs text-rose-600">저장하지 못했습니다. 다시 시도해주세요.</p>}
+      {hiddenSites.isError && <button type="button" onClick={() => hiddenSites.refetch()} className="min-h-11 text-rose-600 underline">병원 표시 설정 불러오기 실패 · 다시 시도</button>}
+    </div>
+    <DashboardColumnFilter columns={allColumns} preferences={preferences} onChange={updatePreferences} />
   </div>;
 
   const statusFilterButtons = (
@@ -198,13 +196,18 @@ export default function DashboardClient() {
 
   const mobileControls = (
     <div className="dashboard-compact-controls lg:hidden" data-ptr-ignore>
-      {showMobileFilters && <MobileFilterDialog onClose={closeMobileFilters}>
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-extrabold">필터</h2><div className="flex gap-2"><button type="button" autoFocus aria-label="필터 패널 닫기" onClick={closeMobileFilters} className="x-icon-button min-h-10 min-w-10 rounded-lg text-xl"><XIcon className="size-5" /></button></div></div>
-        <div className="dashboard-status-switch" role="group" aria-label="병원 상태 필터">{statusFilterButtons}</div>
-        <Link href="/baselines?view=events" className="mt-3 block min-h-11 rounded-xl border px-3 py-3 text-sm font-bold text-sky-700 dark:text-sky-300">알림 관리 · 이력·설정·패턴 →</Link>
-        {viewOptions}
-      </MobileFilterDialog>}
-      <button type="button" aria-label="대시보드 필터" aria-expanded={showMobileFilters} aria-controls="dashboard-mobile-tools" onClick={() => setShowMobileFilters(open => !open)} className="dashboard-filter-trigger fixed right-0 z-[35] min-h-11 rounded-l-xl border border-slate-200 bg-white/95 px-2 text-xs font-bold text-sky-800 dark:border-white/10 dark:bg-background-dark-card dark:text-sky-200">필터 {showMobileFilters ? "›" : "‹"}{statusFilter !== "all" && <span className="ml-1 inline-block h-2 w-2 rounded-full bg-sky-500" aria-label={`${STATUS_FILTER_LABEL[statusFilter]} ${sortedRows.length}개`} />}</button>
+      {showMobileFilters && (
+        <WorkspaceDrawer title="모니터링 필터" className="monitor-filter-drawer" onClose={closeMobileFilters}>
+          <div className="monitor-filter-body">
+            <div className="dashboard-status-switch" role="group" aria-label="병원 상태 필터">{statusFilterButtons}</div>
+            {viewOptions}
+            <Link href="/baselines?view=events" className="monitor-alert-link" onClick={closeMobileFilters}>
+              알림 관리 · 이력·설정·패턴 <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        </WorkspaceDrawer>
+      )}
+      <button type="button" aria-label="대시보드 필터" aria-expanded={showMobileFilters} aria-haspopup="dialog" onClick={() => setShowMobileFilters(open => !open)} className="dashboard-filter-trigger fixed right-0 z-[35] min-h-11 rounded-l-xl border border-slate-200 bg-white/95 px-2 text-xs font-bold text-sky-800 dark:border-white/10 dark:bg-background-dark-card dark:text-sky-200">필터 {showMobileFilters ? "›" : "‹"}{statusFilter !== "all" && <span className="ml-1 inline-block h-2 w-2 rounded-full bg-sky-500" aria-label={`${STATUS_FILTER_LABEL[statusFilter]} ${sortedRows.length}개`} />}</button>
     </div>
   );
 
@@ -286,36 +289,4 @@ function StatusFilterButton({ active, onClick, label, value }: { active: boolean
   return <button type="button" onClick={onClick} aria-pressed={active}>
     {label}<span className="tabular-nums">{value}</span>
   </button>;
-}
-
-function MobileFilterDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    dialog.showModal();
-    const desktop = window.matchMedia("(min-width: 1024px) and (min-height: 761px)");
-    const closeOnDesktop = () => { if (desktop.matches) onCloseRef.current(); };
-    desktop.addEventListener("change", closeOnDesktop);
-    closeOnDesktop();
-    return () => {
-      desktop.removeEventListener("change", closeOnDesktop);
-      dialog.close();
-      document.body.style.overflow = previousOverflow;
-    };
-  }, []);
-  return <dialog ref={dialogRef} id="dashboard-mobile-tools" aria-label="대시보드 필터" aria-modal="true" data-ptr-ignore
-    onCancel={event => { event.preventDefault(); onClose(); }}
-    onClick={event => {
-      if (event.target !== event.currentTarget) return;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
-    }}
-    className="dashboard-filter-dialog fixed inset-x-3 top-auto m-0 mx-auto w-[calc(100%-1.5rem)] max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 text-text-major backdrop:bg-slate-900/30 backdrop:backdrop-blur-sm dark:border-white/10 dark:bg-background-dark-card dark:text-text-dark-primary">
-    {children}
-  </dialog>;
 }
