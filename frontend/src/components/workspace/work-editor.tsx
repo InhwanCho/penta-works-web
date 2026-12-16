@@ -240,6 +240,8 @@ export default function WorkEditor({ id }: { id?: string }) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["workspace-records"] }),
         qc.invalidateQueries({ queryKey: ["workspace-schedules"] }),
+        qc.invalidateQueries({ queryKey: ["workspace-planning"] }),
+        qc.invalidateQueries({ queryKey: ["workspace-search"] }),
       ]);
       router.replace("/work");
     } catch (e) {

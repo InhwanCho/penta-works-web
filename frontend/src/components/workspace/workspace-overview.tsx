@@ -19,7 +19,7 @@ import { groupRecentWorkByWeek, recentWorkWindow } from "./recent-work-weeks";
 import WorkspaceDrawer from "./workspace-drawer";
 import OverviewDetail from "./overview-detail";
 import { useMobileWorkspace } from "@/hooks/use-mobile-workspace";
-import { useRouter } from "./overlay-navigation";
+import { openWorkspaceOverlay, useRouter } from "./overlay-navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/provider/auth-provider";
@@ -688,7 +688,7 @@ export default function OverviewPage() {
                     <span className="inspection-due-badge">{type === "PM" ? "정기점검(PM)" : d.type}</span>
                   </div>
                   <div className="day-due-history">
-                    <InspectionSourceRecord previous siteId={d.siteId} type={d.type} onOpen={setDetailHref} />
+                    <InspectionSourceRecord previous siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />
                     <InspectionMemo siteId={d.siteId} type={type} preview />
                   </div>
                   <InspectionDueDate siteId={d.siteId} type={type} date={d.date} overridden={!!override} automaticDate={d.automaticDate || null} />
@@ -734,7 +734,7 @@ export default function OverviewPage() {
                     <span className="overview-due-type">{d.type === "PM" ? "정기점검(PM)" : d.type}</span>
                   </div>
                   <div className="due-history">
-                    <InspectionSourceRecord previous siteId={d.siteId} type={d.type} onOpen={setDetailHref} />
+                    <InspectionSourceRecord previous siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />
                   </div>
                   {d.type !== "PM" && <span className="due-readonly">예정일 {d.date.replaceAll("-", ". ")}</span>}
                   {d.type === "PM" && <InspectionDueDate siteId={d.siteId} type="PM" date={d.date} overridden={!!planning.data?.plans.find(p=>p.siteId===d.siteId)?.pmOverride} automaticDate={d.automaticDate||null} />}
@@ -829,7 +829,6 @@ export default function OverviewPage() {
                   <Link
                     href={`/work/${r.id}`}
                     className="work-overview-record recent-work-record"
-                    onNavigate={mobile ? (event) => { event.preventDefault(); setDetailHref(`/work/${r.id}`); } : undefined}
                     key={r.id}
                   >
                     <div className="recent-record-site">

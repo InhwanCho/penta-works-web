@@ -9,12 +9,11 @@ import { apiFetch } from "@/lib/api";
 import PmDateEditor from "./pm-date-editor";
 import WorkspaceDrawer from "./workspace-drawer";
 import HospitalSection from "@/components/site/hospital-section";
-import { ReadRecord, RecordMeta } from "./work-editor";
 import HospitalPlanning from "./hospital-planning";
 import HospitalWork from "./hospital-work";
 import { HospitalProfile, useHospitalProfile } from "./hospital-profile";
 import { ErrorState, Empty } from "./workspace-pages";
-import { errorText, dateLabel, scheduleCategory, isLeaveSchedule, type Hospital, type WorkRecord, type WorkSchedule } from "./workspace-data";
+import { errorText, dateLabel, scheduleCategory, isLeaveSchedule, type Hospital, type WorkSchedule } from "./workspace-data";
 
 export default function OverviewDetail({ href, onClose }: { href: string; onClose: () => void }) {
   const qc = useQueryClient();
@@ -33,7 +32,6 @@ export default function OverviewDetail({ href, onClose }: { href: string; onClos
   const [history, setHistory] = useState<string[]>([]);
   const current = history.at(-1) || href;
   const url = new URL(current, "https://workspace.local");
-  const recordId = url.pathname.match(/^\/work\/(\d+)$/)?.[1];
   const requestedSiteId = url.pathname.match(/^\/sites\/([^/]+)$/)?.[1];
   const date = url.searchParams.get("date") || "";
   const scheduleId = url.hash.match(/^#schedule-(\d+)$/)?.[1];
@@ -45,26 +43,17 @@ export default function OverviewDetail({ href, onClose }: { href: string; onClos
   });
   const siteId = sites.data?.find(site => site.siteDb === requestedSiteId || (/^\d+$/.test(site.siteDb) && /^\d+$/.test(requestedSiteId || "") && Number(site.siteDb) === Number(requestedSiteId)))?.siteDb || requestedSiteId;
   const profile = useHospitalProfile(siteId || "");
-  const record = useQuery({
-    queryKey: ["workspace-records", "detail", session?.id, recordId],
-    queryFn: () => apiFetch<WorkRecord>(`/workspace/records/${recordId}`),
-    enabled: !!session && !!recordId,
-  });
   const schedules = useQuery({
     queryKey: ["workspace-schedules", session?.id, date, date],
     queryFn: () => apiFetch<WorkSchedule[]>(`/workspace/schedules?${new URLSearchParams({ from: date, to: date })}`),
     enabled: !!session && url.pathname === "/schedule" && !!date,
   });
   const rows = (schedules.data || []).filter(row => !scheduleId || String(row.id) === scheduleId);
-  return <WorkspaceDrawer title={recordId ? "업무기록 상세" : siteId ? profile.data?.name || "병원 · 점검 상세" : "일정 상세"} onClose={onClose}
+  return <WorkspaceDrawer title={siteId ? profile.data?.name || "병원 · 점검 상세" : "일정 상세"} onClose={onClose}
     onBack={history.length ? () => setHistory(value => value.slice(0, -1)) : undefined}
     onOpenDetail={next => setHistory(value => [...value, next])} scrollKey={current} className="overview-detail-drawer">
     <div className="overview-detail-body" key={current}>
-      {recordId ? record.isPending ? <PageLoader /> : record.error ? <ErrorState error={record.error} retry={() => void record.refetch()} /> : record.data && <>
-        <p className="work-hint overview-record-info"><span>{record.data.workDate} · {record.data.authorName}</span><RecordMeta record={record.data} /></p>
-        <ReadRecord record={record.data} overview />
-        <Link href={`/work/${recordId}?view=page`} className="work-secondary">업무기록 페이지 열기</Link>
-      </> : siteId ? <>
+      {siteId ? <>
         <HospitalSection key={`${siteId}-info`} title="병원 정보" anchor="hospital-info" allScreens defaultOpen>
           <div className="hospital-detail-card"><HospitalProfile siteId={siteId} /></div>
         </HospitalSection>
