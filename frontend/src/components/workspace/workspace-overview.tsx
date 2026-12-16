@@ -772,20 +772,25 @@ export default function OverviewPage() {
               />
             ) : (
               <div className="work-panel">
-                {preparationGroups.map((group) => (
-                  <section className="overview-preparation-group" key={group.key}>
-                    <h3>
-                      {group.siteId ? <button type="button" onClick={() => mobile ? setDetailHref(`/sites/${group.siteId}`) : router.push(`/sites/${group.siteId}`)}>{group.siteName} <span aria-hidden="true">›</span></button> : group.siteName}
-                      <small>{group.items.filter((item) => !item.done).length}건 남음</small>
-                    </h3>
-                    {group.items.map((p) => (
-                      <label className={`work-preparation ${p.done ? "done" : ""}`} key={p.id}>
-                        <input type="checkbox" checked={p.done} onChange={(e) => void check(p.id, e.target.checked)} />
-                        <strong>{p.content}</strong>
-                      </label>
-                    ))}
-                  </section>
-                ))}
+                {preparationGroups.map((group) => {
+                  const remaining = group.items.filter((item) => !item.done).length;
+                  return (
+                    <section className="overview-preparation-group" key={group.key}>
+                      <h3>
+                        {group.siteId ? <button type="button" onClick={() => mobile ? setDetailHref(`/sites/${group.siteId}`) : router.push(`/sites/${group.siteId}`)}>{group.siteName} <span aria-hidden="true">›</span></button> : group.siteName}
+                        <small className={remaining === 0 ? "all-done" : undefined}>
+                          {mobile && remaining === 0 ? "모두 완료" : `${remaining}건 남음`}
+                        </small>
+                      </h3>
+                      {group.items.map((p) => (
+                        <label className={`work-preparation ${p.done ? "done" : ""}`} key={p.id}>
+                          <input type="checkbox" checked={p.done} onChange={(e) => void check(p.id, e.target.checked)} />
+                          <strong>{p.content}</strong>
+                        </label>
+                      ))}
+                    </section>
+                  );
+                })}
                 {!preparations.length && (
                   <Empty>
                     등록된 확인사항이 없습니다.
