@@ -4544,6 +4544,11 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 @media (max-width: 767px) {
  .workspace-frame .work-overview #work-due > summary > small { white-space: nowrap; }
 }
+/* Overlay scrollbars can cover the edge even with scrollbar-gutter: stable. */
+.overview-detail-body:has(> .overview-record-info) { grid-template-columns:minmax(0,1fr); }
+.workspace-dialog-content > .overview-detail-body:has(> .overview-record-info) { padding-inline-end:28px; }
+.workspace-drawer-content .overview-record-info { padding-inline-end:8px; }
+.overview-record-info > .work-record-detail-heading-meta { margin-inline-start:auto; flex-shrink:0; }
 .overview-record-info, .overview-detail-body .work-record-detail-heading {
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
 }
