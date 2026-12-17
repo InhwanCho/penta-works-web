@@ -28,7 +28,9 @@ export function WorkIcon({ name }: { name: string }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {name === "account" ? (
+      {name === "info" ? (
+        <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></>
+      ) : name === "account" ? (
         <>
           <circle cx="12" cy="12" r="9" />
           <circle cx="12" cy="9" r="3" />
@@ -36,17 +38,8 @@ export function WorkIcon({ name }: { name: string }) {
         </>
       ) : name === "settings" ? (
         <>
-          <circle
-            cx="12"
-            cy="12"
-            r="8"
-          />
-          <circle
-            cx="12"
-            cy="12"
-            r="3"
-          />
-          <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
+          <path d="M10 2h4l.5 2.6 2.4 1.4 2.5-.8 2 3.5-2 1.8v3l2 1.8-2 3.5-2.5-.8-2.4 1.4L14 22h-4l-.5-2.6L7.1 18l-2.5.8-2-3.5 2-1.8v-3l-2-1.8 2-3.5 2.5.8 2.4-1.4z" />
+          <circle cx="12" cy="12" r="3.25" />
         </>
       ) : name === "bell" ? (
         <>
@@ -192,10 +185,10 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
             aria-current={active(i.href) || (i.href === "/settings" && path.startsWith("/meetings")) ? "page" : undefined}
           >
             <span className="notification-icon">
-              <WorkIcon name={i.href === "/settings" ? "account" : i.icon} />
+              <WorkIcon name={i.icon} />
               {i.href === "/baselines" && <span className="notification-icon-dot"><DeferredUnreadAlertDot /></span>}
             </span>
-            <span>{i.href === "/settings" ? "MY" : i.label}</span>
+            <span>{i.label}</span>
           </Link>
         ))}
       </nav>

@@ -78,8 +78,10 @@ export default function LogoutControls({
               e.preventDefault();
               if (!busy) setOpen(false);
             }}
-            className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="pref-confirm fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
+            <button className="pref-close" aria-label="닫기" disabled={busy} onClick={()=>setOpen(false)}>×</button>
+            <span className="pref-symbol exit"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M10 3H4v18h6m-1-9h13m-5-5 5 5-5 5"/></svg></span>
             <h2
               id="logout-confirm-title"
               className="text-lg font-bold"
@@ -116,7 +118,7 @@ export default function LogoutControls({
                 onClick={() => void confirm()}
                 className="min-h-12 rounded-xl bg-rose-700 font-bold text-white disabled:opacity-50"
               >
-                {busy ? <CircleLoader size="xs" inline /> : "로그아웃"}
+                {busy ? <CircleLoader size="xs" inline /> : "전체 로그아웃"}
               </button>
             </div>
           </dialog>,

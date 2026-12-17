@@ -5166,7 +5166,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 }
 
 /* Visit checklist composer */
-.work-day-dialog.preparation-composer-dialog[open]:not(.workspace-drawer-maximized) { height:fit-content; min-height:0; }
+.work-day-dialog.preparation-composer-dialog.workspace-desktop-dialog[open] { height:fit-content; min-height:0; }
 .preparation-composer-dialog.workspace-desktop-dialog[open] { width:620px; }
 .preparation-composer-dialog > header { border-bottom:1px solid var(--work-line); }
 .preparation-composer-dialog .prep-form { padding:20px 24px; background:var(--work-paper); }
@@ -5192,7 +5192,6 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .prep-form .work-form-actions { margin:0; padding-top:16px; border-top:1px solid var(--work-line); justify-content:flex-end; }
 .prep-form .work-form-actions button { min-width:86px; }
 @media(max-width:1023px) {
-  .work-day-dialog.preparation-composer-dialog.workspace-drawer:not(.workspace-drawer-maximized) { top:auto; bottom:0; margin-block:0; }
   .preparation-composer-dialog .prep-form { padding:16px; }
   .prep-items { padding-inline:8px 2px; }
   .prep-items li { gap:5px; }
@@ -5450,3 +5449,51 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .event-detail > dl > dt { color:var(--work-muted); }
 .event-detail > dl > dd { text-align:right; font-weight:600; }
 .event-detail .event-confirm { width:100%; margin-top:14px; }
+
+/* Settings navigation and account panels */
+.preferences { display:grid;grid-template-columns:28% minmax(0,1fr);gap:18px;align-items:start; }
+.pref-menu { padding:9px;border:1px solid var(--work-line);border-radius:14px;background:var(--work-paper); }
+.pref-menu .pref-tab,.pref-menu>button { display:flex;align-items:center;width:100%;padding:16px 14px;gap:12px;font-size:.875rem;font-weight:600;border-radius:9px; }
+.pref-menu>button { margin:8px 0 0;border:0;border-top:1px solid var(--work-line);background:transparent; }
+.pref-menu>button::before { content:"↪︎";font-size:20px; }
+.pref-tab svg { width:18px;height:18px; }
+.pref-tab svg:last-child { margin-left:auto; }
+.pref-tab:hover { background:var(--work-hover); }
+.pref-tab[aria-expanded=true] { color:var(--work-focus);background:var(--work-soft); }
+.pref-body .settings-section { margin:0 0 12px;padding:0;overflow:hidden; }
+.pref-body .settings-link { min-height:62px; }
+.pref-body .settings-display .work-radio-group label { flex-direction:column;padding:0 0 10px;overflow:hidden;border:1px solid var(--work-line); }
+.pref-body .settings-display .work-radio-group label.selected { border-color:var(--work-focus); }
+.pref-body .settings-display label::before { content:"";width:100%;height:115px;background:linear-gradient(#245577 0 18%,transparent 18%),linear-gradient(90deg,#fff 23%,#dce5ef 23% 24%,transparent 24%),linear-gradient(#a6bcd1 0 0) 65% 46%/40% 5% no-repeat,linear-gradient(white 0 0) 80% 77%/58% 30% no-repeat,#edf2f7; }
+.pref-body .settings-display label:nth-child(2)::before { filter:invert(.88) hue-rotate(180deg); }
+.pref-body .settings-display label:nth-child(3)::after { content:"";position:absolute;inset:0;backdrop-filter:invert(.88) hue-rotate(180deg);clip-path:polygon(78% 0,100% 0,100% 115px,30% 115px); }
+.work-day-dialog.profile-sheet.workspace-desktop-dialog[open] { min-height:0;width:min(460px,95vw);height:fit-content; }
+.profile-sheet .profile-inner { padding:18px 20px;background:var(--work-paper); }
+.profile-summary { display:flex;gap:14px;align-items:center;overflow-wrap:anywhere;padding:18px;background:var(--work-bg);border-radius:12px;margin-bottom:12px; }
+.profile-summary :is(p,small) { font-size:.8125rem;color:var(--work-muted); }
+.profile-inner .settings-link { padding:14px 4px; }
+.profile-inner form { margin:0;padding:0;border:0; }
+dialog.pref-confirm { position:fixed;inset:0;margin:auto;width:min(460px,92vw);max-width:92vw;max-height:90dvh;overflow:auto;border-radius:20px;padding:26px;background:white;color:#203d52;word-break:keep-all; }
+.dark dialog.pref-confirm { background:#182637;color:#edf4ff; }
+.pref-confirm::backdrop { background:#11263d70;backdrop-filter:blur(2px); }
+.pref-confirm .pref-close { position:absolute;top:14px;right:14px;width:40px;height:40px;font-size:24px; }
+.pref-confirm h3 { font-size:1.15rem;font-weight:750; }
+.pref-symbol,.sync-path { display:grid;place-items:center;border-radius:12px;background:#eaf3ff;color:#245789; }
+.pref-symbol { width:44px;height:44px;font-size:25px;margin-bottom:16px; }
+.pref-symbol.exit { background:#ffedef;color:#b53540; }
+.sync-path { margin:16px 0;padding:12px;font-size:.875rem;font-weight:650; }
+@media(max-width:1023px){
+ .preferences { display:block; }
+ .pref-menu .pref-tab[aria-expanded=true] svg:last-child { transform:rotate(90deg); }
+ .pref-body .settings-section { border:0;border-bottom:1px solid var(--work-line);border-radius:0;box-shadow:none;margin-bottom:4px; }
+ .pref-body .settings-section>h2 { display:none; }
+ .pref-body .settings-display label::before { height:56px; }
+ .pref-body .settings-display label:nth-child(3)::after { clip-path:polygon(78% 0,100% 0,100% 56px,30% 56px); }
+ .settings-page .settings-account { display:flex;padding:14px; }
+ .settings-account .settings-avatar { display:grid; }
+ .settings-page .settings-account-action { display:none; }
+ .profile-sheet .profile-inner { padding:12px; }
+}
+.work-day-dialog.profile-sheet,.work-day-dialog.profile-sheet>header,.profile-sheet .workspace-drawer-grip { background:var(--work-paper); }
+.profile-sheet.workspace-desktop-dialog .workspace-dialog-content { flex:0 1 auto; }
+.profile-sheet .profile-inner .settings-link { min-height:56px; }

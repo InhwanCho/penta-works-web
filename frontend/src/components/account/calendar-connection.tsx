@@ -8,6 +8,7 @@ import Link from "@/components/common/app-link";
 import { apiFetch } from "@/lib/api";
 
 export default function CalendarConnection({ userId }: { userId: number }) {
+  const confirmDialog = useRef<HTMLDialogElement>(null);
   const cache = useQueryClient();
   const section = useRef<HTMLElement>(null);
   const [showSyncHelp, setShowSyncHelp] = useState(false);
@@ -47,7 +48,6 @@ export default function CalendarConnection({ userId }: { userId: number }) {
     finally { setBusy(false); }
   }
   async function direction(enabled: boolean) {
-    if (enabled && !window.confirm("전용 캘린더를 수정할 수 있는 다른 사람의 변경·삭제도 내 계정으로 회사에 반영됩니다. 새 일정은 회사에 공개됩니다. 양방향 연동을 켤까요?")) return;
     setBusy(true); setMessage("");
     try {
       await apiFetch("/integrations/google-calendar/direction", {method: "POST", body: JSON.stringify({ enabled })});
@@ -64,7 +64,21 @@ export default function CalendarConnection({ userId }: { userId: number }) {
   const storedError = !message && query.data?.errorCode ? calendarErrorMessage(query.data.errorCode) : "";
   return <section ref={section} id="google-calendar" className="work-panel settings-section calendar-connection-section">
     {(message || storedError) && <div className="calendar-connection-result" role="status" aria-live="polite"><strong>{message || storedError}</strong></div>}
-    <h2>외부 연동</h2>
+    <h2>캘린더 연동</h2>
+    <dialog ref={confirmDialog} aria-labelledby="sync-title" className="pref-confirm">
+      <button className="pref-close" aria-label="닫기" onClick={()=>confirmDialog.current?.close()}>×</button>
+      <span className="pref-symbol">⇄</span>
+      <h3 id="sync-title">양방향 연동을 켤까요?</h3>
+      <div className="sync-path">MReyes　⇄　Google 캘린더</div>
+      <ul className="list-disc pl-5 space-y-2 text-sm">
+        <li>전용 캘린더에 새로 만든 일정은 회사에 공개됩니다.</li>
+        <li>다른 편집자의 수정과 삭제도 내 계정으로 회사에 반영됩니다.</li>
+      </ul>
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <button className="work-secondary" onClick={()=>confirmDialog.current?.close()}>취소</button>
+        <button className="work-primary" disabled={busy} onClick={()=>{confirmDialog.current?.close();void direction(true);}}>연동 켜기</button>
+      </div>
+    </dialog>
     <div className="calendar-settings-row">
       <span>
         <strong>구글 캘린더</strong>
@@ -108,7 +122,7 @@ export default function CalendarConnection({ userId }: { userId: number }) {
           aria-checked={query.data.twoWay}
           className="shrink-0 after:absolute after:inset-0 disabled:opacity-60"
           disabled={busy || (!query.data.syncEnabled && !query.data.twoWay)}
-          onClick={() => direction(!query.data?.twoWay)}
+          onClick={() => query.data?.twoWay ? void direction(false) : confirmDialog.current?.showModal()}
         >
           <span aria-hidden="true" className="reference-switch-track"><span /></span>
         </button>
