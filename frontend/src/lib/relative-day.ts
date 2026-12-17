@@ -13,3 +13,23 @@ export function relativeDayLabel(value: string, now = new Date()): string {
   const age = days === 0 ? "오늘" : days > 0 ? `${days}일 전` : `${-days}일 후`;
   return `(${weekday}) (${age})`;
 }
+
+const koreanWeekday = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", weekday: "short" });
+
+/** A date-only string represents the recorded calendar day. Instants use Seoul time. */
+export function weekdayLabel(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value + "T00:00:00+09:00");
+  return Number.isNaN(date.getTime()) ? "" : `(${koreanWeekday.format(date)})`;
+}
+
+export function withWeekday(value?: string | null, label = value): string {
+  if (!value) return "";
+  const weekday = weekdayLabel(value);
+  return weekday ? `${label} ${weekday}` : value;
+}
+
+export function koreanTimestamp(value: string | number): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${koreanDate.format(date)} ${weekdayLabel(date)} ${date.toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul", hourCycle: "h23" })}`;
+}

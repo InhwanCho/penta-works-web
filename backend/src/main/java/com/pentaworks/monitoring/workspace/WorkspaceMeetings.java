@@ -32,7 +32,9 @@ public class WorkspaceMeetings {
         SELECT id,title,DATE_FORMAT(meeting_at,'%Y-%m-%dT%H:%i') meetingAt,
           content_markdown contentMarkdown,author_id authorId,author_name authorName,
           updated_by_name updatedByName,participant_names participantNames,revision,
-          DATE_FORMAT(updated_at,'%Y-%m-%d %H:%i') updatedAt
+          DATE_FORMAT(updated_at,'%Y-%m-%d %H:%i') updatedAt,
+          (SELECT COUNT(*) FROM workspace_photo p
+           WHERE p.meeting_id=workspace_meeting.id AND p.company_id=workspace_meeting.company_id) photoCount
         FROM workspace_meeting WHERE company_id=? AND deleted_at IS NULL
         """;
     static boolean allowed(JdbcTemplate db, CurrentUser user) {

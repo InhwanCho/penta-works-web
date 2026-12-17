@@ -55,6 +55,7 @@ class WorkspaceMeetingsDatabaseTest {
   var photos = new WorkspacePhotos(db, users);
   var colleague = new CurrentUserService.CurrentUser(11, 1, "colleague@example.test", "Colleague", "USER", "ACTIVE");
   when(users.require(auth)).thenReturn(colleague);
+  assertEquals(1L, ((Number) controller.get(meeting, auth).get("photoCount")).longValue());
   assertEquals(15L, ((Number) controller.photos(meeting, auth).get(0).get("id")).longValue());
   assertArrayEquals(image, photos.image(15, auth).getBody());
   assertThrows(ForbiddenException.class, () -> photos.attachMeeting(colleague, meeting + 1, List.of(15L)));
