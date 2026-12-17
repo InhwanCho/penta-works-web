@@ -3329,6 +3329,14 @@ body:has(.service-about) .policy-links a[aria-current=page] { color: var(--intro
   align-items:center; gap:14px; padding:15px 20px; width:100%;
   color:var(--work-muted); font-size:.8125rem; line-height:1.5; text-align:left;
 }
+@media (min-width:1024px) and (hover:hover) {
+  .meeting-card { position:relative; isolation:isolate; }
+  .meeting-card:not([aria-current=true]):is(:hover,:focus-visible)::before {
+    content:""; position:absolute; inset:4px 2px; z-index:-1; border-radius:8px;
+    background:color-mix(in srgb, var(--work-hover) 65%, var(--work-paper));
+  }
+  .meeting-card:hover > svg { color:var(--work-focus); }
+}
 .meeting-card + .meeting-card { border-top:1px solid var(--work-line); }
 .meeting-card time { font-variant-numeric:tabular-nums; text-align:center; font-weight:650; color:var(--work-ink); }
 .meeting-card-main { min-width:0; border-left:1px solid var(--work-line); padding-left:20px; }
@@ -4670,7 +4678,7 @@ html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-to
 :root { --surface-hover: #f5f5f5; }
 .dark { --surface-hover: #24313b; }
 @media (hover: hover) {
- .workspace-frame :is(.work-hospital,.work-record,.work-task,.work-overview-record,.work-due-row,.recent-work-record,.work-preparation,.management-task-card,.meeting-card):hover,
+ .workspace-frame :is(.work-hospital,.work-record,.work-task,.work-overview-record,.work-due-row,.recent-work-record,.work-preparation,.management-task-card):hover,
  .workspace-frame .overview-fold > summary:hover,
  .workspace-frame .work-acr-section > summary:hover,
  .workspace-frame .work-stats > a:hover,
@@ -4682,7 +4690,7 @@ html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-to
  .work-day-dialog .day-entry:hover,
  .work-day-dialog .day-schedule-row:hover,
  .neutral-row-hover:hover { background: var(--surface-hover); }
- .workspace-frame :is(.management-task-card,.meeting-card):hover { border-color: var(--work-line); }
+ .workspace-frame .management-task-card:hover { border-color: var(--work-line); }
  .workspace-frame .admin-user-hover-row:hover,
  .workspace-frame .admin-invitation-card:hover { background: var(--surface-hover); }
 }
@@ -4696,7 +4704,8 @@ html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-to
 }
 
 /* Press and keyboard-focus fills match hover on the same cards and rows. */
- .workspace-frame :is(.work-hospital,.work-record,.work-task,.work-overview-record,.work-due-row,.recent-work-record,.work-preparation,.management-task-card,.meeting-card):is(:active,:focus-visible),
+ .workspace-frame :is(.work-hospital,.work-record,.work-task,.work-overview-record,.work-due-row,.recent-work-record,.work-preparation,.management-task-card):is(:active,:focus-visible),
+ .workspace-frame .meeting-card:not([aria-current=true]):active,
  .workspace-frame .overview-fold > summary:is(:active,:focus-visible),
  .workspace-frame .work-acr-section > summary:is(:active,:focus-visible),
  .workspace-frame .work-stats > a:is(:active,:focus-visible),
@@ -5458,7 +5467,12 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .pref-menu>button::before { content:"↪︎";font-size:20px; }
 .pref-tab svg { width:18px;height:18px; }
 .pref-tab svg:last-child { margin-left:auto; }
-.pref-tab:hover { background:var(--work-hover); }
+.pref-menu > div + div { margin-top:4px; }
+@media (hover:hover) and (pointer:fine) {
+ .pref-tab[aria-expanded=false]:hover { background:var(--work-bg); }
+ .pref-body .settings-display .work-radio-group label:not(.selected):hover { border-color:var(--work-muted);background:var(--work-paper); }
+}
+.pref-body .settings-display .work-radio-group > div { gap:clamp(10px,1.2vw,16px); }
 .pref-tab[aria-expanded=true] { color:var(--work-focus);background:var(--work-soft); }
 .pref-body .settings-section { margin:0 0 12px;padding:0;overflow:hidden; }
 .pref-body .settings-link { min-height:62px; }
