@@ -323,9 +323,6 @@ export function HospitalsPage() {
         <Empty>{!sites.data?.length ? "접근 가능한 병원이 없습니다." : "조건에 맞는 병원이 없습니다."}</Empty>
       ) : (
         <div className="directory-list">
-          <div className="directory-head">
-            <span>병원명</span><span>관리 구분</span><span>등록 장비</span><span>주소</span>
-          </div>
           {rows.map(s => {
             const connected = monitoringIds.has(s.siteDb);
             const equipment = s.equipment.find(matches) || s.equipment[0];
@@ -341,7 +338,6 @@ export function HospitalsPage() {
                   {s.equipment.length > 1 && <small>+{s.equipment.length - 1}</small>}
                 </span>
                 <span className="directory-address"><DirectoryIcon name="pin" />{s.address || "주소 미등록"}</span>
-                <DirectoryIcon name="next" />
               </Link>
             );
           })}
@@ -356,7 +352,6 @@ const directoryPaths = {
   sort: "M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4",
   pin: "M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   scan: "M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
-  next: "m9 6 6 6-6 6",
 };
 function DirectoryIcon({ name }: { name: keyof typeof directoryPaths }) {
   return (

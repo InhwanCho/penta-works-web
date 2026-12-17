@@ -1,4 +1,7 @@
 "use client";
+import WorkspaceDrawer from "../workspace/workspace-drawer";
+import { useMobileWorkspace } from "@/hooks/use-mobile-workspace";
+import SearchIcon from "@/components/icons/search-icon";
 import Link from "next/link";
 import Collapsible from "@/components/common/collapsible";
 import AnimatedDetails from "@/components/common/animated-details";
@@ -111,18 +114,6 @@ export default function BaselinesClient({
   </main>;
   return (
     <main className="mx-auto w-full max-w-6xl px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5">
-      {view === "events" ? <header className="alert-inbox-heading">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="!mt-0">알림</h1>
-          <button
-            type="button"
-            onClick={() => navigateView("settings")}
-            className="work-secondary"
-          >
-            알림 설정
-          </button>
-        </div>
-      </header> : null}
       {view === "sites" && <div className="mb-5">
         <button type="button" onClick={() => navigateView("settings")} className="mb-2 inline-flex min-h-12 items-center rounded-lg px-2 text-base font-bold text-sky-800 hover:bg-sky-50 dark:text-sky-200 dark:hover:bg-sky-950/30">← 알림 설정 메뉴</button>
         <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-extrabold">{view === "sites" ? "병원 운영시간·표시" : "병원별 알림 기준"}</h2><span className="lg:hidden"><HelpButton title={view === "sites" ? "병원 운영시간·표시" : "병원별 알림 기준"} message={view === "sites" ? "병원을 찾은 뒤 원하는 항목을 바꾸세요. 운영시간과 냉각 방식은 모든 담당자에게 적용됩니다." : "병원을 검색하고 변경할 기준값을 누르세요. 변경한 알림 기준은 내 계정에만 적용됩니다."}/></span></div>
@@ -147,18 +138,23 @@ export default function BaselinesClient({
           </div>
         </article>)}</div>
         {filtered.length === 0 && <EmptyState />}
-      </section> : <AlertEventsPanel availableSites={entries} onAcknowledge={onAcknowledge} onAcknowledgeMany={onAcknowledgeMany} onRetryDelivery={onRetryDelivery} />}
+      </section> : <AlertEventsPanel onSettings={() => navigateView("settings")} availableSites={entries} onAcknowledge={onAcknowledge} onAcknowledgeMany={onAcknowledgeMany} onRetryDelivery={onRetryDelivery} />}
 
     </main>
   );
 }
 
-function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, availableSites }: {
+function AlertEventsPanel({ onSettings, onAcknowledge, onAcknowledgeMany, onRetryDelivery, availableSites }: {
+  onSettings: () => void;
   availableSites: Pick<SiteAlertSettings, "siteid" | "name">[];
   onAcknowledge: (eventId: number) => Promise<AlertEventSummary>;
   onAcknowledgeMany: (eventIds: number[]) => Promise<{ ok: boolean; count: number }>;
   onRetryDelivery: (eventId: number) => Promise<{ ok: boolean; eventId: number }>;
 }) {
+  const mobile = useMobileWorkspace();
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const [tools, setTools] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState<AlertEventFilter>(DEFAULT_ALERT_EVENT_FILTER);
   const [selecting, setSelecting] = useState(false);
   const [page, setPage] = useState(1);
@@ -185,6 +181,19 @@ function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, a
   const filtered = history.data?.events ?? [];
   const total = history.data?.total ?? 0;
   const failed = history.isError;
+  const unread = useQuery({
+    queryKey: ["alert-events", "unread-badge", session?.id],
+    queryFn: () => apiFetch<{ total: number }>("/alerts/events/search?status=unacknowledged&page=1&size=1"),
+    enabled: !!session, staleTime: 30000, refetchInterval: 60000,
+  });
+  const active = filtered.find(item => item.id === focusId) ?? (mobile ? undefined : filtered[0]);
+  useEffect(() => { setSelected([]); }, [page, filter, searchQuery, siteId, fromDate, toDate, kind]);
+  useEffect(() => { if (mobile) setFocusId(null); }, [mobile]);
+  useEffect(() => {
+    if (!mobile && active && focusId !== active.id) setFocusId(active.id);
+    if (mobile && history.data && focusId !== null && !active) setFocusId(null);
+    if (history.data && page > 1 && (page - 1) * 20 >= total) setPage(Math.max(1, Math.ceil(total / 20)));
+  }, [active, focusId, history.data, mobile, page, total]);
   const selectableIds = filtered.filter(needsAcknowledgement).map(event => event.id);
   const selectedIds = selected.filter(id => selectableIds.includes(id));
   const currentPage = page;
@@ -216,26 +225,48 @@ function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, a
   }
 
 
+  const detail = active && (
+    <AlertEventDetail key={active.id} event={active} disabled={busy}
+      acknowledging={acknowledging === active.id} retrying={retrying === active.id}
+      onAcknowledge={() => acknowledge(active.id)} onRetry={() => retry(active.id)}
+      settingsAvailable={availableSites.some(site => site.siteid === active.siteId)} />
+  );
+  const applied = Boolean(siteId || fromDate || toDate || kind !== "all");
+  const search = <label className="inbox-search"><SearchIcon /><input type="search" aria-label="알림 내용 검색" placeholder="알림 내용 검색" value={query} autoFocus={mobile && searching} onChange={e => setQuery(e.target.value)} /></label>;
+  const filters = <button type="button" aria-label="상세 검색" aria-expanded={tools} data-applied={applied} onClick={() => setTools(!tools)}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m4 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>
+    {!mobile && "상세 검색"}
+  </button>;
+  const select = <button type="button" onClick={() => { setSelecting(!selecting); setSelected([]); }}>{selecting ? "선택 취소" : "선택"}</button>;
   return (
-    <section className="alert-inbox">
-      <div className="alert-inbox-tabs" aria-label="알림 보기">
-        {(["unacknowledged", "open", "all"] as const).map(value => <button key={value} type="button" aria-pressed={value === filter} onClick={() => { setFilter(value); setSelecting(false); setSelected([]); }}>{value === "unacknowledged" ? "확인 필요" : value === "open" ? "진행 중" : "전체 기록"}</button>)}
+    <section className="event-inbox">
+      <header>
+        <h1>알림</h1>
+        {mobile && <><button aria-label="알림 검색" aria-expanded={searching} onClick={() => { if (searching) setQuery(""); setSearching(!searching); }}><SearchIcon /></button>{filters}</>}
+        <button type="button" aria-label="알림 설정" onClick={onSettings}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M10 2h4l.6 2.6 2.4 1.3 2.5-.7 2 3.5-2 1.9v2.8l2 1.9-2 3.5-2.5-.7-2.4 1.3L14 22h-4l-.6-2.6L7 18.1l-2.5.7-2-3.5 2-1.9v-2.8l-2-1.9 2-3.5 2.5.7 2.4-1.3z"/></svg>
+          {!mobile && "알림 설정"}
+        </button>
+      </header>
+      <div className="event-tools">
+        <div className="event-tabs" aria-label="알림 보기">
+          {(mobile ? ["all","unacknowledged","open"] as const : ["unacknowledged","open","all"] as const).map(value =>
+            <button key={value} type="button" aria-current={filter === value ? "page" : undefined}
+              onClick={() => { setFilter(value); setSelecting(false); setSelected([]); }}>
+              {value === "unacknowledged" ? <>확인 필요 {!!unread.data?.total && <b>{unread.data.total}</b>}</> : value === "open" ? "진행 중" : "전체 기록"}
+            </button>)}
+        </div>
+        {(!mobile || searching || query) && search}
+        {!mobile && <>{filters}{select}</>}
       </div>
-      <AnimatedDetails className="alert-inbox-filters">
-        <summary>상세 검색{(query || siteId || fromDate || toDate || kind !== "all") ? " · 적용 중" : ""}</summary>
-        <div className="alert-inbox-filter-fields">
-          <label className="alert-inbox-filter-search">알림 내용<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="검색어 입력" /></label>
+      {tools && <div className="alert-inbox-filter-fields">
           <label>병원<Select value={siteId} onChange={event => setSiteId(event.target.value)}><option value="">모든 병원</option>{sites.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</Select></label>
           <label>문제 유형<Select value={kind} onChange={event => setKind(event.target.value)}><option value="all">모든 유형</option><option value="range">수치 이상</option><option value="site">데이터 수집 중단</option><option value="missing">측정항목 누락</option><option value="chiller">냉각장치 정지 의심</option></Select></label>
           <label>시작일<input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label>
           <label>종료일<input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label>
           <button type="button" className="work-secondary" onClick={() => { setQuery(""); setSiteId(""); setKind("all"); setFromDate(""); setToDate(""); }}>검색 조건 초기화</button>
-        </div>
-      </AnimatedDetails>
-      {total > 0 && <div className="mb-3 flex min-h-11 flex-wrap items-center gap-2">
-        <span className="text-sm font-bold">{total}건</span>
-        <HelpButton title="알림 확인" message="확인하면 내 확인 필요 목록에서 빠집니다. 문제가 계속되면 24시간 뒤 목록에 다시 표시될 수 있습니다. 회사 공통 카톡 알림은 문제당 한 번 발송됩니다."/>
-        <button type="button" aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setSelected([]); }} className="action-cancel ml-auto min-h-11 px-3 text-sm font-semibold text-sky-700 dark:text-sky-300">{selecting ? "선택 취소" : "선택"}</button>
+      </div>}
+      {total > 0 && selecting && <div>
         {selecting && <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100 px-3 dark:bg-white/5">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold"><input type="checkbox" checked={selectableIds.length > 0 && selectableIds.every(id => selected.includes(id))} onChange={event => setSelected(event.target.checked ? selectableIds : [])} className="h-5 w-5 accent-sky-700"/>이 페이지 선택</label>
           <button type="button" disabled={busy || selectedIds.length === 0} onClick={() => acknowledgeSelected(selectedIds)} className="min-h-11 rounded-lg px-3 text-sm font-bold text-sky-700 disabled:opacity-40 dark:text-sky-300">{bulkSaving ? <CircleLoader size="xs" inline /> : `${selectedIds.length}건 확인`}</button>
@@ -243,7 +274,7 @@ function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, a
       </div>}
       {history.isPending && <PageLoader />}
       {failed && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700 dark:bg-red-950/30 dark:text-red-300">알림 이력을 불러오지 못했습니다. <button type="button" onClick={() => history.refetch()} className="min-h-11 underline">다시 시도</button></p>}
-      {error && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
+      {error && !(mobile && active) && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
       {!history.isPending && !failed && filtered.length === 0 && (
         <p role="status" className="px-1 py-3 text-sm text-text-secondary">
           {query || siteId || fromDate || toDate || kind !== "all"
@@ -253,30 +284,51 @@ function AlertEventsPanel({ onAcknowledge, onAcknowledgeMany, onRetryDelivery, a
                 : "알림 기록이 없어요."}
         </p>
       )}
-      <div className="alert-inbox-list inbox-table">
-        {filtered.map((event) => <AlertEventRow key={event.id} selecting={selecting} event={event} selected={selected.includes(event.id)} onSelect={(checked) => setSelected((current) => checked ? Array.from(new Set([...current, event.id])) : current.filter((id) => id !== event.id))} disabled={busy} acknowledging={acknowledging === event.id} retrying={retrying === event.id} onAcknowledge={() => acknowledge(event.id)} onRetry={() => retry(event.id)} settingsAvailable={availableSites.some(site => site.siteid === event.siteId)} />)}
-      </div>
+      {!!filtered.length && <div className="event-layout">
+        <div className="event-rows">
+          {filtered.map((event, index) => {
+            const info = describeEvent(event);
+            const date = eventDay(event);
+            const pending = !info.recovered && needsAcknowledgement(event);
+            return <div key={event.id}>
+              {mobile && (!index || date !== eventDay(filtered[index - 1])) && <h3>{date}{!index && select}</h3>}
+              <div className="event-entry" data-current={active?.id === event.id}>
+                {selecting && <input type="checkbox" aria-label={event.siteName + " 알림 선택"} disabled={!needsAcknowledgement(event)}
+                  checked={selectedIds.includes(event.id)} onChange={e => setSelected(e.target.checked ? [...selected,event.id] : selected.filter(id => id !== event.id))} />}
+                <button type="button" className="event-open" data-pending={pending} onClick={() => { setFocusId(event.id); setError(null); }}>
+                  <span><strong>{event.siteName || event.siteId}</strong><EventBadge recovered={info.recovered} />
+                    <time>{!mobile && date + " "}{eventTime(event.occurredAt)}</time></span>
+                  <span>{info.issue}<b>{info.value}</b></span>
+                  {pending && <span className="sr-only">미확인</span>}
+                </button>
+              </div>
+            </div>;
+          })}
+        </div>
+        {mobile ? active && <WorkspaceDrawer title="알림 상세" className="event-sheet" onClose={() => setFocusId(null)}>
+          {error && <p role="alert">{error}</p>}{detail}
+        </WorkspaceDrawer> : detail}
+      </div>}
       {(total > 20 || currentPage > 1) && <Pagination page={currentPage} total={total} onPageChange={setPage} disabled={history.isFetching} label="알림 이력 페이지" />}
     </section>
   );
 }
 
-function AlertEventRow({
-  event,
-  selecting,
-  selected,
-  onSelect,
-  disabled,
-  acknowledging,
-  retrying,
-  onAcknowledge,
-  onRetry,
-  settingsAvailable,
-}: {
+function eventDay(event: AlertEventSummary) {
+  const date = new Date(event.occurredAt);
+  const year = (d: Date) => d.toLocaleDateString("ko-KR", {timeZone:"Asia/Seoul", year:"numeric"});
+  return date.toLocaleDateString("ko-KR", {
+    timeZone:"Asia/Seoul", year:year(date) === year(new Date()) ? undefined : "numeric", month:"long", day:"numeric",
+  });
+}
+const eventTime = (date: string) => new Date(date).toLocaleTimeString("ko-KR", {timeZone:"Asia/Seoul", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+
+function EventBadge({recovered}: {recovered: boolean}) {
+  return <em className="event-badge" data-recovered={recovered}>{recovered ? "복구됨" : "진행 중"}</em>;
+}
+
+function AlertEventDetail({ event, disabled, acknowledging, retrying, onAcknowledge, onRetry, settingsAvailable }: {
   event: AlertEventSummary;
-  selecting: boolean;
-  selected: boolean;
-  onSelect: (checked: boolean) => void;
   disabled: boolean;
   acknowledging: boolean;
   retrying: boolean;
@@ -286,10 +338,10 @@ function AlertEventRow({
 }) {
   const { isAdmin } = useAuth();
   const [showCriteria, setShowCriteria] = useState(false);
-  const [showDelivery, setShowDelivery] = useState(false);
+
   const criteriaQuery = useQuery({
     ...companyAlertPolicyQuery,
-    enabled: showDelivery && settingsAvailable,
+    enabled: showCriteria && settingsAvailable,
   });
   const criteriaExpanded = showCriteria && !criteriaQuery.isPending;
   const queryClient = useQueryClient();
@@ -349,105 +401,12 @@ function AlertEventRow({
           providerCheckedAt: string | null;
         }[]
       >(`/alerts/events/${event.id}/deliveries`),
-    enabled: showDelivery,
-    refetchInterval: showDelivery ? 30000 : false,
+    refetchInterval: 30000,
   });
-  const recovered = event.eventType === "RECOVERY" || !!event.recoveredAt;
-  const metric = METRICS.find((item) => item.key === event.metricKey);
-  const isNoData = event.metricKey === "__data__";
-  const isMetricMissing = event.eventType === "METRIC_MISSING";
-  const isColdChiller = event.metricKey === "__cold_chiller__";
-  const simpleMetricName = metricName(event.metricKey, metric?.label).replace(/\s*\([^)]*\)/g, "");
-  const issue = event.eventType === "RECOVERY"
-    ? `${simpleMetricName} 정상 복구`
-    : isNoData
-    ? "데이터 수집 중단"
-    : isColdChiller
-      ? "냉각장치 정지 의심"
-      : isMetricMissing
-        ? `${simpleMetricName} 측정 누락`
-        : `${simpleMetricName} ${event.eventType === "LOW" ? "기준 미만" : "기준 초과"}`;
-  const value = isNoData
-    ? event.measuredValue == null
-      ? "수집 기록 없음"
-      : `${formatValue(event.measuredValue)}분 경과`
-    : isMetricMissing
-      ? event.measuredValue == null ? "횟수 미기록" : `${formatValue(event.measuredValue)}회 연속`
-      : formatMetricMeasurement(event.measuredValue, metric?.unit);
-  const reference = (isNoData || isMetricMissing) && event.max == null
-    ? null
-    : isNoData
-    ? `${formatValue(event.max)}분부터 알림`
-    : isMetricMissing
-      ? `${formatValue(event.max)}회부터 알림`
-      : isColdChiller
-        ? "IN·OUT 온도 차이 0.1°C 이하"
-        : event.min == null && event.max == null ? null
-          : event.min == null ? `상한 ${formatValue(event.max, metric?.unit)}`
-            : event.max == null ? `하한 ${formatValue(event.min, metric?.unit)}`
-              : `기준 ${formatValue(event.min, metric?.unit)} ~ ${formatValue(event.max, metric?.unit)}`;
+  const {recovered, metric, isNoData, isColdChiller, isMetricMissing, issue, value, reference} = describeEvent(event);
   return (
-    <article
-      className={`received-alert ${recovered ? "is-recovered" : ""}`}
-    >
-      <div className="received-alert-top">
-        {selecting && (
-          <input
-            type="checkbox"
-            aria-label={`${event.siteName ?? event.siteId} 알림 선택`}
-            checked={selected}
-            disabled={!needsAcknowledgement(event) || disabled}
-            onChange={(e) => onSelect(e.target.checked)}
-            className="h-5 w-5 shrink-0 accent-sky-700"
-          />
-        )}
-        <h3>{event.siteName ?? event.siteId}</h3>
-        <span className="received-alert-state">
-          {recovered ? "복구됨" : "진행 중"}
-        </span>
-      </div>
-      <p className="received-alert-issue">
-        <span>{issue}</span>
-        <strong>{value}</strong>
-      </p>
-      <div className="received-alert-footer">
-        <div className="received-alert-time">
-          <time dateTime={event.occurredAt}>
-            {new Date(event.occurredAt).toLocaleString("ko-KR", {
-              timeZone: "Asia/Seoul",
-              month: "numeric",
-              day: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </time>
-          {event.acknowledgedAt && <span>확인 완료</span>}
-        </div>
-        <div className="received-alert-actions">
-          {!event.acknowledgedAt && !recovered && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={onAcknowledge}
-              className="action-cancel received-alert-confirm"
-            >
-              {acknowledging ? <CircleLoader size="xs" inline /> : "확인"}
-            </button>
-          )}
-          <button
-            type="button"
-            aria-expanded={showDelivery}
-            onClick={() => setShowDelivery(!showDelivery)}
-            className="action-cancel received-alert-more"
-          >
-            {showDelivery ? "접기" : "상세"}
-          </button>
-        </div>
-      </div>
-      <Collapsible open={showDelivery} unmountOnClose>
-        <div className="received-alert-manage">
-          <div className="received-alert-facts">
-            <div className="alert-fact-values">{reference && <span>{reference}</span>}<span>발송 <strong>{deliveryLabel(event.deliveryStatus)}</strong></span>{event.recoveredAt && <span>복구 <strong>{new Date(event.recoveredAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</strong></span>}</div>
+    <article className="received-alert event-detail">
+      <div className="event-name">
             <Link
               href={`/sites/${encodeURIComponent(event.siteId)}`}
               className="work-record-hospital-link"
@@ -457,7 +416,20 @@ function AlertEventRow({
               <span>{event.siteName ?? event.siteId}</span>
               <span aria-hidden="true">→</span>
             </Link>
-          </div>
+        <EventBadge recovered={recovered} />
+      </div>
+      <h3>{issue}</h3>
+      <div className="event-comparison">
+        <span>발생 시 측정값<strong>{value}</strong></span>
+        {reference && <span>알림 기준<strong>{reference}</strong></span>}
+      </div>
+      <dl>
+        <dt>발생 시각</dt><dd>{eventDay(event)} {eventTime(event.occurredAt)}</dd>
+        {event.recoveredAt && <><dt>복구 시각</dt><dd>{new Date(event.recoveredAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})}</dd></>}
+        <dt>내 확인 상태</dt><dd>{event.acknowledgedAt ? "확인 완료" : "미확인"}</dd>
+        <dt>알림톡 발송</dt><dd>{deliveryLabel(event.deliveryStatus)}</dd>
+      </dl>
+      <div>
           <button type="button" disabled={!settingsAvailable} aria-expanded={criteriaExpanded} aria-busy={showCriteria && criteriaQuery.isPending} onClick={() => setShowCriteria(!showCriteria)} className="alert-detail-link">
             알림 기준 보기<span aria-hidden="true" />
           </button>
@@ -571,7 +543,9 @@ function AlertEventRow({
           )}
           {deliveryMessage && <p role="alert">{deliveryMessage}</p>}
         </AnimatedDetails>
-      </Collapsible>
+      {!recovered && !event.acknowledgedAt && <button type="button" disabled={disabled} onClick={onAcknowledge} className="work-primary event-confirm">
+        {acknowledging ? <CircleLoader size="xs" inline /> : "✓ 알림 확인"}
+      </button>}
     </article>
   );
 }
@@ -580,3 +554,41 @@ function formatValue(value: number | null, unit?: string | null) { return value 
 function deliveryLabel(status: AlertEventSummary["deliveryStatus"]) { return ({ PENDING: "대기", SENDING: "전송 중", SENT: "접수 완료", PARTIAL: "일부 접수 실패", FAILED: "접수 실패", SKIPPED: "미발송", UNKNOWN: "결과 확인 필요" } as const)[status] ?? status; }
 
 function EmptyState() { return <div className="text-text-secondary rounded-xl border border-dashed border-slate-300 py-12 text-center text-sm dark:border-white/10">검색 결과가 없습니다.</div>; }
+
+function describeEvent(event: AlertEventSummary) {
+  const recovered = event.eventType === "RECOVERY" || !!event.recoveredAt;
+  const metric = METRICS.find((item) => item.key === event.metricKey);
+  const isNoData = event.metricKey === "__data__";
+  const isMetricMissing = event.eventType === "METRIC_MISSING";
+  const isColdChiller = event.metricKey === "__cold_chiller__";
+  const simpleMetricName = metricName(event.metricKey, metric?.label).replace(/\s*\([^)]*\)/g, "");
+  const issue = event.eventType === "RECOVERY"
+    ? `${simpleMetricName} 정상 복구`
+    : isNoData
+    ? "데이터 수집 중단"
+    : isColdChiller
+      ? "냉각장치 정지 의심"
+      : isMetricMissing
+        ? `${simpleMetricName} 측정 누락`
+        : `${simpleMetricName} ${event.eventType === "LOW" ? "기준 미만" : "기준 초과"}`;
+  const value = isNoData
+    ? event.measuredValue == null
+      ? "수집 기록 없음"
+      : `${formatValue(event.measuredValue)}분 경과`
+    : isMetricMissing
+      ? event.measuredValue == null ? "횟수 미기록" : `${formatValue(event.measuredValue)}회 연속`
+      : formatMetricMeasurement(event.measuredValue, metric?.unit);
+  const reference = (isNoData || isMetricMissing) && event.max == null
+    ? null
+    : isNoData
+    ? `${formatValue(event.max)}분부터 알림`
+    : isMetricMissing
+      ? `${formatValue(event.max)}회부터 알림`
+      : isColdChiller
+        ? "IN·OUT 온도 차이 0.1°C 이하"
+        : event.min == null && event.max == null ? null
+          : event.min == null ? `상한 ${formatValue(event.max, metric?.unit)}`
+            : event.max == null ? `하한 ${formatValue(event.min, metric?.unit)}`
+              : `기준 ${formatValue(event.min, metric?.unit)} ~ ${formatValue(event.max, metric?.unit)}`;
+  return {recovered, metric, isNoData, isColdChiller, isMetricMissing, issue, value, reference};
+}
