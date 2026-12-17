@@ -3842,7 +3842,7 @@ html.dark {
 .work-overview .overview-calendar-inner { padding: 14px; }
 .work-overview .overview-calendar-inner .work-calendar-grid { gap: 3px; }
 .work-overview .overview-calendar-inner .weekdays { padding: 2px 0; margin-bottom: 4px; font-size: .6875rem; font-weight: 600; background: transparent; }
-.work-overview .work-calendar .work-calendar-day { min-height: 96px; padding: 4px 4px 5px; gap: 2px; border: 1px solid var(--work-line); border-radius: 10px; background: var(--work-paper); text-align: left; box-shadow: none; }
+.work-overview .work-calendar .work-calendar-day { position: relative; min-height: 96px; padding: 4px 4px 5px; gap: 2px; border: 1px solid var(--work-line); border-radius: 10px; background: var(--work-paper); text-align: left; box-shadow: none; }
 .work-overview .work-calendar .work-calendar-day > span { align-self: flex-start; margin: 0; min-width: 1.25rem; width: 1.25rem; height: 1.25rem; line-height: 1.25rem; font-size: .75rem; font-weight: 600; background: transparent; color: var(--work-ink); }
 .work-overview .work-calendar { --sunday: #ad3936; --saturday: #315f98; --today: #206681; }
 .dark .work-overview .work-calendar { --sunday: #ffaca6; --saturday: #9ac9ff; --today: #9edaf0; }
