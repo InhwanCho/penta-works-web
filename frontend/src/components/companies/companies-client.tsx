@@ -1,4 +1,9 @@
 "use client";
+import "../admin/directory.css";
+import { useMobileWorkspace } from "@/hooks/use-mobile-workspace";
+import { WorkIcon } from "../workspace/workspace-shell";
+import ChevronRightIcon from "@/components/icons/chevron-right-icon";
+import SearchIcon from "@/components/icons/search-icon";
 import Collapsible from "@/components/common/collapsible";
 import AnimatedDetails from "@/components/common/animated-details";
 
@@ -11,7 +16,7 @@ import { useAuth } from "@/components/provider/auth-provider";
 import { apiFetch, apiFetchBlob } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "@/components/common/app-link";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 
 type Company = {
   id: number;
@@ -61,6 +66,8 @@ export default function CompaniesClient() {
   const [creating, setCreating] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const mobile = useMobileWorkspace();
+  const [selected, setSelected] = useState<number | null>(null);
   const [createdId, setCreatedId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const companies = useQuery({
@@ -87,10 +94,13 @@ export default function CompaniesClient() {
           (a, b) => Number(b.id === createdId) - Number(a.id === createdId),
         );
 
+  const current =
+    displayed.find((c) => c.id === selected) ??
+    (mobile ? undefined : displayed[0]);
   if (isLoading) return <Loading />;
   if (!session || session.role !== "PLATFORM_ADMIN") return <AccessDenied />;
   return (
-    <main className="management-page">
+    <main className="management-page mg-view">
       <header className="management-heading">
         {creating || assigning ? (
           <button
@@ -106,28 +116,51 @@ export default function CompaniesClient() {
           </button>
         ) : (
           <Link
-            href="/settings"
+            href="/settings#management"
             className="work-back management-back"
           >
-            ← 설정
+            ← 업무 및 관리
           </Link>
         )}
-        <h1>
-          {creating ? "회사 등록" : assigning ? "병원 소속 관리" : "회사관리"}
-        </h1>
-        <p>
-          {creating
-            ? "회사 정보와 첫 관리자 정보를 입력하세요. 등록 후 사업자등록증 확인을 진행합니다."
-            : assigning
-              ? "병원을 이용할 회사를 선택하고 배정합니다."
-              : "등록한 회사의 가입 진행 상황과 이용 상태를 확인합니다."}
-        </p>
+        <div className="mg-top">
+          <h1>
+            {creating
+              ? "회사 등록"
+              : assigning
+                ? "병원 소속 관리"
+                : "회사 관리"}
+          </h1>
+          {!creating && !assigning && (
+            <div className="mg-actions">
+              <button
+                className="management-secondary"
+                onClick={() => {
+                  setAssigning(true);
+                  scrollPageToTop();
+                }}
+              >
+                병원 소속 관리
+              </button>
+              <button
+                className="management-primary"
+                onClick={() => {
+                  setNotice("");
+                  setCreating(true);
+                  scrollPageToTop();
+                }}
+              >
+                ＋ 회사 등록
+              </button>
+            </div>
+          )}
+        </div>
       </header>
       {creating ? (
         <CreateCompany
           onCreated={(id) => {
             setCreating(false);
             setCreatedId(id);
+            setSelected(id);
             scrollPageToTop();
             setQuery("");
             setStatusFilter("ALL");
@@ -140,43 +173,6 @@ export default function CompaniesClient() {
         <SiteAssignments companies={rows} />
       ) : (
         <>
-          <section className="management-start">
-            <h2>새 회사를 시작하려면</h2>
-            <ol className="management-steps">
-              <li>
-                <b>1</b> 회사 등록
-              </li>
-              <li>
-                <b>2</b> 등록증 확인
-              </li>
-              <li>
-                <b>3</b> 관리자 초대·가입
-              </li>
-            </ol>
-            <div className="management-start-actions">
-              <button
-                type="button"
-                className="management-primary"
-                onClick={() => {
-                  setNotice("");
-                  setCreating(true);
-                  scrollPageToTop();
-                }}
-              >
-                회사 등록
-              </button>
-              <button
-                type="button"
-                className="management-secondary"
-                onClick={() => {
-                  setAssigning(true);
-                  scrollPageToTop();
-                }}
-              >
-                병원 소속 관리
-              </button>
-            </div>
-          </section>
           {notice && (
             <p
               role="status"
@@ -185,46 +181,52 @@ export default function CompaniesClient() {
               {notice}
             </p>
           )}
-          <section className="management-company-list">
-            <div className="management-list-heading">
-              <h2>등록 회사</h2>
-              <span>{filtered.length}개</span>
-            </div>
-            <input
-              type="search"
-              aria-label="회사 검색"
-              className={INPUT}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="회사명·코드·사업자번호·관리자 이메일 검색"
-            />
-            <div
-              className="management-status-filters"
-              role="group"
-              aria-label="회사 이용 상태"
-            >
-              {[
-                ["ALL", "전체"],
-                ["PENDING", "가입 진행 중"],
-                ["ACTIVE", "사용 중"],
-                ["SUSPENDED", "이용 중지"],
-              ].map(([value, label]) => (
-                <button
-                  type="button"
-                  key={value}
-                  aria-pressed={statusFilter === value}
-                  onClick={() => setStatusFilter(value)}
-                >
-                  {label}{" "}
-                  <span>
-                    {
-                      rows.filter(
-                        (item) => value === "ALL" || item.status === value,
-                      ).length
-                    }
-                  </span>
-                </button>
-              ))}
+          <section>
+            <div className="mg-toolbar">
+              <div
+                className="management-status-filters"
+                role="group"
+                aria-label="회사 이용 상태"
+              >
+                {[
+                  ["ALL", "전체"],
+                  ["PENDING", "가입 진행"],
+                  ["ACTIVE", "사용 중"],
+                  ["SUSPENDED", "중지"],
+                ].map(([value, label]) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={statusFilter === value}
+                    onClick={() => {
+                      setStatusFilter(value);
+                      setSelected(null);
+                    }}
+                  >
+                    {label}{" "}
+                    <span>
+                      {
+                        rows.filter(
+                          (item) => value === "ALL" || item.status === value,
+                        ).length
+                      }
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <label>
+                <SearchIcon />
+                <input
+                  type="search"
+                  aria-label="회사 검색"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setSelected(null);
+                  }}
+                  placeholder="회사명 · 코드 · 사업자번호 검색"
+                />
+              </label>
             </div>
             {companies.isLoading ? (
               <Loading />
@@ -242,13 +244,44 @@ export default function CompaniesClient() {
                 </button>
               </p>
             ) : filtered.length ? (
-              displayed.map((company) => (
-                <CompanyCard
-                  key={company.id}
-                  company={company}
-                  initiallyOpen={createdId === company.id}
-                />
-              ))
+              <div className="mg-split">
+                <div className="mg-companies">
+                  {displayed.map((company) => (
+                    <div key={company.id}>
+                      <button
+                        className="mg-entry"
+                        aria-expanded={current?.id === company.id}
+                        onClick={() =>
+                          setSelected(
+                            mobile && current?.id === company.id
+                              ? null
+                              : company.id,
+                          )
+                        }
+                      >
+                        <span className="mg-round">
+                          <WorkIcon name="hospital" />
+                        </span>
+                        <span className="mg-name">
+                          <strong>{company.name}</strong>
+                          <small>{company.code}</small>
+                        </span>
+                        <Status status={company.status} />
+                        <ChevronRightIcon />
+                      </button>
+                      {mobile && current?.id === company.id && (
+                        <CompanyCard company={company} />
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {!mobile && current && (
+                  <CompanyCard
+                    key={current.id}
+                    company={current}
+                  />
+                )}
+              </div>
             ) : (
               <div className={`${CARD} p-6 text-center text-sm`}>
                 {rows.length
@@ -602,18 +635,8 @@ function CreateCompany({ onCreated }: { onCreated: (id: number) => void }) {
   );
 }
 
-function CompanyCard({
-  company,
-  initiallyOpen = false,
-}: {
-  company: Company;
-  initiallyOpen?: boolean;
-}) {
+function CompanyCard({ company }: { company: Company }) {
   const queryClient = useQueryClient();
-  const [expanded, setExpanded] = useState(initiallyOpen);
-  useEffect(() => {
-    if (initiallyOpen) setExpanded(true);
-  }, [initiallyOpen]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -852,7 +875,13 @@ function CompanyCard({
         </div>
         <Status status={company.status} />
       </header>
-      <div className="management-company-counts">
+      <div
+        className={
+          company.status === "PENDING"
+            ? "management-company-counts mg-pending-counts"
+            : "management-company-counts"
+        }
+      >
         <span>
           병원 <b>{company.siteCount}곳</b>
         </span>
@@ -863,6 +892,25 @@ function CompanyCard({
           최고관리자 <b>{company.superAdminCount}명</b>
         </span>
       </div>
+      {company.status === "PENDING" && (
+        <ol className="mg-steps">
+          <li>✓ 회사 등록</li>
+          <li
+            aria-current={
+              !company.businessRegistrationVerifiedAt ? "step" : undefined
+            }
+          >
+            {company.businessRegistrationVerifiedAt ? "✓" : "②"} 등록증 확인
+          </li>
+          <li
+            aria-current={
+              company.businessRegistrationVerifiedAt ? "step" : undefined
+            }
+          >
+            ③ 관리자 가입
+          </li>
+        </ol>
+      )}
       {company.status === "PENDING" && (
         <p className="management-next-step">
           <strong>다음 할 일</strong>{" "}
@@ -877,285 +925,264 @@ function CompanyCard({
                   : "초대를 보내고 관리자의 가입을 확인하세요."}
         </p>
       )}
-      <button
-        type="button"
-        className="management-expand"
-        aria-expanded={expanded}
-        aria-controls={`company-detail-${company.id}`}
-        onClick={() => setExpanded(!expanded)}
-      >
-        {expanded
-          ? "상세 관리 접기"
-          : company.status === "PENDING"
-            ? "가입 절차 진행"
-            : "상세 관리"}
-        <span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
-      </button>
-      <Collapsible unmountOnClose open={expanded} id={`company-detail-${company.id}`}>
-        <div className="management-company-body">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="font-bold">회사 정보</h4>
-                <button
-                  type="button"
-                  className="text-text-secondary text-xs font-bold underline"
-                  onClick={() => {
-                    setCompanyName(company.name);
-                    setEditingName(!editingName);
-                  }}
-                >
-                  이름 수정
-                </button>
-              </div>
-              <p className="text-text-secondary mt-1 text-xs">
-                {company.code} · 사업자번호{" "}
-                {formatBusinessNumber(company.businessRegistrationNumber)}
-              </p>
-            </div>
-          </div>
-          {editingName && (
-            <form
-              onSubmit={updateName}
-              className="mt-3 flex gap-2"
-            >
-              <input
-                aria-label="회사명"
-                className={INPUT}
-                required
-                maxLength={120}
-                value={companyName}
-                onChange={(event) => setCompanyName(event.target.value)}
-              />
+      <div className="management-company-body">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="font-bold">회사 정보</h4>
               <button
-                type="submit"
-                disabled={busy}
-                className="action-save shrink-0 rounded-lg bg-sky-700 px-3 text-xs font-bold text-white disabled:opacity-50"
+                type="button"
+                className="text-text-secondary text-xs font-bold underline"
+                onClick={() => {
+                  setCompanyName(company.name);
+                  setEditingName(!editingName);
+                }}
               >
-                저장
+                이름 수정
               </button>
-            </form>
-          )}
-          <h4 className="management-form-divider font-bold">사업자등록증</h4>
-          {company.businessRegistrationUrl && (
-            <div className="flex gap-2">
+            </div>
+            <p className="text-text-secondary mt-1 text-xs">
+              {company.code} · 사업자번호{" "}
+              {formatBusinessNumber(company.businessRegistrationNumber)}
+            </p>
+          </div>
+        </div>
+        {editingName && (
+          <form
+            onSubmit={updateName}
+            className="mt-3 flex gap-2"
+          >
+            <input
+              aria-label="회사명"
+              className={INPUT}
+              required
+              maxLength={120}
+              value={companyName}
+              onChange={(event) => setCompanyName(event.target.value)}
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              className="action-save shrink-0 rounded-lg bg-sky-700 px-3 text-xs font-bold text-white disabled:opacity-50"
+            >
+              저장
+            </button>
+          </form>
+        )}
+        <h4 className="management-form-divider font-bold">사업자등록증</h4>
+        {company.businessRegistrationUrl && (
+          <div className="mg-documents flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={openDocument}
+              className="work-secondary rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
+            >
+              등록증 보기
+            </button>
+            {!company.businessRegistrationVerifiedAt && (
               <button
                 type="button"
                 disabled={busy}
-                onClick={openDocument}
-                className="work-secondary rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
+                onClick={verify}
+                className="work-primary rounded-lg bg-sky-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
               >
-                등록증 보기
+                등록증 확인 완료
               </button>
-              {!company.businessRegistrationVerifiedAt && (
+            )}
+          </div>
+        )}
+        <AnimatedDetails
+          className="management-disclosure mt-3"
+          open={!company.businessRegistrationUrl}
+        >
+          <summary>
+            {company.businessRegistrationUrl ? "등록증 교체" : "등록증 등록"}
+          </summary>
+          <form
+            onSubmit={uploadRegistration}
+            className="mt-4 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-end dark:bg-white/4"
+          >
+            <label className="text-text-secondary text-[11px] font-bold">
+              사업자등록번호
+              <input
+                className={`${INPUT} mt-1`}
+                required
+                inputMode="numeric"
+                placeholder="000-00-00000"
+                value={registrationNumber}
+                onChange={(event) => setRegistrationNumber(event.target.value)}
+              />
+            </label>
+            <label className="text-text-secondary text-[11px] font-bold">
+              등록증 파일 · 최대 10MB
+              <input
+                id={`registration-file-${company.id}`}
+                className={`${INPUT} mt-1 py-2 file:mr-2 file:border-0 file:bg-transparent file:text-xs file:font-bold`}
+                type="file"
+                required
+                accept="application/pdf,image/jpeg,image/png"
+                onChange={(event) =>
+                  setRegistrationFile(event.target.files?.[0] ?? null)
+                }
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy}
+              className="work-secondary rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/5"
+            >
+              {company.businessRegistrationUrl ? "등록증 교체" : "등록증 등록"}
+            </button>
+          </form>
+        </AnimatedDetails>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/7">
+          <div className="text-xs">
+            <p className="font-bold">
+              {!company.businessRegistrationUrl
+                ? "등록증 미등록"
+                : company.businessRegistrationVerifiedAt
+                  ? `등록증 확인 · ${formatDate(company.businessRegistrationVerifiedAt)}`
+                  : "등록증 확인 대기"}
+            </p>
+            {company.status === "PENDING" && company.pendingAdminEmail && (
+              <p className="text-text-secondary mt-1">
+                최초 관리자: {company.pendingAdminEmail} ·{" "}
+                {invitationExpired
+                  ? "초대 기한 만료"
+                  : `초대 기한 ${formatDate(company.pendingInvitationExpiresAt)}`}
+              </p>
+            )}
+            {message && (
+              <p className="mt-1 font-semibold text-sky-700 dark:text-sky-300">
+                {message}
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {company.status === "PENDING" &&
+              company.businessRegistrationVerifiedAt &&
+              company.pendingInvitationId && (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={verify}
-                  className="work-primary rounded-lg bg-sky-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                  onClick={resend}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold dark:border-white/10"
                 >
-                  등록증 확인 완료
+                  관리자 초대 보내기
                 </button>
               )}
-            </div>
-          )}
-          <AnimatedDetails
-            className="management-disclosure mt-3"
-            open={!company.businessRegistrationUrl}
-          >
-            <summary>
-              {company.businessRegistrationUrl ? "등록증 교체" : "등록증 등록"}
-            </summary>
+            {company.status === "PENDING" && company.pendingInvitationId && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={revoke}
+                className="action-cancel action-danger rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-600 dark:border-rose-900/40"
+              >
+                초대 취소
+              </button>
+            )}
+            {company.status !== "PENDING" && company.code !== "PENTAWORKS" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={status}
+                className={`rounded-lg px-3 py-2 text-xs font-bold ${company.status === "ACTIVE" ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"}`}
+              >
+                {company.status === "ACTIVE"
+                  ? "회사 이용 중지"
+                  : "회사 이용 재개"}
+              </button>
+            )}
+          </div>
+        </div>
+        {company.status === "PENDING" &&
+          company.businessRegistrationVerifiedAt &&
+          !company.pendingInvitationId && (
             <form
-              onSubmit={uploadRegistration}
-              className="mt-4 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-end dark:bg-white/4"
+              onSubmit={invite}
+              className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end dark:bg-white/4"
             >
               <label className="text-text-secondary text-[11px] font-bold">
-                사업자등록번호
+                최고관리자 이름
                 <input
                   className={`${INPUT} mt-1`}
                   required
-                  inputMode="numeric"
-                  placeholder="000-00-00000"
-                  value={registrationNumber}
-                  onChange={(event) =>
-                    setRegistrationNumber(event.target.value)
-                  }
+                  maxLength={80}
+                  value={inviteName}
+                  onChange={(event) => setInviteName(event.target.value)}
                 />
               </label>
               <label className="text-text-secondary text-[11px] font-bold">
-                등록증 파일 · 최대 10MB
+                최고관리자 이메일
                 <input
-                  id={`registration-file-${company.id}`}
-                  className={`${INPUT} mt-1 py-2 file:mr-2 file:border-0 file:bg-transparent file:text-xs file:font-bold`}
-                  type="file"
+                  className={`${INPUT} mt-1`}
                   required
-                  accept="application/pdf,image/jpeg,image/png"
-                  onChange={(event) =>
-                    setRegistrationFile(event.target.files?.[0] ?? null)
-                  }
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(event) => setInviteEmail(event.target.value)}
                 />
               </label>
               <button
                 type="submit"
                 disabled={busy}
-                className="work-secondary rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/5"
+                className="rounded-lg bg-sky-700 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"
               >
-                {company.businessRegistrationUrl
-                  ? "등록증 교체"
-                  : "등록증 등록"}
+                새 관리자 초대
               </button>
             </form>
-          </AnimatedDetails>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/7">
-            <div className="text-xs">
-              <p className="font-bold">
-                {!company.businessRegistrationUrl
-                  ? "등록증 미등록"
-                  : company.businessRegistrationVerifiedAt
-                    ? `등록증 확인 · ${formatDate(company.businessRegistrationVerifiedAt)}`
-                    : "등록증 확인 대기"}
-              </p>
-              {company.status === "PENDING" && company.pendingAdminEmail && (
-                <p className="text-text-secondary mt-1">
-                  최초 관리자: {company.pendingAdminEmail} ·{" "}
-                  {invitationExpired
-                    ? "초대 기한 만료"
-                    : `초대 기한 ${formatDate(company.pendingInvitationExpiresAt)}`}
-                </p>
-              )}
-              {message && (
-                <p className="mt-1 font-semibold text-sky-700 dark:text-sky-300">
-                  {message}
-                </p>
-              )}
-            </div>
-            <div className="flex gap-2">
-              {company.status === "PENDING" &&
-                company.businessRegistrationVerifiedAt &&
-                company.pendingInvitationId && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={resend}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold dark:border-white/10"
-                  >
-                    관리자 초대 보내기
-                  </button>
-                )}
-              {company.status === "PENDING" && company.pendingInvitationId && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={revoke}
-                  className="action-cancel action-danger rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-600 dark:border-rose-900/40"
-                >
-                  초대 취소
-                </button>
-              )}
-              {company.status !== "PENDING" &&
-                company.code !== "PENTAWORKS" && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={status}
-                    className={`rounded-lg px-3 py-2 text-xs font-bold ${company.status === "ACTIVE" ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"}`}
-                  >
-                    {company.status === "ACTIVE"
-                      ? "회사 이용 중지"
-                      : "회사 이용 재개"}
-                  </button>
-                )}
-            </div>
-          </div>
-          {company.status === "PENDING" &&
-            company.businessRegistrationVerifiedAt &&
-            !company.pendingInvitationId && (
-              <form
-                onSubmit={invite}
-                className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end dark:bg-white/4"
-              >
-                <label className="text-text-secondary text-[11px] font-bold">
-                  최고관리자 이름
-                  <input
-                    className={`${INPUT} mt-1`}
-                    required
-                    maxLength={80}
-                    value={inviteName}
-                    onChange={(event) => setInviteName(event.target.value)}
-                  />
-                </label>
-                <label className="text-text-secondary text-[11px] font-bold">
-                  최고관리자 이메일
-                  <input
-                    className={`${INPUT} mt-1`}
-                    required
-                    type="email"
-                    value={inviteEmail}
-                    onChange={(event) => setInviteEmail(event.target.value)}
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="rounded-lg bg-sky-700 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"
-                >
-                  새 관리자 초대
-                </button>
-              </form>
-            )}
-          {link && (
-            <div className="mt-3 rounded-lg bg-emerald-50/60 p-3 text-xs dark:bg-emerald-950/20">
-              <AutoTextarea
-                className={`${INPUT} min-h-16`}
-                readOnly
-                value={link}
-              />
-              <button
-                type="button"
-                className="mt-1 font-bold underline"
-                onClick={() => navigator.clipboard.writeText(link)}
-              >
-                새 링크 복사
-              </button>
-            </div>
           )}
-          <button
-            type="button"
-            className="text-text-secondary mt-3 text-xs font-bold underline underline-offset-2"
-            onClick={() => setShowHistory(!showHistory)}
-          >
-            {showHistory ? "변경 이력 접기" : "변경 이력 보기"}
-          </button>
-          <Collapsible open={showHistory}>
-            <div className="mt-2 rounded-lg bg-slate-50 p-3 text-xs dark:bg-white/4">
-              {history.isLoading ? (
-                <CircleLoader size="xs" />
-              ) : history.isError ? (
-                "이력을 불러오지 못했습니다."
-              ) : history.data?.length ? (
-                <ul className="space-y-2">
-                  {history.data.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex flex-wrap justify-between gap-x-3"
-                    >
-                      <span className="font-semibold">
-                        {activityLabel(item.action)} · {item.actorName}
-                      </span>
-                      <time className="text-text-secondary">
-                        {formatDate(item.createdAt)}
-                      </time>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                "변경 이력이 없습니다."
-              )}
-            </div>
-          </Collapsible>
-        </div>
-      </Collapsible>
+        {link && (
+          <div className="mt-3 rounded-lg bg-emerald-50/60 p-3 text-xs dark:bg-emerald-950/20">
+            <AutoTextarea
+              className={`${INPUT} min-h-16`}
+              readOnly
+              value={link}
+            />
+            <button
+              type="button"
+              className="mt-1 font-bold underline"
+              onClick={() => navigator.clipboard.writeText(link)}
+            >
+              새 링크 복사
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          className="text-text-secondary mt-3 text-xs font-bold underline underline-offset-2"
+          onClick={() => setShowHistory(!showHistory)}
+        >
+          {showHistory ? "변경 이력 접기" : "변경 이력 보기"}
+        </button>
+        <Collapsible open={showHistory}>
+          <div className="mt-2 rounded-lg bg-slate-50 p-3 text-xs dark:bg-white/4">
+            {history.isLoading ? (
+              <CircleLoader size="xs" />
+            ) : history.isError ? (
+              "이력을 불러오지 못했습니다."
+            ) : history.data?.length ? (
+              <ul className="space-y-2">
+                {history.data.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-wrap justify-between gap-x-3"
+                  >
+                    <span className="font-semibold">
+                      {activityLabel(item.action)} · {item.actorName}
+                    </span>
+                    <time className="text-text-secondary">
+                      {formatDate(item.createdAt)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              "변경 이력이 없습니다."
+            )}
+          </div>
+        </Collapsible>
+      </div>
     </article>
   );
 }
@@ -1205,9 +1232,7 @@ function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ko-KR") : "-";
 }
 function Loading() {
-  return (
-    <PageLoader />
-  );
+  return <PageLoader />;
 }
 function AccessDenied() {
   return (

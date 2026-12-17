@@ -95,7 +95,11 @@ export default function CalendarConnection({ userId }: { userId: number }) {
       <span>
         <strong>구글 캘린더</strong>
         <small role="status" className={styles.status} data-ok={status==="동기화 완료"} data-error={query.isError || !!state?.syncError && !pending || state?.status==="RECONNECT_REQUIRED"}>
-          {query.isPending ? <CircleLoader size="xs" inline /> : <><span aria-hidden="true">{status==="동기화 완료"?"✓":pending?"↻":"•"}</span>{status}</>}
+          {query.isPending ? <CircleLoader size="xs" inline /> : <><span aria-hidden="true">{status==="동기화 완료"?(
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2.5 8 6.5 12 13.5 4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          ):pending?"↻":"•"}</span>{status}</>}
         </small>
       </span>
       <div className="calendar-settings-actions">

@@ -1,5 +1,10 @@
 "use client";
-import AddressField, { type AddressCodes } from "@/components/common/address-field";
+import "./directory.css";
+import ChevronRightIcon from "@/components/icons/chevron-right-icon";
+import SearchIcon from "@/components/icons/search-icon";
+import AddressField, {
+  type AddressCodes,
+} from "@/components/common/address-field";
 import Collapsible from "@/components/common/collapsible";
 import AnimatedDetails from "@/components/common/animated-details";
 
@@ -19,14 +24,7 @@ import { apiFetch, type Role } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "@/components/common/app-link";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import {
-  type FormEvent,
-  Fragment,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 type UserRow = {
   id: number;
@@ -98,34 +96,34 @@ const ADMIN_TASKS = [
     value: "users",
     label: "사용자·권한",
     description: "직원 정보, 사용 권한과 접근할 병원을 변경합니다.",
-    action: "사용자 관리",
+    short: "사용자",
   },
   {
     value: "invitations",
     label: "직원 초대",
     description: "이메일로 새 직원을 초대하고 가입 여부를 확인합니다.",
-    action: "직원 초대하기",
+    short: "직원 초대",
   },
   {
     value: "sites",
     label: "병원 정보",
     description: "병원을 추가하거나 이름·주소·연락처를 수정합니다.",
-    action: "병원 관리",
+    short: "병원",
   },
   {
     value: "metrics",
     label: "모니터링 표시",
     description: "회사에서 보는 측정항목의 이름·순서·표시 여부를 설정합니다.",
-    action: "표시 설정",
+    short: "모니터링",
   },
   {
     value: "audit",
     label: "변경 기록",
     description: "누가 언제 사용자와 설정을 변경했는지 확인합니다.",
-    action: "기록 확인",
+    short: "변경 기록",
   },
 ] as const;
-type AdminTask = "home" | (typeof ADMIN_TASKS)[number]["value"];
+type AdminTask = (typeof ADMIN_TASKS)[number]["value"];
 function AdminTaskIcon({ task }: { task: AdminTask }) {
   return (
     <svg
@@ -191,14 +189,14 @@ function AdminTaskIcon({ task }: { task: AdminTask }) {
 
 export default function AdminClient() {
   const { session, isLoading } = useAuth();
-  const [tab, setTab] = useState<AdminTask>("home");
+  const [tab, setTab] = useState<AdminTask>("users");
   useEffect(() => {
     const sync = () => {
       const requested = new URLSearchParams(window.location.search).get(
         "section",
       );
       setTab(
-        ADMIN_TASKS.find((task) => task.value === requested)?.value ?? "home",
+        ADMIN_TASKS.find((task) => task.value === requested)?.value ?? "users",
       );
     };
     sync();
@@ -207,13 +205,13 @@ export default function AdminClient() {
   }, []);
   function selectTask(next: AdminTask) {
     const url = new URL(window.location.href);
-    if (next === "home") url.searchParams.delete("section");
+    if (next === tab) return;
+    if (next === "users") url.searchParams.delete("section");
     else url.searchParams.set("section", next);
     window.history.pushState(null, "", url);
     setTab(next);
     scrollPageToTop();
   }
-  const task = ADMIN_TASKS.find((item) => item.value === tab);
   const users = useQuery({
     queryKey: ["admin-users"],
     queryFn: () => apiFetch<UserRow[]>("/admin/accounts/users"),
@@ -246,142 +244,116 @@ export default function AdminClient() {
   if (!session || session.role === "USER") return <AccessDenied />;
 
   return (
-    <main className="management-page">
+    <main className="management-page mg-view">
       <header className="management-heading">
-        {tab === "home" ? (
-          <Link
-            href="/settings"
-            className="work-back management-back"
-          >
-            ← 설정
-          </Link>
-        ) : (
-          <button
-            type="button"
-            onClick={() => selectTask("home")}
-            className="management-back"
-          >
-            ← 관리설정
-          </button>
-        )}
-        <div className="management-heading-row"><div className="management-heading-copy">
-        <h1>{task?.label ?? "관리설정"}</h1>
-        <p>
-          {task?.description ??
-            "직원 계정과 병원 정보, 모니터링 화면을 관리합니다."}
-        </p>
-        {company.data && (
-          <small>
-            {company.data.name} · {company.data.code}
-          </small>
-        )}
-        </div>
-        {tab === "users" && <button type="button" className="management-primary" onClick={() => selectTask("invitations")}>직원 초대</button>}
+        <Link
+          href="/settings#management"
+          className="work-back management-back"
+        >
+          ← 업무 및 관리
+        </Link>
+        <div className="mg-top">
+          <h1>관리 설정</h1>
+          {company.data && (
+            <small>
+              {company.data.name} · {company.data.code}
+            </small>
+          )}
+          {tab !== "invitations" && (
+            <button
+              type="button"
+              className="management-primary"
+              onClick={() => selectTask("invitations")}
+            >
+              ＋ 직원 초대
+            </button>
+          )}
         </div>
       </header>
-      {tab === "home" ? (
-        <>
-          <section className="management-start">
-            <h2>어떤 작업을 하시겠어요?</h2>
-            <p>
-              새 직원은 초대 후 직접 가입합니다. 기존 직원의 정보는
-              사용자·권한에서 변경하세요.
-            </p>
-            <div className="management-counts">
+      <div className="mg-split">
+        <nav
+          className="mg-nav"
+          aria-label="관리 항목"
+        >
+          {ADMIN_TASKS.map((item) => (
+            <button
+              key={item.value}
+              aria-pressed={tab === item.value}
+              onClick={() => selectTask(item.value)}
+            >
+              <AdminTaskIcon task={item.value} />
               <span>
-                사용자 <strong>{users.data?.length ?? "—"}명</strong>
+                {item.label}
+                <small>{item.description}</small>
               </span>
-              <span>
-                가입 대기 <strong>{invitations.data?.length ?? "—"}명</strong>
-              </span>
-              <span>
-                병원 <strong>{sites.data?.length ?? "—"}곳</strong>
-              </span>
-            </div>
-          </section>
-          <div className="management-task-grid">
-            {ADMIN_TASKS.map((item) => (
+              <b>{item.short}</b>
+              <ChevronRightIcon />
+            </button>
+          ))}
+        </nav>
+        <div className="mg-body">
+          {(users.isError ||
+            sites.isError ||
+            company.isError ||
+            invitations.isError ||
+            (tab === "audit" && audits.isError)) && (
+            <p
+              role="alert"
+              className="management-notice"
+            >
+              일부 정보를 불러오지 못했습니다.{" "}
               <button
                 type="button"
-                key={item.value}
-                onClick={() => selectTask(item.value)}
-                className="management-task-card"
+                onClick={() => {
+                  void users.refetch();
+                  void sites.refetch();
+                  void company.refetch();
+                  void invitations.refetch();
+                  if (tab === "audit") void audits.refetch();
+                }}
               >
-                <span
-                  className="management-task-symbol"
-                  aria-hidden="true"
-                >
-                  <AdminTaskIcon task={item.value} />
-                </span>
-                <div className="management-task-copy">
-                  <strong>{item.label}</strong>
-                  <p>{item.description}</p>
-                  <span>{item.action}</span>
-                </div>
-                <span aria-hidden="true">›</span>
+                다시 시도
               </button>
-            ))}
-          </div>
-        </>
-      ) : null}
-      {(users.isError ||
-        sites.isError ||
-        company.isError ||
-        invitations.isError ||
-        (tab === "audit" && audits.isError)) && (
-        <p
-          role="alert"
-          className="management-notice"
-        >
-          일부 정보를 불러오지 못했습니다.{" "}
-          <button
-            type="button"
-            onClick={() => {
-              void users.refetch();
-              void sites.refetch();
-              void company.refetch();
-              void invitations.refetch();
-              if (tab === "audit") void audits.refetch();
-            }}
-          >
-            다시 시도
-          </button>
-        </p>
-      )}
-      {tab === "users" && (
-        <UserSection
-          users={users.data ?? []}
-          sites={sites.data ?? []}
-          loading={users.isLoading || sites.isLoading}
-          canManageAdmins={
-            session.role === "PLATFORM_ADMIN" || session.role === "SUPER_ADMIN"
-          }
-          currentUserId={session.id}
-        />
-      )}
-      {tab === "invitations" && (
-        <InvitationSection
-          invitations={invitations.data ?? []}
-          sites={sites.data ?? []}
-          canInviteAdmins={
-            session.role === "PLATFORM_ADMIN" || session.role === "SUPER_ADMIN"
-          }
-        />
-      )}
-      {tab === "sites" && (
-        <SiteSection
-          sites={sites.data ?? []}
-          company={company.data ?? null}
-          loading={sites.isLoading || company.isLoading}
-        />
-      )}
-      {tab === "audit" && (
-        <AuditSection
-          rows={audits.data ?? []}
-          loading={audits.isLoading}
-        />
-      )}
-      {tab === "metrics" && <CompanyMetricsEditor />}
+            </p>
+          )}
+          {tab === "users" && (
+            <UserSection
+              users={users.data ?? []}
+              sites={sites.data ?? []}
+              loading={users.isLoading || sites.isLoading}
+              canManageAdmins={
+                session.role === "PLATFORM_ADMIN" ||
+                session.role === "SUPER_ADMIN"
+              }
+              currentUserId={session.id}
+            />
+          )}
+          {tab === "invitations" && (
+            <InvitationSection
+              invitations={invitations.data ?? []}
+              sites={sites.data ?? []}
+              canInviteAdmins={
+                session.role === "PLATFORM_ADMIN" ||
+                session.role === "SUPER_ADMIN"
+              }
+            />
+          )}
+          {tab === "sites" && (
+            <SiteSection
+              sites={sites.data ?? []}
+              company={company.data ?? null}
+              loading={sites.isLoading || company.isLoading}
+            />
+          )}
+          {tab === "audit" && (
+            <AuditSection
+              rows={audits.data ?? []}
+              loading={audits.isLoading}
+            />
+          )}
+          {tab === "metrics" && <CompanyMetricsEditor />}
+        </div>
+      </div>
     </main>
   );
 }
@@ -404,6 +376,7 @@ function UserSection({
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "ACTIVE" | "SUSPENDED"
   >("ALL");
+  const [showFilters, setShowFilters] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 8;
@@ -429,20 +402,32 @@ function UserSection({
   if (loading) return <Loading />;
   return (
     <section>
-      <div className={`${CARD} admin-user-filters mb-4 grid min-w-0 gap-2 p-3`}>
-        <input
-          type="search"
-          className={INPUT}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="이름·이메일·휴대폰번호 검색"
-        />
-        <AnimatedDetails className="management-filters">
-          <summary>
-            필터
-            {roleFilter !== "ALL" || statusFilter !== "ALL" ? " · 적용 중" : ""}
-          </summary>
-          <div>
+      <div className="mg-users">
+        <h2>
+          사용자·권한 <small>{filtered.length}명</small>
+        </h2>
+        <div className="mg-search">
+          <label>
+            <SearchIcon />
+            <input
+              type="search"
+              aria-label="사용자 검색"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="이름 · 이메일 · 휴대폰 검색"
+            />
+          </label>
+          <button
+            className="management-secondary"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            필터{roleFilter !== "ALL" || statusFilter !== "ALL" ? " •" : ""}
+            <ChevronDownIcon />
+          </button>
+        </div>
+        {showFilters && (
+          <div className="mg-options">
             <ChoiceGroup
               legend="권한"
               value={roleFilter}
@@ -468,145 +453,64 @@ function UserSection({
               ]}
             />
           </div>
-        </AnimatedDetails>
-      </div>
-      <p className="text-text-secondary dark:text-text-dark-primary/70 mb-2 px-1 text-xs">
-        각 사용자는 대시보드에 표시하는 병원의 알림을 본인 휴대폰번호로
-        받습니다. 숨긴 병원의 알림은 중지됩니다.
-      </p>
-      <div className={`${CARD} overflow-x-auto`}>
-        <table className="admin-card-table admin-user-table w-full min-w-[900px] text-left text-sm whitespace-nowrap">
-          <thead className="text-text-secondary dark:text-text-dark-primary/70 border-b border-slate-200 bg-slate-50 text-xs dark:border-white/10 dark:bg-white/5">
-            <tr>
-              <th
-                scope="col"
-                className="px-3 py-3 font-bold"
-              >
-                이름
-              </th>
-              <th
-                scope="col"
-                className="px-3 py-3 font-bold"
-              >
-                이메일 (아이디)
-              </th>
-              <th
-                scope="col"
-                className="px-3 py-3 font-bold"
-              >
-                휴대폰번호
-              </th>
-              <th
-                scope="col"
-                className="px-3 py-3 font-bold"
-              >
-                권한
-              </th>
-              <th
-                scope="col"
-                className="px-3 py-3 font-bold"
-              >
-                상태
-              </th>
-              <th
-                scope="col"
-                className="px-3 py-3 font-bold"
-              >
-                병원
-              </th>
-              <th
-                scope="col"
-                className="px-3 py-3 font-bold"
-              >
-                최근 로그인
-              </th>
-              <th
-                scope="col"
-                className="px-3 py-3 font-bold"
-              >
-                관리
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-white/7">
-            {pageUsers.map((user) => (
-              <Fragment key={user.id}>
-                <tr className="admin-user-hover-row">
-                  <td
-                    data-label="이름"
-                    className="px-3 py-3 font-bold"
-                  >
-                    {user.name}
-                  </td>
-                  <td
-                    data-label="이메일"
-                    className="px-3 py-3"
-                  >
-                    {user.email}
-                  </td>
-                  <td
-                    data-label="휴대폰번호"
-                    className="px-3 py-3 whitespace-nowrap"
-                  >
-                    {formatPhone(user.phone) || "미등록"}
-                  </td>
-                  <td
-                    data-label="권한"
-                    className="px-3 py-3 whitespace-nowrap"
-                  >
-                    {roleLabel(user.role)}
-                  </td>
-                  <td
-                    data-label="상태"
-                    className="px-3 py-3"
-                  >
-                    <StatusPill status={user.status} />
-                  </td>
-                  <td
-                    data-label="병원"
-                    className="px-3 py-3 whitespace-nowrap"
-                  >
-                    {user.role === "USER" ? `${user.siteIds.length}곳` : "전체"}
-                  </td>
-                  <td
-                    data-label="최근 로그인"
-                    className="px-3 py-3 whitespace-nowrap"
-                  >
-                    {formatDate(user.lastLoginAt)}
-                  </td>
-                  <td
-                    data-label="관리"
-                    className="px-3 py-3"
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditingId((current) =>
-                          current === user.id ? null : user.id,
-                        )
-                      }
-                      aria-expanded={editingId === user.id}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-sky-700 dark:border-white/10 dark:text-sky-300"
-                    >
-                      {editingId === user.id ? "수정 닫기" : "정보·권한 수정"}
-                    </button>
-                  </td>
-                </tr>
-                <tr className="admin-editor-row admin-collapse-row">
-                  <td colSpan={8}>
-                    <Collapsible open={editingId === user.id} unmountOnClose>
-                      <UserEditor user={user} sites={sites} canManageAdmins={canManageAdmins} currentUserId={currentUserId} />
-                    </Collapsible>
-                  </td>
-                </tr>
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+        )}
+        {pageUsers.map((user) => (
+          <div
+            className="mg-person"
+            key={user.id}
+          >
+            <button
+              className="mg-entry"
+              aria-expanded={editingId === user.id}
+              onClick={() =>
+                setEditingId(editingId === user.id ? null : user.id)
+              }
+            >
+              <span className="mg-round">
+                {user.name.charAt(0) || user.email.charAt(0)}
+              </span>
+              <span className="mg-name">
+                <strong>{user.name}</strong>{" "}
+                <span className="text-text-secondary text-xs lg:hidden">
+                  {roleLabel(user.role)}
+                </span>
+                <small>{user.email}</small>
+              </span>
+              <span className="mg-role hidden lg:block">
+                {roleLabel(user.role)}
+              </span>
+              <StatusPill status={user.status} />
+              <ChevronRightIcon />
+            </button>
+            {editingId === user.id && (
+              <div className="mg-edit">
+                <p>
+                  접근 병원{" "}
+                  {user.role === "USER" ? user.siteIds.length + "곳" : "전체"} ·{" "}
+                  {formatPhone(user.phone) || "휴대폰 미등록"}
+                </p>
+                <p>표시하는 병원의 알림만 본인 휴대폰으로 받습니다.</p>
+                <UserEditor
+                  user={user}
+                  sites={sites}
+                  canManageAdmins={canManageAdmins}
+                  currentUserId={currentUserId}
+                />
+              </div>
+            )}
+          </div>
+        ))}
         {filtered.length === 0 && <Empty>조건에 맞는 사용자가 없습니다.</Empty>}
       </div>
       {filtered.length > 0 && (
-        <Pagination page={page} total={filtered.length} pageSize={pageSize} onPageChange={setPage} label="사용자 페이지" unit="명" />
+        <Pagination
+          page={page}
+          total={filtered.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          label="사용자 페이지"
+          unit="명"
+        />
       )}
     </section>
   );
@@ -695,7 +599,11 @@ function UserEditor({
   }
 
   async function createPasswordReset() {
-    if (resetting || !window.confirm(`${user.email}로 비밀번호 재설정 이메일을 발송할까요?`)) return;
+    if (
+      resetting ||
+      !window.confirm(`${user.email}로 비밀번호 재설정 이메일을 발송할까요?`)
+    )
+      return;
     setResetting(true);
     setMessage(null);
     try {
@@ -825,7 +733,7 @@ function UserEditor({
           onChange={setSiteIds}
         />
       )}
-      {(
+      {
         <div className="management-user-actions mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4 dark:border-white/7">
           {message && (
             <span className="text-text-secondary text-xs">{message}</span>
@@ -836,24 +744,35 @@ function UserEditor({
             onClick={createPasswordReset}
             className="dark:text-text-dark-primary/75 cursor-pointer rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
           >
-            {resetting ? <><CircleLoader size="xs" inline /> 이메일 발송 중</> : "비밀번호 재설정 요청"}
-          </button>
-          {!immutable && <button
-            type="button"
-            disabled={saving || resetting}
-            onClick={save}
-            className="action-save bg-button-primary hover:bg-button-primary-hover cursor-pointer rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 disabled:opacity-50"
-          >
-            {saving ? (
-              <CircleLoader
-                size="xs"
-                inline
-              />
+            {resetting ? (
+              <>
+                <CircleLoader
+                  size="xs"
+                  inline
+                />{" "}
+                이메일 발송 중
+              </>
             ) : (
-              "변경 저장"
+              "비밀번호 재설정 요청"
             )}
           </button>
-          }
+          {!immutable && (
+            <button
+              type="button"
+              disabled={saving || resetting}
+              onClick={save}
+              className="action-save bg-button-primary hover:bg-button-primary-hover cursor-pointer rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 disabled:opacity-50"
+            >
+              {saving ? (
+                <CircleLoader
+                  size="xs"
+                  inline
+                />
+              ) : (
+                "변경 저장"
+              )}
+            </button>
+          )}
           {canDelete && (
             <button
               type="button"
@@ -865,7 +784,7 @@ function UserEditor({
             </button>
           )}
         </div>
-      )}
+      }
       {confirmDelete && canDelete && (
         <DeleteAccountDialog
           email={user.email}
@@ -1353,7 +1272,8 @@ function SiteSection({
     <section>
       <AnimatedDetails className="management-disclosure mb-4">
         <summary>
-          병원 추가 <span>새 모니터링 병원을 등록할 때</span><ChevronDownIcon className="management-disclosure-chevron" />
+          병원 추가 <span>새 모니터링 병원을 등록할 때</span>
+          <ChevronDownIcon className="management-disclosure-chevron" />
         </summary>
         <form
           onSubmit={create}
@@ -1463,7 +1383,9 @@ function SiteSection({
 function SiteEditor({ site }: { site: SiteOption }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(site.name ?? "");
-  const [address, setAddress] = useState(site.baseAddress ?? site.address ?? "");
+  const [address, setAddress] = useState(
+    site.baseAddress ?? site.address ?? "",
+  );
   const [addressCodes, setAddressCodes] = useState<AddressCodes | null>(null);
   const [addressDetail, setAddressDetail] = useState(site.addressDetail ?? "");
   const [contactName, setContactName] = useState(site.contactName ?? "");
@@ -1484,7 +1406,8 @@ function SiteEditor({ site }: { site: SiteOption }) {
           body: JSON.stringify({
             name,
             address: address || null,
-            addressDetail, addressCodes,
+            addressDetail,
+            addressCodes,
             contactName: contactName || null,
             contactPhone: contactPhone || null,
             timezone,
@@ -1543,8 +1466,17 @@ function SiteEditor({ site }: { site: SiteOption }) {
               onChange={(event) => setTimezone(event.target.value)}
             />
           </label>
-          <AddressField value={address} onChange={(value, codes) => { setAddress(value); setAddressCodes(codes); }} detail={addressDetail} onDetailChange={setAddressDetail} inputClassName={INPUT}
-            className="text-text-secondary text-xs font-bold sm:col-span-2" />
+          <AddressField
+            value={address}
+            onChange={(value, codes) => {
+              setAddress(value);
+              setAddressCodes(codes);
+            }}
+            detail={addressDetail}
+            onDetailChange={setAddressDetail}
+            inputClassName={INPUT}
+            className="text-text-secondary text-xs font-bold sm:col-span-2"
+          />
           <label className="text-text-secondary text-xs font-bold">
             담당자
             <input
@@ -1669,7 +1601,10 @@ function AuditRows({
           data-label="대상"
           className="p-3"
         >
-          {auditTargetLabel(row.targetType)}{row.targetId ? ` · ${row.targetType === "SITE" ? "병원 코드" : "번호"} ${row.targetId}` : ""}
+          {auditTargetLabel(row.targetType)}
+          {row.targetId
+            ? ` · ${row.targetType === "SITE" ? "병원 코드" : "번호"} ${row.targetId}`
+            : ""}
         </td>
         <td
           data-label="상세"
@@ -1686,7 +1621,10 @@ function AuditRows({
       </tr>
       <tr className="admin-editor-row admin-collapse-row bg-slate-50/70 dark:bg-white/3">
         <td colSpan={5}>
-          <Collapsible open={open} unmountOnClose>
+          <Collapsible
+            open={open}
+            unmountOnClose
+          >
             <div className="p-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <AuditData
@@ -1826,9 +1764,7 @@ function groupSites(sites: SiteOption[]) {
 }
 
 function Loading() {
-  return (
-    <PageLoader />
-  );
+  return <PageLoader />;
 }
 function Empty({ children }: { children: React.ReactNode }) {
   return (
@@ -1864,15 +1800,19 @@ function formatDateTime(value: string) {
   return new Date(value).toLocaleString("ko-KR");
 }
 function auditTargetLabel(value: string) {
-  return ({
-    ACCOUNT_INVITATION: "직원 초대",
-    ALERT_EVENT: "알림",
-    APP_USER: "사용자 계정",
-    COMPANY: "회사 정보",
-    MEETING: "회의록",
-    SITE: "병원",
-    WORKSPACE: "업무 데이터",
-  } as Record<string, string>)[value] || "기타 항목";
+  return (
+    (
+      {
+        ACCOUNT_INVITATION: "직원 초대",
+        ALERT_EVENT: "알림",
+        APP_USER: "사용자 계정",
+        COMPANY: "회사 정보",
+        MEETING: "회의록",
+        SITE: "병원",
+        WORKSPACE: "업무 데이터",
+      } as Record<string, string>
+    )[value] || "기타 항목"
+  );
 }
 function actionLabel(value: string) {
   return (

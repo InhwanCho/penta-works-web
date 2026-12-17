@@ -1,5 +1,5 @@
 small.status[role] {display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:650}
-.status span {display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--work-soft);color:var(--work-focus)}
+.status span {display:grid;line-height:1;flex:none;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--work-soft);color:var(--work-focus)}
 small.status[data-ok=true] {color:#087751}
 .status[data-ok=true] span {background:#09835c;color:white}
 small.status[data-error=true]{color:#b43b30}

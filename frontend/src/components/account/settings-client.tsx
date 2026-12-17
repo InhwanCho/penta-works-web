@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMobileWorkspace } from "@/hooks/use-mobile-workspace";
 import { WorkIcon } from "../workspace/workspace-shell";
 import AccountClient from "./account-client";
@@ -17,6 +17,14 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useMeetingAccess } from "@/components/workspace/meetings-data";
 
+function initialCategory() {
+  if (typeof window === "undefined") return "화면 설정";
+  if (location.hash === "#management") return "업무 및 관리";
+  if (location.hash === "#google-calendar" || new URLSearchParams(location.search).has("googleCalendar"))
+    return "캘린더 연동";
+  return "화면 설정";
+}
+
 export default function SettingsClient() {
   const { session, isAdmin, isLoading } = useAuth();
   const meetingAccess = useMeetingAccess();
@@ -28,13 +36,29 @@ export default function SettingsClient() {
   });
   const mobile = useMobileWorkspace();
   const [account, setAccount] = useState(false);
-  const [category, setCategory] = useState(() =>
-    typeof window !== "undefined" &&
-    (location.hash === "#google-calendar" ||
-      new URLSearchParams(location.search).has("googleCalendar"))
-      ? "캘린더 연동"
-      : "화면 설정",
-  );
+  const [category, setCategory] = useState(initialCategory);
+  useEffect(() => {
+    const restore = () => setCategory(initialCategory());
+    restore();
+    window.addEventListener("popstate", restore);
+    window.addEventListener("hashchange", restore);
+    return () => {
+      window.removeEventListener("popstate", restore);
+      window.removeEventListener("hashchange", restore);
+    };
+  }, []);
+  function chooseCategory(next: string) {
+    const url = new URL(window.location.href);
+    if (next === "업무 및 관리") url.hash = "management";
+    else if (next === "캘린더 연동") url.hash = "google-calendar";
+    else url.hash = "";
+    if (next !== "캘린더 연동") {
+      url.searchParams.delete("googleCalendar");
+      url.searchParams.delete("calendarError");
+    }
+    window.history.replaceState(null, "", url);
+    setCategory(next);
+  }
   if (isLoading) return <PageLoader as="main" />;
   if (!session)
     return (
@@ -224,7 +248,7 @@ export default function SettingsClient() {
                 className="pref-tab"
                 aria-expanded={active === group}
                 onClick={() =>
-                  setCategory(mobile && active === group ? "" : group.label)
+                  chooseCategory(mobile && active === group ? "" : group.label)
                 }
               >
                 <WorkIcon name={group.icon} />
