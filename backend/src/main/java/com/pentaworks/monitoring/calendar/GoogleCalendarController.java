@@ -51,11 +51,12 @@ public class GoogleCalendarController {
  @GetMapping
  public Map<String,Object> status(Authentication auth){
   var u=users.require(auth);
-  var rows=db.queryForList("SELECT inbound_since,sync_token,status,calendar_id,last_error_code,sync_error_code,last_synced_at,synced_event_count FROM user_calendar_connection WHERE user_id=? AND company_id=? AND provider='GOOGLE'",u.id(),u.companyId());
+  var rows=db.queryForList("SELECT id,inbound_since,sync_token,status,calendar_id,last_error_code,sync_error_code,last_synced_at,synced_event_count FROM user_calendar_connection WHERE user_id=? AND company_id=? AND provider='GOOGLE'",u.id(),u.companyId());
   String status=rows.isEmpty()?"DISCONNECTED":rows.get(0).get("status").toString();
   var result=new LinkedHashMap<String,Object>();result.put("configured",configured());result.put("status",status);result.put("connected",status.equals("CONNECTED"));
   var row=rows.isEmpty()?Map.<String,Object>of():rows.get(0);
   result.put("syncEnabled",syncEnabled);
+  result.put("syncing",row.get("id") instanceof Number id && sync.syncing(id.longValue()));
   result.put("twoWay",row.get("inbound_since")!=null);
   result.put("ready",row.get("sync_token")!=null);
   result.put("errorCode",Objects.toString(row.get("last_error_code"),""));
@@ -69,11 +70,14 @@ public class GoogleCalendarController {
  public Map<String,Boolean> direction(Authentication auth,@RequestBody Direction direction){
   var u=users.require(auth);
   if(direction.enabled() && !syncEnabled)throw new BadRequestException("서버에서 캘린더 동기화가 꺼져 있습니다.");
-  int n=db.update("""
-   UPDATE user_calendar_connection SET inbound_since=IF(?,NOW(6),NULL),sync_token=NULL
-   WHERE user_id=? AND company_id=? AND provider='GOOGLE' AND status='CONNECTED'
-   """,direction.enabled(),u.id(),u.companyId());
-  if(n!=1)throw new BadRequestException("구글캘린더를 먼저 연동해주세요.");
+  var rows=db.queryForList("""
+   SELECT id,inbound_since FROM user_calendar_connection
+   WHERE user_id=? AND company_id=? AND provider='GOOGLE' AND status='CONNECTED' FOR UPDATE
+   """,u.id(),u.companyId());
+  if(rows.size()!=1)throw new BadRequestException("구글캘린더를 먼저 연동해주세요.");
+  var row=rows.get(0);
+  if((row.get("inbound_since")!=null)==direction.enabled())return Map.of("twoWay",direction.enabled());
+  db.update("UPDATE user_calendar_connection SET inbound_since=IF(?,NOW(6),NULL),sync_token=NULL WHERE id=?",direction.enabled(),row.get("id"));
   changes.publishEvent(new CalendarChanged(u.companyId()));
   return Map.of("twoWay",direction.enabled());
  }
@@ -124,7 +128,7 @@ public class GoogleCalendarController {
       if(calendar==null||calendar.get("id")==null)throw new IllegalStateException();calendarId=calendar.get("id").toString();
      }
      if(!Objects.equals(calendarId,row.get("calendar_id")))db.update("DELETE FROM calendar_event_mapping WHERE connection_id=?",id);
-     db.update("UPDATE user_calendar_connection SET inbound_since=NULL,sync_token=NULL,calendar_id=?,refresh_token_encrypted=?,status='CONNECTED',last_error_code=NULL WHERE id=?",calendarId,encrypt(refresh),id);
+     db.update("UPDATE user_calendar_connection SET inbound_since=NULL,sync_token=NULL,sync_error_code=NULL,last_synced_at=NULL,synced_event_count=0,calendar_id=?,refresh_token_encrypted=?,status='CONNECTED',last_error_code=NULL WHERE id=?",calendarId,encrypt(refresh),id);
      changes.publishEvent(new CalendarChanged(((Number)row.get("company_id")).longValue()));
      outcome="connected";
     }catch(Exception e){

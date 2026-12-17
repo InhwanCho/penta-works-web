@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./calendar-connection.module.css";
 import CircleLoader from "@/components/icons/circle-loader";
 
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +18,11 @@ export default function CalendarConnection({ userId }: { userId: number }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const key = ["google-calendar-connection", userId];
-  const query = useQuery({ queryKey: key, refetchInterval: q => q.state.data?.syncEnabled && q.state.data.twoWay && !q.state.data.ready && !q.state.data.syncError ? 5000 : false, queryFn: () => apiFetch<{ syncEnabled: boolean; twoWay: boolean; ready: boolean; configured: boolean; connected: boolean; status: string; errorCode: string; syncError: string; lastSyncedAt: string; syncedEventCount: number }>("/integrations/google-calendar") });
+  const query = useQuery({ queryKey: key, refetchInterval: q => {
+    const state=q.state.data;
+    if (!state?.connected || !state.syncEnabled) return false;
+    return state.syncing || (!state.syncError && (!state.lastSyncedAt || (state.twoWay && !state.ready))) ? 5000 : 30000;
+  }, queryFn: () => apiFetch<{ syncing:boolean; syncEnabled: boolean; twoWay: boolean; ready: boolean; configured: boolean; connected: boolean; status: string; errorCode: string; syncError: string; lastSyncedAt: string; syncedEventCount: number }>("/integrations/google-calendar") });
   useEffect(() => {
     const url = new URL(window.location.href);
     const result = url.searchParams.get("googleCalendar");
@@ -55,7 +60,14 @@ export default function CalendarConnection({ userId }: { userId: number }) {
     } catch (e) { setMessage(e instanceof Error ? e.message : "연동 방향을 변경하지 못했습니다."); }
     finally { setBusy(false); }
   }
+  const state=query.data;
+  const canRetry=!!(state?.connected && state.syncEnabled && !state.syncing && state.syncError && !query.isError && !busy);
+  const pending=state?.syncing || busy;
+  const status=query.isError ? "상태 확인 실패" : !state?.connected ? (state?.status==="RECONNECT_REQUIRED"?"재연동 필요":"연동 안 됨")
+    : !state.syncEnabled ? "동기화 꺼짐" : pending ? "동기화 중" : state.syncError ? "동기화 실패"
+    : !state.lastSyncedAt || (state.twoWay && !state.ready) ? "초기 동기화 대기" : "동기화 완료";
   async function syncNow() {
+    if(!canRetry)return;
     setBusy(true);setMessage("");
     try { await apiFetch("/integrations/google-calendar/sync", { method: "POST" }); await cache.invalidateQueries(); setMessage("캘린더 동기화를 완료했습니다."); }
     catch(e) { setMessage(e instanceof Error ? e.message : "일정을 전송하지 못했습니다."); await cache.invalidateQueries({ queryKey: key }); }
@@ -82,17 +94,19 @@ export default function CalendarConnection({ userId }: { userId: number }) {
     <div className="calendar-settings-row">
       <span>
         <strong>구글 캘린더</strong>
-        <small role="status">{query.isPending ? <CircleLoader size="xs" inline /> : query.isError ? "상태 확인 실패" : query.data.connected ? "연동 완료" : query.data.status === "RECONNECT_REQUIRED" ? "재연동 필요" : "연동 안 됨"}</small>
+        <small role="status" className={styles.status} data-ok={status==="동기화 완료"} data-error={query.isError || !!state?.syncError && !pending || state?.status==="RECONNECT_REQUIRED"}>
+          {query.isPending ? <CircleLoader size="xs" inline /> : <><span aria-hidden="true">{status==="동기화 완료"?"✓":pending?"↻":"•"}</span>{status}</>}
+        </small>
       </span>
       <div className="calendar-settings-actions">
         {query.isError ? <button type="button" onClick={() => query.refetch()}>다시 확인</button> : query.data && (
           query.data.connected
-            ? <><button type="button" disabled={busy} onClick={syncNow}>{busy ? <CircleLoader size="xs" inline /> : "지금 동기화"}</button><button type="button" disabled={busy} onClick={disconnect}>해제</button></>
+            ? <><button type="button" disabled={!canRetry} onClick={syncNow}>{canRetry ? "다시 동기화" : "지금 동기화"}</button><button type="button" disabled={!!pending} onClick={disconnect}>해제</button></>
             : <button type="button" disabled={busy || !query.data.configured} onClick={() => { setUnderstood(false); setShowNotice(true); }}>{busy ? <CircleLoader size="xs" inline /> : query.data.status === "RECONNECT_REQUIRED" ? "다시 연동" : "연동하기"}</button>
         )}
       </div>
     </div>
-    <p className="calendar-settings-note">{query.data && !query.data.configured ? "연동 기능을 준비 중입니다." : query.data?.connected ? query.data.syncError ? "동기화에 실패했습니다. 다시 반영하거나 재연동해주세요." : query.data.lastSyncedAt ? `${query.data.syncedEventCount}개 일정 반영 · ${query.data.lastSyncedAt.slice(0, 16)} · 10분마다 동기화` : <CircleLoader size="xs" inline /> : "업무기록·일정·점검 예정을 내 구글캘린더에 자동 반영합니다."}</p>
+    <p className="calendar-settings-note">{query.data && !query.data.configured ? "연동 기능을 준비 중입니다." : query.data?.connected ? !query.data.syncEnabled ? "서버 동기화가 꺼져 있습니다." : query.data.syncError && !pending ? "동기화에 실패했습니다. 다시 반영하거나 재연동해주세요." : query.data.lastSyncedAt ? `${query.data.syncedEventCount}개 일정 반영 · ${query.data.lastSyncedAt.slice(0, 16)} · 10분마다 동기화` : <CircleLoader size="xs" inline /> : "업무기록·일정·점검 예정을 내 구글캘린더에 자동 반영합니다."}</p>
     {query.data?.connected && <>
       <div className="settings-switch relative !m-0">
         <div className="min-w-0">
@@ -110,8 +124,8 @@ export default function CalendarConnection({ userId }: { userId: number }) {
             </button>
           </div>
           <span id="calendar-direction" role="status" className="mt-1 block text-[0.8125rem] text-[var(--work-muted)]">
-            {!query.data.syncEnabled ? "서버 동기화 꺼짐" : !query.data.twoWay ? "MReyes ↔ Google 캘린더 · 꺼짐" :
-              !query.data.ready ? (query.data.syncError ? "초기 동기화 실패" : "초기 동기화 중…") : "MReyes ↔ Google 캘린더"}
+            {!query.data.syncEnabled ? "서버 동기화 꺼짐" : !query.data.twoWay ? "MReyes → Google 캘린더" :
+              query.data.syncError && !pending ? "양방향 동기화 실패" : !query.data.ready ? "초기 동기화 중…" : "MReyes ↔ Google 캘린더"}
           </span>
         </div>
         <button
@@ -121,7 +135,7 @@ export default function CalendarConnection({ userId }: { userId: number }) {
           aria-describedby="calendar-direction"
           aria-checked={query.data.twoWay}
           className="shrink-0 after:absolute after:inset-0 disabled:opacity-60"
-          disabled={busy || (!query.data.syncEnabled && !query.data.twoWay)}
+          disabled={pending || query.isError || (!query.data.syncEnabled && !query.data.twoWay)}
           onClick={() => query.data?.twoWay ? void direction(false) : confirmDialog.current?.showModal()}
         >
           <span aria-hidden="true" className="reference-switch-track"><span /></span>
@@ -138,16 +152,16 @@ export default function CalendarConnection({ userId }: { userId: number }) {
       </div>
       <div className="!mt-0 text-[0.8125rem] leading-relaxed break-keep text-[var(--work-muted)]">
         {query.data.twoWay && <p>양방향 연동을 켜면 <strong className="text-[var(--work-ink)]">‘MReyes 업무 일정’</strong>의 변경·삭제가 회사에 반영됩니다. 개인 일정은 다른 캘린더에 저장하세요.</p>}
-        <details className="group mt-1">
+        <details className={styles.guide}>
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-[var(--work-ink)] [&::-webkit-details-marker]:hidden">
             연동 범위와 복구 방법
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
           </summary>
-          <dl className="space-y-3 rounded-xl bg-[var(--work-soft)] p-3 [&_dt]:font-semibold [&_dt]:text-[var(--work-ink)]">
+          <dl className={styles.grid}>
             <div><dt>일정</dt><dd>초기 동기화 후 Google에서 참석자와 반복 설정 없이 만든 일정은 회사 공용 일정으로 등록됩니다.</dd></div>
             <div><dt>업무기록</dt><dd>제목·내용·날짜 수정과 삭제가 반영됩니다. 장비·부품 변경 기록은 웹앱에서만 정정할 수 있습니다.</dd></div>
             <div><dt>점검기한</dt><dd>날짜만 바꿀 수 있습니다. 삭제하면 지정일이 해제되고 완료 이력이 있으면 기한을 다시 계산합니다.</dd></div>
-            <div><dt>동시 수정과 복구</dt><dd>양쪽에서 동시에 수정하면 웹앱 내용이 우선합니다. 최고관리자는 설정의 ‘캘린더 변경 이력·복구’에서 되돌릴 수 있습니다.</dd></div>
+            <div><dt>변경 이력과 복구</dt><dd>동시에 수정하면 웹앱 내용이 우선합니다. 최고관리자는 변경 이력에서 복구할 수 있습니다.</dd></div>
           </dl>
         </details>
       </div>

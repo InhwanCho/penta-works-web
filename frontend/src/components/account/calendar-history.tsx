@@ -192,7 +192,7 @@ function Compare({
             {c.actor || "정보 없음"}
           </p>
           <p>
-            {c.hospitalName || c.current.site || "일반 업무"} · {c.sourceKey}
+            {c.hospitalName || c.current.site || "일반 업무"}
           </p>
           <table className={styles.compare}>
             <thead>
@@ -212,7 +212,7 @@ function Compare({
                   }
                 >
                   <th scope="row">{name}</th>
-                  <td>
+                  <td data-label={editing?"복구할 값":"변경 전"}>
                     {cell(c.previous, key) === cell(c.current, key) &&
                     c.current.deleted
                       ? "—"
@@ -220,7 +220,7 @@ function Compare({
                         ? draft[key] || "—"
                         : cell(c.previous, key)}
                   </td>
-                  <td>{cell(c.current, key)}</td>
+                  <td data-label="변경 후">{cell(c.current, key)}</td>
                 </tr>
               ))}
             </tbody>
@@ -320,7 +320,7 @@ export default function CalendarHistory() {
   if (!session || !["SUPER_ADMIN", "PLATFORM_ADMIN"].includes(session.role))
     return (
       <main className="work-page">
-        <Link href="/settings">‹ 설정</Link>
+        <Link href="/settings#google-calendar">‹ 캘린더 연동</Link>
         <p>최고관리자만 이용할 수 있습니다.</p>
       </main>
     );
@@ -336,6 +336,7 @@ function HistoryTable({ userId }: { userId: number }) {
   const cache = useQueryClient();
   const [draft, setDraft] = useState(defaults);
   const [filters, setFilters] = useState(defaults);
+  const [expanded,setExpanded]=useState(false);
   const [trash, setTrash] = useState(false);
   const [page, setPage] = useState(1);
   const [selected, select] = useState<Change | null>(null);
@@ -415,10 +416,10 @@ function HistoryTable({ userId }: { userId: number }) {
   return (
     <main className={"work-page " + styles.page}>
       <Link
-        href="/settings"
+        href="/settings#google-calendar"
         className={styles.back}
       >
-        ‹ 설정
+        ‹ 캘린더 연동
       </Link>
       <div className={styles.heading}>
         <h1>캘린더 변경 이력·복구</h1>
@@ -466,7 +467,10 @@ function HistoryTable({ userId }: { userId: number }) {
             초기화
           </button>
         </div>
-        <div className={styles.controls}>
+        <button type="button" className={styles.filterToggle} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+          상세 필터 {Object.entries(filters).filter(([key,v])=>key!=="q"&&v).length||""} {expanded?"⌃":"⌄"}
+        </button>
+        <div className={styles.controls} hidden={!expanded}>
           {(
             [
               [
@@ -535,7 +539,7 @@ function HistoryTable({ userId }: { userId: number }) {
         </button>
       </div>
       {notice && <p role="status">{notice}</p>}
-      <div className="work-panel">
+      <div className={"work-panel "+styles.records}>
         {query.isPending ? (
           <p className={styles.empty}>조회 중…</p>
         ) : query.isError ? (

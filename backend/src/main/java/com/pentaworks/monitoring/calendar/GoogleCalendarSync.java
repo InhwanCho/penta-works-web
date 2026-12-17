@@ -35,14 +35,24 @@ public class GoogleCalendarSync {
   var factory=new SimpleClientHttpRequestFactory();factory.setConnectTimeout(10000);factory.setReadTimeout(15000);
   this.http=RestClient.builder().requestFactory(factory).build();
  }
+ private final Map<Long,Integer> active=new java.util.concurrent.ConcurrentHashMap<>();
+ boolean syncing(long id){return active.containsKey(id);}
+
  public Map<String,Object> syncUser(CurrentUser u){
   if(!enabled)throw new BadRequestException("일정 동기화를 준비 중입니다.");
   var ids=db.queryForList("SELECT id FROM user_calendar_connection WHERE user_id=? AND company_id=? AND status='CONNECTED'",Long.class,u.id(),u.companyId());
   if(ids.isEmpty())throw new BadRequestException("구글캘린더를 먼저 연동해주세요.");
-  if(!sync(ids.get(0)))throw new BadRequestException("일정을 전송하지 못했습니다. 연동 상태를 확인하고 다시 시도해주세요.");
+  long id=ids.get(0);
+  if(active.putIfAbsent(id,1)!=null)throw new BadRequestException("이미 동기화 중입니다.");
+  if(!runSync(id))throw new BadRequestException("일정을 전송하지 못했습니다. 연동 상태를 확인하고 다시 시도해주세요.");
   return Map.of("synced",true);
  }
  boolean sync(long id){
+  // Scheduled passes must not lose changes queued during a manual run.
+  active.merge(id,1,Integer::sum);
+  return runSync(id);
+ }
+ private boolean runSync(long id){
   try{
    // Commit inbound writes and their cursor before sending any remote changes.
    var session=new SyncSession();
@@ -58,7 +68,7 @@ public class GoogleCalendarSync {
    }
    db.update("UPDATE user_calendar_connection SET sync_error_code=?,status=CASE WHEN ? THEN 'RECONNECT_REQUIRED' ELSE status END WHERE id=? AND status='CONNECTED'",code,reconnect,id);
    return false;
-  }
+  } finally { active.computeIfPresent(id,(key,count)->count==1?null:count-1); }
  }
  // Kept only for the two phases of this invocation. Never reuse a token across reconnects.
  private static final class SyncSession {

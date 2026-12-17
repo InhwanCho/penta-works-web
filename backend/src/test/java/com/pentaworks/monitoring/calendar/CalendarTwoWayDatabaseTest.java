@@ -107,6 +107,22 @@ class CalendarTwoWayDatabaseTest {
     long latest() { return ((Number)history.history(null,0).get(0).get("id")).longValue(); }
     void restore(long id) { tx.executeWithoutResult(s->history.restore(null,id)); }
 
+    @Test void repeatedEnablePreservesCursorAndSyncStatus() {
+        var controller=new GoogleCalendarController(db,users,changes);
+        ReflectionTestUtils.setField(controller,"syncEnabled",true);
+        ReflectionTestUtils.setField(controller,"sync",sync);
+        assertTrue(sync.sync(1));
+        controller.direction(null,new GoogleCalendarController.Direction(true));
+        assertEquals("cursor",db.queryForObject("SELECT sync_token FROM user_calendar_connection",String.class));
+        assertEquals(false,controller.status(null).get("syncing"));
+        controller.direction(null,new GoogleCalendarController.Direction(false));
+        assertEquals(false,controller.status(null).get("ready"));
+        controller.direction(null,new GoogleCalendarController.Direction(true));
+        assertEquals(true,controller.status(null).get("twoWay"));
+        assertTrue(sync.sync(1));
+        assertEquals(true,controller.status(null).get("ready"));
+    }
+
     @Test void deleteRestoreAndRejectStaleOrUnauthorizedReplay() {
         String old=eventId("record:1");
         events.put(old,json.createObjectNode().put("id",old).put("status","cancelled"));
