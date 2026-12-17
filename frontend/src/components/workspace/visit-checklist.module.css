@@ -1,0 +1,125 @@
+.key,
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #975806;
+  font-style: normal;
+  font-weight: 650;
+  flex: none;
+}
+.mark {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  background: #ffedbd;
+  padding: 2px;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.list {
+  grid-column: 1/-1;
+  min-width: 0;
+  border-radius: 10px;
+  background: #fff6e4;
+  color: #854e06;
+  border: 1px solid #f6e3bb;
+  font-size: 0.8125rem;
+}
+.list[data-open="true"] {
+  background: #f1faf6;
+  border-color: #cde9de;
+  color: #0a7154;
+  padding-bottom: 7px;
+}
+.list .key {
+  color: inherit;
+}
+.list button,
+.list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  padding: 0 13px;
+}
+.list button {
+  font-size: inherit;
+  color: inherit;
+}
+.list button span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.list button :is(strong, small, svg) {
+  flex: none;
+  white-space: nowrap;
+  font-size: inherit;
+}
+.list button > svg {
+  margin-left: auto;
+}
+.list[data-open="true"] button > svg {
+  transform: rotate(180deg);
+  margin-left: 0;
+}
+.list[data-open="true"] strong {
+  margin-left: auto;
+}
+.list label {
+  min-height: 34px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  color: var(--work-ink);
+}
+.list input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: #148264;
+}
+.list input:checked + span {
+  color: var(--work-muted);
+  text-decoration: line-through;
+}
+:global(.dark) .list {
+  background: #43351d;
+  color: #ffdc94;
+  border-color: #73542c;
+}
+:global(.dark) .list[data-open="true"] {
+  background: #163a34;
+  color: #88e2c2;
+  border-color: #32665a;
+}
+:global(.dark) .key:not(.list *) {
+  color: #ffdc94;
+}
+@media (min-width: 1024px) {
+  .list {
+    margin-left: 163px;
+    grid-row: 2;
+  }
+}
+@media (max-width: 1023px) {
+  .mark {
+    top: 3px;
+    right: 2px;
+    padding: 1px;
+  }
+  .mark svg {
+    width: 12px;
+    height: 12px;
+  }
+  .list label {
+    min-height: 42px;
+  }
+  .list button,
+  .list label {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+}

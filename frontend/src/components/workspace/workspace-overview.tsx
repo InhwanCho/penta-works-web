@@ -1,4 +1,6 @@
 "use client";
+import {nextVisits} from "./visit-preparations";
+import {VisitChecklist,VisitMark} from "./visit-checklist";
 import AnimatedDetails from "@/components/common/animated-details";
 
 import InspectionMemo from "./inspection-memo";
@@ -82,7 +84,16 @@ function calendarColor(type: string) {
   return "gcal-other";
 }
 export default function OverviewPage() {
-  const today = dayString();
+  const [clock,setClock]=useState(()=>new Date());
+  useEffect(()=>{
+    const tick=()=>setClock(new Date());
+    const timer=window.setInterval(tick,30000);
+    window.addEventListener("focus",tick);
+    return ()=>{window.clearInterval(timer);window.removeEventListener("focus",tick);};
+  },[]);
+  const today = dayString(clock);
+  const now=today+"T"+clock.toLocaleTimeString("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  const [checking,setChecking]=useState<number|null>(null);
   const mobile = useMobileWorkspace();
   const [searchOpen, setSearchOpen] = useState(false);
   const [detailHref, setDetailHref] = useState<string | null>(null);
@@ -128,7 +139,8 @@ export default function OverviewPage() {
     retainMonthData: true,
     recordFrom: range.from,
     recordTo: range.to,
-    scheduleFrom: range.from,
+    // Include intervening visits when browsing a distant month.
+    scheduleFrom: range.from > today ? today : range.from,
     scheduleTo: range.to,
   });
   const planning = usePlanning(),
@@ -238,6 +250,7 @@ export default function OverviewPage() {
   due.sort((a, b) => a.date.localeCompare(b.date));
   const upcomingDue = due.filter((d) => d.days <= 45);
   const preparations = planning.data?.preparations || [];
+  const {visits,dates}=useMemo(()=>nextVisits(schedules.isPlaceholderData?[]:schedules.data??[],planning.data?.preparations??[],now),[schedules.data,schedules.isPlaceholderData,planning.data,now]);
   const preparationGroups = Array.from(
     preparations.reduce((groups, item) => {
       const key = item.siteId || "general";
@@ -274,17 +287,22 @@ export default function OverviewPage() {
     void planning.refetch();
   }
   async function check(id: number, done: boolean) {
+    if(checking!==null)return;
+    setChecking(id);
     setError("");
     try {
       await apiFetch(`/workspace/preparations/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ done }),
       });
+      qc.setQueryData<typeof planning.data>(["workspace-planning",session?.id],data=>data&&({
+        ...data,preparations:data.preparations.map(item=>item.id===id?{...item,done}:item)
+      }));
       if (done) showToast("완료했습니다. 24시간 뒤 목록에서 사라집니다.");
       await qc.invalidateQueries({ queryKey: ["workspace-planning"] });
     } catch (e) {
       setError(errorText(e));
-    }
+    } finally { setChecking(null); }
   }
   const [deletingRecord, setDeletingRecord] = useState<number | null>(null);
   const [recordError, setRecordError] = useState("");
@@ -529,7 +547,7 @@ export default function OverviewPage() {
               <button
                 key={day}
                 type="button"
-                aria-label={`${dateLabel(day)}, 기록 ${logs.length}건, 일정 ${events.length}건, 점검 예정 ${dueItems.length}건`}
+                aria-label={`${dateLabel(day)}, 기록 ${logs.length}건, 일정 ${events.length}건, 점검 예정 ${dueItems.length}건${dates.has(day)?", 준비물 있음":""}`}
                 aria-haspopup="dialog"
                 aria-pressed={selected === day}
                 className={`work-calendar-day ${day.slice(0, 7) !== month ? "outside" : ""} ${selected === day ? "selected" : ""} ${today === day ? "today" : ""}`}
@@ -540,6 +558,7 @@ export default function OverviewPage() {
                 }}
               >
                 <span>{Number(day.slice(8))}</span>
+                {dates.has(day)&&<VisitMark/>}
                 <div className="work-calendar-tags">
                   {tags.map((t, i) => (
                     <span
@@ -566,6 +585,7 @@ export default function OverviewPage() {
           <span className="gcal-office">● 사무실</span>
           <span className="gcal-edu">● 교육·세미나</span>
           <span className="gcal-other">● 기타</span>
+          {!!dates.size&&<VisitMark legend/>}
         </div>
       </section>
       {searchOpen && <WorkspaceSearch onClose={() => setSearchOpen(false)} onOpenDetail={mobile ? setDetailHref : undefined} />}
@@ -643,9 +663,12 @@ export default function OverviewPage() {
               }}
             />
             {scheduleError && <p role="alert" className="work-error">{scheduleError}</p>}
+            {error && <p role="alert" className="work-error">{error}</p>}
             {daySchedules.length ? (
               <div className="agenda-list">
-                {daySchedules.map((s) => (
+                {daySchedules.map((s) => {
+                  const visit=visits.get(s.id);
+                  return (
                   <div className="agenda-item" key={s.id}>
                   <DayEntry
                     href={`/schedule?date=${selected}#schedule-${s.id}`}
@@ -655,6 +678,7 @@ export default function OverviewPage() {
                     description={s.siteName ? s.body?.trim() || s.title : undefined}
                     meta={scheduleTimeLabel(s.startAt, s.endAt)}
                   />
+                  {visit?.date===selected && <VisitChecklist key={visit.date+today} items={visit.items} today={selected===today} busy={checking} check={check}/>}
                   <div className="agenda-actions">
                     {s.serviceType === "PM" && s.siteId && <PmDateEditor compact siteId={s.siteId} date={s.startAt.slice(0,10)} schedule={s} />}
                     {!!session && <>
@@ -663,7 +687,7 @@ export default function OverviewPage() {
                     </>}
                   </div>
                   </div>
-                ))}
+                );})}
               </div>
             ) : !schedules.isPending && !schedules.error ? (
               <div className="day-empty-card"><p className="day-empty">등록된 일정이 없습니다.</p></div>
@@ -784,7 +808,7 @@ export default function OverviewPage() {
                       </h3>
                       {group.items.map((p) => (
                         <label className={`work-preparation ${p.done ? "done" : ""}`} key={p.id}>
-                          <input type="checkbox" checked={p.done} onChange={(e) => void check(p.id, e.target.checked)} />
+                          <input type="checkbox" checked={p.done} disabled={checking!==null} onChange={(e) => void check(p.id, e.target.checked)} />
                           <strong>{p.content}</strong>
                         </label>
                       ))}
