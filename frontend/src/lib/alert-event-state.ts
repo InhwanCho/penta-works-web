@@ -1,7 +1,7 @@
 import type { AlertEventSummary } from "@/lib/api";
 
 export type AlertEventFilter = "all" | "open" | "unacknowledged" | "failed" | "skipped";
-export const DEFAULT_ALERT_EVENT_FILTER: AlertEventFilter = "unacknowledged";
+export const DEFAULT_ALERT_EVENT_FILTER: AlertEventFilter = "all";
 type EventState = Pick<AlertEventSummary, "eventType" | "acknowledgedAt" | "recoveredAt" | "deliveryStatus">;
 
 export function needsAcknowledgement(event: EventState) {
