@@ -96,7 +96,7 @@ export default function DashboardClient() {
   useEffect(() => { const params=new URLSearchParams(window.location.search); if (params.get("view") === "alerts" && !params.has("scrollTo")) setStatusFilter("configured"); }, []);
   const [metricSelection, setMetricSelection] = useState<MetricSelection | null>(null);
   const closeMetricInfo = useCallback(() => setMetricSelection(null), []);
-  const inspectMetric = useCallback((row: SiteRow, metric: MetricDef) => setMetricSelection({siteId: row.siteDb, hospital: row.name ?? "병원명 없음", metricKey: metric.key, label: metric.label ?? metric.code}), []);
+  const inspectMetric = useCallback((row: SiteRow, metric: MetricDef) => setMetricSelection({siteId: row.siteDb, unit: metric.unit, metricKey: metric.key, label: metric.label ?? metric.code}), []);
   const [selectedAlert, setSelectedAlert] = useState<{siteId: string; metricKey?: string; pane?: AlertSettingsPane; onlyMetric?: boolean} | null>(null);
   const openAlertSettings = useCallback((siteId: string, metricKey?: string) => setSelectedAlert({siteId, metricKey}), []);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
@@ -169,6 +169,7 @@ export default function DashboardClient() {
 
   const { meta, ctrl } = data;
   const dashboardMetrics = metrics;
+  const inspectedRow = displayedRows.find(row => row.siteDb === metricSelection?.siteId);
   const allColumns = orderedColumns(dashboardColumns(data.metricConfig), preferences.columnOrder);
   const visibleColumns = preferences.columns === null ? allColumns : allColumns.filter(column => preferences.columns!.includes(column.key));
   const displayStats = {
@@ -263,6 +264,7 @@ export default function DashboardClient() {
           </section>
         ) : (
           <DashboardExcelView
+            selectedMetric={metricSelection}
             onInspectMetric={inspectMetric}
             onOpenAlertSettings={openAlertSettings}
             rows={sortedRows}
@@ -277,7 +279,7 @@ export default function DashboardClient() {
         <p className="dashboard-compact-feedback text-text-secondary mt-1 shrink-0 px-1 text-center text-[10px] leading-3 lg:hidden dark:text-text-dark-primary/70">
           화면 갱신 {fmtYmdHms(meta.nowMs)} · 5분마다 자동 갱신{data.stats.openAlerts > 0 ? ` · 진행 중 알림 ${data.stats.openAlerts}건` : ""}
         </p>
-        {metricSelection && <DashboardMetricInfo selection={metricSelection} onClose={closeMetricInfo} onEdit={() => { setSelectedAlert({siteId: metricSelection.siteId, metricKey: metricSelection.metricKey, onlyMetric: true}); closeMetricInfo(); }} />}
+        {metricSelection && inspectedRow && <DashboardMetricInfo key={userId} row={inspectedRow} selection={metricSelection} onClose={closeMetricInfo} onEdit={() => { setSelectedAlert({siteId: metricSelection.siteId, metricKey: metricSelection.metricKey, onlyMetric: true}); closeMetricInfo(); }} />}
         {selectedAlert && <SiteAlertSettingsDialog key={`${selectedAlert.siteId}:${selectedAlert.metricKey ?? ""}`} siteId={selectedAlert.siteId} initialMetricKey={selectedAlert.metricKey} initialPane={selectedAlert.pane} onlyMetricKey={selectedAlert.onlyMetric ? selectedAlert.metricKey : undefined} onClose={() => setSelectedAlert(null)} />}
       </main>
       {mobileControls}

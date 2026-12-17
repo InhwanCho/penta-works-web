@@ -85,6 +85,7 @@ export default function DashboardExcelView({
   metrics,
   columns,
   onOpenAlertSettings,
+  selectedMetric,
   onInspectMetric,
   onResetFilters,
   emptyMessage,
@@ -95,6 +96,7 @@ export default function DashboardExcelView({
   ctrl: Record<string, CtrlRange>;
   metrics: MetricDef[];
   columns: CompanyMetric[];
+  selectedMetric: {siteId:string;metricKey:string} | null;
   onInspectMetric: (row: SiteRow, metric: MetricDef) => void;
   onOpenAlertSettings: (siteId: string, metricKey?: string) => void;
 }) {
@@ -103,7 +105,6 @@ export default function DashboardExcelView({
     key: string;
     hospital: string;
     column: string;
-    metric: boolean;
   } | null>(null);
   const headerScrollRef = useRef<HTMLDivElement>(null);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
@@ -150,13 +151,12 @@ export default function DashboardExcelView({
   const selectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selectCell = (row: SiteRow, column: string, metric?: MetricDef) => {
-    if (metric) onInspectMetric(row, metric);
+    if (metric) { setSelectedCell(null); onInspectMetric(row, metric); return; }
     if (selectionTimer.current) clearTimeout(selectionTimer.current);
     setSelectedCell({
       key: `${row.siteDb}:${column}`,
       hospital: row.name ?? "병원명 없음",
       column,
-      metric: Boolean(metric),
     });
     selectionTimer.current = setTimeout(() => setSelectedCell(null), 3000);
   };
@@ -342,7 +342,7 @@ export default function DashboardExcelView({
                           className={[
                             "cursor-cell px-[3px] py-[5px] text-right leading-tight whitespace-nowrap tabular-nums lg:px-3 lg:py-2",
                             CELL_BORDER,
-                            selectedCell?.key === `${row.siteDb}:${m.code}`
+                            selectedMetric?.siteId === row.siteDb && selectedMetric.metricKey === m.key
                               ? "relative z-10 outline-1 -outline-offset-1 outline-[var(--control-active-border)] bg-[var(--control-active-bg)]"
                               : "",
                             alert
@@ -375,7 +375,7 @@ export default function DashboardExcelView({
         </p>
       </div>
 
-      {selectedCell && !selectedCell.metric ? (
+      {selectedCell ? (
         <div
           role="status"
           aria-live="polite"

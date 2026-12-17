@@ -50,7 +50,7 @@ public class CompanyAlertPolicyService {
     public record Saved(long revision, Policy policy) {}
     public record HospitalView(String siteId, String name, Hospital settings, LocalDate coldHeadReplacedAt, LocalDate quietUntil) {}
     public record View(long revision, Policy policy, boolean canEdit, List<HospitalView> hospitals) {}
-    private record AverageCache(LocalDate reset, Instant expires, Double value, int samples) {}
+    record AverageCache(LocalDate reset, Instant expires, Double value, int samples, LocalDateTime start, LocalDateTime end, int excluded) {}
     public Saved saved(long company) {
         var rows = db.query("SELECT revision,settings_json FROM company_notification_policy WHERE company_id=?",
             (rs,n) -> new Saved(rs.getLong(1), decode(rs.getString(2))), company);
@@ -153,7 +153,7 @@ public class CompanyAlertPolicyService {
                 site.dashboardVisible(),p.coldChillerEnabled && !airCooled.contains(site.siteid()),hospital.intervalMinutes,p.collectionCritical);
         }).toList();
     }
-    private AverageCache pressureAverage(long company, String site, LocalDate reset) {
+    AverageCache pressureAverage(long company, String site, LocalDate reset) {
         String key = company + ":" + site;
         Instant now = Instant.now();
         return pressureAverages.compute(key,(ignored, old) -> {
@@ -167,7 +167,7 @@ public class CompanyAlertPolicyService {
                 ORDER BY date, hepres_value
                 """, Double.class, site, Timestamp.valueOf(start), Timestamp.valueOf(end));
             var baseline = PressureAverage.calculate(readings);
-            return new AverageCache(reset, now.plusSeconds(60), baseline.value(), baseline.samples());
+            return new AverageCache(reset, now.plusSeconds(60), baseline.value(), baseline.samples(), start, end, readings.size() - baseline.samples());
         });
     }
 }
