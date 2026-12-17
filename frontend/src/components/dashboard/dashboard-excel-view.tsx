@@ -150,8 +150,19 @@ export default function DashboardExcelView({
 
   const selectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const selectCell = (row: SiteRow, column: string, metric?: MetricDef) => {
-    if (metric) { setSelectedCell(null); onInspectMetric(row, metric); return; }
+  const selectMetric = (cell: HTMLTableCellElement, row: SiteRow, metric: MetricDef) => {
+    // Reveal only the portion hidden behind the sticky hospital column.
+    const body = bodyScrollRef.current;
+    const fixed = cell.closest("tr")?.cells[0];
+    if (body && fixed) {
+      const overlap = fixed.getBoundingClientRect().right - cell.getBoundingClientRect().left;
+      if (overlap > 0) body.scrollLeft -= Math.ceil(overlap);
+    }
+    setSelectedCell(null);
+    onInspectMetric(row, metric);
+  };
+
+  const selectCell = (row: SiteRow, column: string) => {
     if (selectionTimer.current) clearTimeout(selectionTimer.current);
     setSelectedCell({
       key: `${row.siteDb}:${column}`,
@@ -325,7 +336,7 @@ export default function DashboardExcelView({
                       return (
                         <td
                           key={m.key}
-                          onClick={() => selectCell(row, m.code, m)}
+                          onClick={(event) => selectMetric(event.currentTarget, row, m)}
                           onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); onOpenAlertSettings(row.siteDb, m.key); }}
                           title={statusDetail || "우클릭하여 알림값 확인·설정"}
                           tabIndex={0}
@@ -336,14 +347,14 @@ export default function DashboardExcelView({
                               onOpenAlertSettings(row.siteDb, m.key);
                             } else if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
-                              selectCell(row, m.code, m);
+                              selectMetric(event.currentTarget, row, m);
                             }
                           }}
                           className={[
                             "cursor-cell px-[3px] py-[5px] text-right leading-tight whitespace-nowrap tabular-nums lg:px-3 lg:py-2",
                             CELL_BORDER,
                             selectedMetric?.siteId === row.siteDb && selectedMetric.metricKey === m.key
-                              ? "relative z-10 outline-1 -outline-offset-1 outline-[var(--control-active-border)] bg-[var(--control-active-bg)]"
+                              ? "inset-ring-1 inset-ring-[var(--control-active-border)] bg-[var(--control-active-bg)]"
                               : "",
                             alert
                               ? "bg-red-50 font-semibold text-red-600 dark:bg-red-950/30 dark:text-red-400"

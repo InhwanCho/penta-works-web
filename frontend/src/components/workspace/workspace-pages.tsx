@@ -273,69 +273,100 @@ export function HospitalsPage() {
   });
   const monitoringIds = new Set(visibleDashboardSites(dashboard.data?.rows || [], hiddenSites.data || []).map(s => s.siteDb));
   const [search, setSearch] = useState("");
-  const rows = orderHospitalDirectory(sites.data || [], monitoringIds).filter(s =>
-    `${s.name || s.siteDb} ${s.address} ${s.equipment.join(" ")}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const [group, setGroup] = useState("전체");
+  const [sort, setSort] = useState("모니터링 우선 · 이름순");
+  const term = search.trim().toLowerCase();
+  const matches = (text: string) => text.toLowerCase().includes(term);
+  const results = (sites.data ?? []).filter(s =>
+    matches([s.name || s.siteDb, s.address, ...s.equipment].join(" ")));
+  const monitored = results.filter(s => monitoringIds.has(s.siteDb)).length;
+  const counts = { 전체: results.length, 모니터링: monitored, "서비스 관리": results.length - monitored };
+  const rows = orderHospitalDirectory(
+    results.filter(s => group === "전체" || monitoringIds.has(s.siteDb) === (group === "모니터링")),
+    monitoringIds, sort,
+  );
   return (
-    <main className="work-page work-hospitals">
-      <div className="hospital-directory-heading">
-        <PageHeading
-          title="병원 · 장비"
-          description="병원별 모니터링, 장비와 서비스 이력을 확인하세요."
-        />
-      <input
-        className="work-input work-search"
-        placeholder="병원명 · 장비 · 주소 검색"
-        aria-label="병원명 · 장비 · 주소 검색"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+    <main className="work-page hospital-index">
+      <div className="directory-top">
+        <h1>병원 · 장비</h1>
+        <label className="directory-search">
+          <DirectoryIcon name="search" />
+          <input type="search" placeholder="병원명 · 장비 · 주소 검색" aria-label="병원명 · 장비 · 주소 검색"
+            value={search} onChange={e => setSearch(e.target.value)} />
+        </label>
         <HospitalRegistration />
       </div>
-      <div className="hospital-directory-tools">
-      <div className="hospital-directory-meta"><span>병원 {rows.length}곳</span><span>모니터링 우선 · 이름순</span></div>
+      <div className="directory-tools">
+        <div role="group" aria-label="관리 구분">
+          {Object.entries(counts).map(([name, count]) => (
+            <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>
+              {name} <span>{count}</span>
+            </button>
+          ))}
+        </div>
+        <label className="directory-sort">
+          <DirectoryIcon name="sort" />
+          <span className="hidden min-[661px]:inline">{sort}</span>
+          <span className="min-[661px]:hidden">정렬</span>
+          <select aria-label="병원 정렬" value={sort} onChange={e => setSort(e.target.value)}>
+            <option>모니터링 우선 · 이름순</option>
+            <option>이름순</option>
+            <option>이름 역순</option>
+          </select>
+        </label>
       </div>
       {sites.error ? (
-        <ErrorState
-          error={sites.error}
-          retry={() => void sites.refetch()}
-        />
+        <ErrorState error={sites.error} retry={() => void sites.refetch()} />
       ) : sites.isPending ? (
         <PageLoader />
+      ) : !rows.length ? (
+        <Empty>{!sites.data?.length ? "접근 가능한 병원이 없습니다." : "조건에 맞는 병원이 없습니다."}</Empty>
       ) : (
-        <div className="work-hospital-grid">
-          {rows.map((s) => (
-              <Link
-                className="work-hospital"
-                key={s.siteDb}
-                href={`/sites/${Number(s.siteDb) || s.siteDb}`}
-              >
-                <div>
-                  <div className="hospital-directory-title"><strong>{s.name || s.siteDb}</strong>
-                  <span className={`hospital-list-connection ${monitoringIds.has(s.siteDb) ? "is-monitoring" : ""}`}>
-                    {monitoringIds.has(s.siteDb) ? "모니터링" : "서비스 관리"}
-                  </span></div>
-                  <p className="hospital-directory-equipment">
-                    {s.equipment.join(" / ") || "장비 정보 미등록"}
-                  </p>
-                  <p className="hospital-directory-address">
-                    {s.address || "주소 미등록"}
-                  </p>
-                </div>
-                <span className="work-chevron">›</span>
+        <div className="directory-list">
+          <div className="directory-head">
+            <span>병원명</span><span>관리 구분</span><span>등록 장비</span><span>주소</span>
+          </div>
+          {rows.map(s => {
+            const connected = monitoringIds.has(s.siteDb);
+            const equipment = s.equipment.find(matches) || s.equipment[0];
+            return (
+              <Link className="directory-row" key={s.siteDb} href={`/sites/${Number(s.siteDb) || s.siteDb}`}>
+                <strong>{s.name || s.siteDb}</strong>
+                <span className={connected ? "directory-badge monitored" : "directory-badge"}>
+                  {connected ? "모니터링" : "서비스 관리"}
+                </span>
+                <span className="directory-device" title={s.equipment.join(" / ")}>
+                  <DirectoryIcon name="scan" />
+                  {equipment || "장비 정보 미등록"}
+                  {s.equipment.length > 1 && <small>+{s.equipment.length - 1}</small>}
+                </span>
+                <span className="directory-address"><DirectoryIcon name="pin" />{s.address || "주소 미등록"}</span>
+                <DirectoryIcon name="next" />
               </Link>
-            ))}
-          {!sites.data?.length && <Empty>접근 가능한 병원이 없습니다.</Empty>}
-          {!!sites.data?.length &&
-            !sites.data.some((s) =>
-              `${s.name || s.siteDb} ${s.address} ${s.equipment.join(" ")}`
-                .toLowerCase()
-                .includes(search.trim().toLowerCase()),
-            ) && <Empty>검색 결과가 없습니다.</Empty>}
+            );
+          })}
         </div>
       )}
     </main>
   );
 }
+
+const directoryPaths = {
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
+  sort: "M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4",
+  pin: "M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  scan: "M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
+  next: "m9 6 6 6-6 6",
+};
+function DirectoryIcon({ name }: { name: keyof typeof directoryPaths }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={directoryPaths[name]} />
+    </svg>
+  );
+}
+
 export function WorkPage({ onlyOpen = false }: { onlyOpen?: boolean }) {
   const { session } = useAuth();
   const [kind, setKind] = useState("ALL"),
