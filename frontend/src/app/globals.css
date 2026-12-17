@@ -4980,15 +4980,27 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .alert-policy .alert-criterion-facts dt { color: var(--work-muted); font-weight: 500; }
 .hospital-policy-list .alert-criterion-facts > div { display: flex; align-items: baseline; gap: 12px; }
 .hospital-policy-list .alert-criterion-facts dt { margin: 0; }
-.inline-policy { margin-bottom: 16px; }
-.inline-policy .work-panel, .inline-policy .hospital-policy-list {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
+.inline-policy { margin:0 0 16px; container-type:inline-size; }
+.inline-policy :is(.work-panel,.hospital-policy-list) {
+  border:1px solid var(--work-line); border-radius:10px; overflow:hidden;
+  background:var(--work-paper); padding:0; margin:8px 0 0;
 }
-.inline-policy .hospital-policy-list { border-top: 1px solid var(--work-line); }
-.inline-policy .alert-criterion-facts { border: 0; padding: 0; }
+.inline-policy .work-panel .alert-settings-section[open] .criterion-summary { display:none; }
+.inline-policy .alert-settings-section-content { word-break:keep-all; overflow-wrap:anywhere; }
+.inline-policy .alert-criterion-facts { border:0; padding:0; grid-template-columns:1fr; gap:10px; }
+.inline-policy .alert-criterion-facts > div {
+  display:block; padding:10px 12px; background:var(--work-bg); border-radius:8px;
+}
+.inline-policy .alert-criterion-facts dt { font-weight:700; margin:0 0 4px; color:var(--work-ink); }
+.inline-policy .alert-criterion-facts dt::before {
+  content:""; display:inline-block; width:7px; height:7px; margin-right:6px;
+  border-radius:50%; vertical-align:middle; background:#dc5263;
+}
+.inline-policy .alert-criterion-facts dt.text-amber-800::before { background:#d79419; }
+@container (min-width:460px) {
+  .inline-policy .alert-criterion-facts:not(:has(ul)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .inline-policy .alert-criterion-facts > :only-child { grid-column:1/-1; }
+}
 .snooze-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; padding: 4px 3px 20px; }
 .snooze-form > p, .snooze-actions { grid-column: 1 / -1; }
 .snooze-form > p, .snooze-form fieldset :is(label,p,legend span) { color: var(--work-muted); }
@@ -5390,7 +5402,13 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .work-day-dialog.event-sheet.workspace-desktop-dialog[open] { width:min(660px,92vw); height:auto; }
 .event-sheet .event-detail { margin:12px; padding:20px; }
 .event-name { justify-content:space-between; }
-@media(hover:hover) { .event-entry:hover { background:var(--work-hover); } }
+@media (hover:hover) and (pointer:fine) {
+  .event-open { border-radius:9px; transition:background-color 140ms ease; }
+  .event-open:hover { background:var(--work-hover); }
+  .event-open:hover .event-site span { background:var(--work-paper); }
+  .event-day h3 { margin-bottom:5px; }
+  .event-day+.event-day { margin-top:5px; }
+}
 @media(max-width:660px) {
   .hospital-index .event-options button { gap:4px; padding:0; font-size:.75rem; }
   .event-options svg { width:15px; }
@@ -5414,7 +5432,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .event-comparison span+span { border-left:1px solid var(--work-line); }
 .event-comparison strong { display:block; color:var(--work-ink); font-size:1rem; margin-top:6px; }
 .event-comparison span:first-child strong { font-size:1.25rem; color:var(--work-focus); }
-.event-detail dl { display:grid; grid-template-columns:auto 1fr; gap:12px; margin:18px 0; font-size:.875rem; }
-.event-detail dt { color:var(--work-muted); }
-.event-detail dd { text-align:right; font-weight:600; }
+.event-detail > dl { display:grid; grid-template-columns:auto 1fr; gap:12px; margin:18px 0; font-size:.875rem; }
+.event-detail > dl > dt { color:var(--work-muted); }
+.event-detail > dl > dd { text-align:right; font-weight:600; }
 .event-detail .event-confirm { width:100%; margin-top:14px; }

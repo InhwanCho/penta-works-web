@@ -7,9 +7,9 @@ const source = ts.transpileModule(fs.readFileSync(new URL('../src/lib/alert-even
 const state = {};
 vm.runInNewContext(source,{exports:state});
 const ended = {eventType:'HIGH',acknowledgedAt:null,recoveredAt:'2026-10-06T06:00:00Z',deliveryStatus:'SKIPPED'};
-test('the default history includes recovered incidents while the pending tab excludes them',()=>{
- assert.equal(state.DEFAULT_ALERT_EVENT_FILTER,'all');
- assert.equal(state.matchesAlertEventFilter(ended,state.DEFAULT_ALERT_EVENT_FILTER),true);
+test('the inbox opens on pending incidents and excludes recovered ones',()=>{
+ assert.equal(state.DEFAULT_ALERT_EVENT_FILTER,'unacknowledged');
+ assert.equal(state.matchesAlertEventFilter(ended,state.DEFAULT_ALERT_EVENT_FILTER),false);
  assert.equal(state.matchesAlertEventFilter(ended,"unacknowledged"),false);
  assert.equal(state.matchesAlertEventFilter(ended,'all'),true);
  assert.equal(state.needsAcknowledgement(ended),true);

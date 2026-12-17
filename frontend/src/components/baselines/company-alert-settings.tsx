@@ -37,28 +37,18 @@ export function NotificationSettingsLink() {
   );
 }
 
-function SettingsSection({ title, summary, children, open, inline }: {
+function SettingsSection({ title, summary, children, open }: {
   title: string;
   summary?: ReactNode;
   children: ReactNode;
   open?: boolean;
-  inline?: boolean;
 }) {
-  if (inline) return (
-    <section className="px-1 py-3 space-y-3">
-      <header>
-        <h4 className="text-[.9375rem] font-bold">{title}</h4>
-        {summary && <p className="mt-1 text-[.8125rem] text-(--work-muted)">{summary}</p>}
-      </header>
-      {children}
-    </section>
-  );
   return (
     <AnimatedDetails open={open} className="alert-settings-section">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600 sm:px-4 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block break-words text-[.9375rem] leading-snug font-bold">{title}</span>
-          {summary && <span className="mt-1 block text-[.8125rem] leading-relaxed text-(--work-muted) tabular-nums">{summary}</span>}
+          {summary && <span className="criterion-summary mt-1 block text-[.8125rem] leading-relaxed text-(--work-muted) tabular-nums">{summary}</span>}
         </span>
         <ChevronDownIcon className="alert-settings-chevron size-5 shrink-0" />
       </summary>
@@ -78,7 +68,7 @@ function AlertCriterion({ inline, title, summary, description, warning, kakao, n
   editor?: ReactNode;
 }) {
   return (
-    <SettingsSection title={title} summary={summary} inline={inline}>
+    <SettingsSection title={title} summary={summary} open={inline || undefined}>
       {description && <p className={muted}>{description}</p>}
       <dl className="alert-criterion-facts">
         {warning && <div>
@@ -96,13 +86,13 @@ function AlertCriterion({ inline, title, summary, description, warning, kakao, n
   );
 }
 
-function PressureNote({ inline }: { inline: boolean }) {
+function PressureNote() {
   const title = "콜드헤드 교체 후 5일간 헬륨 압력 카톡 중지";
   const body = <>
         <p className="mt-1">교체 작업일부터 압력 평균을 다시 계산합니다. 5일 동안은 압력 이상과 누락을 화면에 표시합니다. 이후에도 문제가 이어지면 카톡을 한 번 보냅니다.</p>
         <p className="mt-1">소수점 누락이 의심되는 단발성 압력값은 평균에서만 제외합니다. 제외 후 유효한 측정값이 12개 이상이면 평균을 표시합니다.</p>
   </>;
-  return inline ? <div><strong>{title}</strong>{body}</div> : (
+  return (
     <AnimatedDetails className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/70">
       <summary className="cursor-pointer py-1 font-bold">{title}</summary>
       {body}
@@ -205,7 +195,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
     {(!metricKey || metricKey === "hepres") && <AlertCriterion inline={inline}
       title="헬륨 압력"
       summary={`카톡 · ${p.pressureCritical} psi 초과 2회`}
-      description="7일 평균 · 고정 압력 기준"
+      description={inline ? undefined : "7일 평균 · 고정 압력 기준"}
       warning={<ul className="list-disc space-y-1 pl-5">
         <li><strong>{p.pressureWarning}~{p.pressureCritical} psi</strong> 범위</li>
         <li>7일 평균보다 <strong>{p.tolerancePercent}% 넘게</strong> 높거나 낮음</li>
@@ -213,7 +203,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
         <li>{p.pressureCritical} psi를 처음 초과</li>
       </ul>}
       kakao={<><strong>{p.pressureCritical} psi 초과</strong>가 <strong>2회 연속</strong></>}
-      note={<PressureNote inline={inline} />}
+      note={<PressureNote />}
       editor={sectionEditor("pressure", policy => <>
         {number(policy, "노란색 시작 압력", "pressureWarning", "psi", 0.01, 100, 0.01)}
         {number(policy, "카톡을 보내는 초과 기준", "pressureCritical", "psi", 0.01, 100, 0.01)}
@@ -222,7 +212,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
     {(!metricKey || (inline ? metricKey === "missing" : metricKey === "hepres")) && <AlertCriterion inline={inline}
       title="헬륨 압력 측정 누락"
       summary={`카톡 · ${p.missingCritical}회 연속 누락부터`}
-      description="압력값만 누락된 경우"
+      description={inline ? undefined : "압력값만 누락된 경우"}
       warning={<><strong>{p.missingWarning}~{p.missingCritical - 1}회</strong> 연속 누락</>}
       kakao={<><strong>{p.missingCritical}회</strong> 연속 누락부터</>}
       note="유효한 압력값이 들어오면 화면의 누락 횟수는 0으로 돌아갑니다."
@@ -284,10 +274,9 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
             return (
               <SettingsSection
                 key={h.siteId}
-                title={h.name}
+                title={inline ? "병원 수집 설정" : h.name}
                 summary={<>알림 {config.enabled ? "켜짐" : <strong className="font-bold">꺼짐</strong>} · {duration(config.intervalMinutes)} 주기</>}
-                inline={inline}
-                open={siteId && !metricKey ? true : undefined}
+                open={siteId && (!metricKey || (inline && metricKey === "__data__")) ? true : undefined}
               >
                 {config.enabled && <dl className="alert-criterion-facts">
                   <div><dt className="text-amber-800 dark:text-amber-300">화면 주의</dt><dd className="font-semibold">{duration(config.intervalMinutes * p.collectionWarning)} 지연</dd></div>

@@ -443,7 +443,7 @@ function AlertEventDetail({ event, disabled, acknowledging, retrying, onAcknowle
       <h3>{issue}</h3>
       <div className="event-comparison">
         <span>발생 시 측정값<strong>{value}</strong></span>
-        {reference && <span>알림 기준<strong>{reference}</strong></span>}
+        {reference && <span>발생 시 기준<strong>{reference}</strong></span>}
       </div>
       <dl>
         <dt>발생 시각</dt><dd>{eventDay(event)} {eventTime(event.occurredAt)}</dd>
@@ -453,7 +453,7 @@ function AlertEventDetail({ event, disabled, acknowledging, retrying, onAcknowle
       </dl>
       <div>
           <button type="button" disabled={!settingsAvailable} aria-expanded={criteriaExpanded} aria-busy={showCriteria && criteriaQuery.isPending} onClick={() => setShowCriteria(!showCriteria)} className="alert-detail-link">
-            알림 기준 보기<span aria-hidden="true" />
+            현재 알림 기준 보기<span aria-hidden="true" />
           </button>
           <Collapsible open={criteriaExpanded} unmountOnClose>
             <CompanyAlertSettings inline siteId={event.siteId}
