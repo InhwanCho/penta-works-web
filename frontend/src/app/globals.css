@@ -5381,9 +5381,18 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .directory-device small,.hospital-index .directory-badge.monitored { background:var(--work-soft); color:var(--work-focus); }
 .directory-device small { padding:2px 6px; border-radius:5px; font-size:.75rem; white-space:nowrap; }
 .directory-badge.monitored::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.hospital-index a.directory-row { color:var(--color-brand-primary); }
+.dark .hospital-index a.directory-row { color:var(--color-text-dark-primary); }
 .directory-row:focus-visible { outline:2px solid var(--work-focus); outline-offset:-2px; }
 @media (hover:hover) {
-  .hospital-index .directory-row:hover,.directory-tools button:hover { background:var(--work-hover); }
+  .directory-tools button:hover { background:var(--work-hover); }
+  .hospital-index .directory-row:hover {
+    border-color: color-mix(in srgb, var(--work-focus) 45%, var(--work-line));
+    box-shadow: 0 3px 10px rgb(17 53 85 / 9%);
+  }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .hospital-index .directory-row { transition:border-color 140ms ease, box-shadow 140ms ease; }
 }
 @media (max-width:1120px) {
   .directory-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
