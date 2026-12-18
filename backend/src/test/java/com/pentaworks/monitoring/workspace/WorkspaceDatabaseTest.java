@@ -29,12 +29,64 @@ class WorkspaceDatabaseTest {
   db.execute("CREATE TABLE workspace_change_history(id BIGINT AUTO_INCREMENT PRIMARY KEY,company_id BIGINT,resource_type VARCHAR(16),resource_id BIGINT,revision BIGINT,action VARCHAR(16),actor_id BIGINT,snapshot_json LONGTEXT,created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
   db.execute("CREATE TABLE workspace_asset_history(record_id BIGINT,asset_id BIGINT,change_kind VARCHAR(20))");db.execute("CREATE TABLE workspace_photo(id BIGINT,record_id BIGINT,company_id BIGINT)");
   db.execute("CREATE TABLE workspace_preparation(id BIGINT,record_id BIGINT,company_id BIGINT,author_id BIGINT,site_id VARCHAR(32),content TEXT,created_at DATETIME,done BOOLEAN,completed_at DATETIME(6))");
-  db.execute("CREATE TABLE workspace_hospital_plan(company_id BIGINT,site_id VARCHAR(32),pm_interval_months INT,pm_override DATE,acr_full_override DATE,acr_doc_override DATE,last_pm_date DATE,last_acr_full_date DATE,last_acr_doc_date DATE)");
+  db.execute("CREATE TABLE workspace_hospital_plan(company_id BIGINT,site_id VARCHAR(32),pm_interval_months INT,pm_override DATE,acr_full_override DATE,acr_doc_override DATE,last_pm_date DATE,last_acr_full_date DATE,last_acr_doc_date DATE,PRIMARY KEY(company_id,site_id))");
+  new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(new org.springframework.core.io.ClassPathResource("db/migration/V69__link_pm_schedule.sql")).execute(ds);
   users=mock(CurrentUserService.class);auth=mock(Authentication.class);var user=new CurrentUserService.CurrentUser(1,1,"qa@example.invalid","QA","USER","ACTIVE");when(users.require(auth)).thenReturn(user);when(users.allowedSiteIds(user)).thenReturn(Set.of("001"));
   controller=new WorkspaceController(db,users,mock(ApplicationEventPublisher.class));
  }
  void record(long id,String site){db.update("INSERT INTO workspace_record(id,company_id,author_id,site_id,kind,title,body,work_date,status,details_json) VALUES(?,1,1,?,'GENERAL',?,'본문','2026-10-21','COMPLETED','{}')",id,site,"기록"+id);}
  WorkspaceController.WorkInput input(long revision){return new WorkspaceController.WorkInput("GENERAL",null,null,"수정제목","수정본문",LocalDate.of(2026,10,21),"COMPLETED",null,null,revision);}
+ WorkspaceController.ScheduleInput pm(LocalDate date,LocalDate due,Long revision){
+  return new WorkspaceController.ScheduleInput("001","점검","내용",date.atStartOfDay(),date.atTime(23,59),"HOSPITAL",null,"PM",revision,due,true);
+ }
+ @Test void directPmClearsOnlyMatchingOverrideWhenCompleted(){
+  db.update("INSERT INTO workspace_hospital_plan(company_id,site_id,pm_interval_months,pm_override) VALUES(1,'001',2,'2035-12-20')");
+  var pending=new WorkspaceController.WorkInput("FIELD","001","PM","점검","내용",LocalDate.of(2035,12,16),"IN_PROGRESS",Map.of("completedPmDue","2035-12-20","completedPmSite","001"),null,null);
+  tx.executeWithoutResult(t->controller.create(pending,auth));
+  assertNotNull(db.queryForObject("SELECT pm_override FROM workspace_hospital_plan",LocalDate.class));
+  var done=new WorkspaceController.WorkInput("FIELD","001","PM","점검","내용",pending.workDate(),"COMPLETED",Map.of(),null,1L);
+  tx.executeWithoutResult(t->controller.update(1,done,auth));
+  assertNull(db.queryForObject("SELECT pm_override FROM workspace_hospital_plan",LocalDate.class));
+ }
+ @Test void linkedPmLifecycle(){
+  var due=LocalDate.of(2035,12,20);
+  db.update("INSERT INTO workspace_hospital_plan(company_id,site_id,pm_interval_months,pm_override) VALUES(1,'001',2,?)",due);
+  tx.executeWithoutResult(t->controller.schedule(pm(due.minusDays(2),due,null),auth));
+  assertThrows(ConflictException.class,()->tx.executeWithoutResult(t->controller.schedule(pm(due,due,null),auth)));
+  assertThrows(ConflictException.class,()->tx.executeWithoutResult(t->controller.schedule(pm(due,due.plusDays(1),null),auth)));
+  tx.executeWithoutResult(t->controller.schedule(pm(due.plusYears(1),null,null),auth));
+  tx.executeWithoutResult(t->controller.updateSchedule(1,pm(due.minusDays(3),due,1L),auth));
+  var visible=controller.schedules(due.minusYears(1),due.minusYears(1),true,auth);
+  assertEquals(1,visible.size());
+  assertEquals(due.toString(),visible.get(0).get("pmDue"));
+  tx.executeWithoutResult(t->controller.deleteSchedule(1,auth));
+  assertEquals(due,db.queryForObject("SELECT pm_override FROM workspace_hospital_plan",LocalDate.class));
+  long id=((Number)tx.execute(t->controller.schedule(pm(due.minusDays(1),due,null),auth)).get("id")).longValue();
+  var work=new WorkspaceController.WorkInput("FIELD","001","PM","점검","내용",due.minusDays(1),"COMPLETED",Map.of("scheduleId",id),null,null);
+  tx.executeWithoutResult(t->controller.create(work,auth));
+  assertNull(db.queryForObject("SELECT pm_override FROM workspace_hospital_plan",LocalDate.class));
+  assertEquals(1,controller.sources(null,auth).size());
+  assertTrue(controller.sources(due.minusDays(1),auth).isEmpty());
+  assertEquals(1,controller.schedules(null,null,auth).size());
+ }
+ @Test void preparationChangesUpdateParentAndRejectStaleWrites(){
+  record(1,"001");
+  db.update("UPDATE workspace_record SET details_json=JSON_OBJECT('prepItems',?,'other',7) WHERE id=1","필터\n공구");
+  db.update("INSERT INTO workspace_preparation(id,record_id,company_id,author_id,site_id,content,done) VALUES(3,1,1,1,'001','필터',FALSE)");
+  tx.executeWithoutResult(t->controller.editPreparation(3,new WorkspaceController.PreparationChange("필터","새 필터",false),auth));
+  assertEquals("새 필터\n공구",db.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.prepItems')) FROM workspace_record WHERE id=1",String.class));
+  assertThrows(ConflictException.class,()->tx.executeWithoutResult(t->controller.editPreparation(3,new WorkspaceController.PreparationChange("필터",null,true),auth)));
+  tx.executeWithoutResult(t->controller.editPreparation(3,new WorkspaceController.PreparationChange("새 필터",null,true),auth));
+  assertEquals("공구",db.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.prepItems')) FROM workspace_record WHERE id=1",String.class));
+  assertEquals(3,db.queryForObject("SELECT revision FROM workspace_record WHERE id=1",Integer.class));
+  assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM workspace_preparation",Integer.class));
+ }
+ @Test void preparationOwnershipAndCompanyBoundary(){
+  db.update("INSERT INTO workspace_preparation(id,company_id,author_id,site_id,content,done) VALUES(3,1,2,'001','필터',FALSE),(4,2,1,'001','필터',FALSE)");
+  var cmd=new WorkspaceController.PreparationChange("필터",null,true);
+  assertThrows(ForbiddenException.class,()->controller.editPreparation(3,cmd,auth));
+  assertThrows(NotFoundException.class,()->controller.editPreparation(4,cmd,auth));
+ }
  @Test void oldRecordsRemainAddressableAndPaginationFiltersBeforeLimiting(){
   for(int i=1;i<=520;i++)record(i,i>510?"002":null);
   assertEquals(510,controller.records(auth).size());assertEquals(1L,((Number)controller.record(1,auth).get("id")).longValue());

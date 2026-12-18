@@ -1,5 +1,5 @@
 "use client";
-import { relativeDayLabel } from "@/lib/relative-day";
+import { relativeDayLabel, weekdayLabel, withWeekday } from "@/lib/relative-day";
 
 import AutoTextarea from "@/components/common/auto-textarea";
 import Pagination from "@/components/common/pagination";
@@ -19,10 +19,12 @@ import { useWorkDraft } from "./use-work-draft";
 import { HospitalRegistration } from "./hospital-profile";
 import HospitalPicker from "./hospital-picker";
 import AuthoringHeader from "./authoring-header";
+import { nextDue } from "./work-planning";
 import { ChoiceGroup } from "./choice-group";
 import { useAuth } from "@/components/provider/auth-provider";
 import {
   useWorkspace,
+  usePlanning,
   dayString,
   dateLabel,
   dateTime,
@@ -101,7 +103,7 @@ export function RecordList({ rows, showRelativeDate = false }: { rows: WorkRecor
             </div>
             <div className="work-record-meta">
               {r.siteName && <span className="work-record-hospital">{r.siteName}</span>}
-              <time dateTime={r.workDate}>{r.workDate}{showRelativeDate && <> <span className="hospital-history-age">{relativeDayLabel(r.workDate)}</span></>}</time>
+              <time dateTime={r.workDate}>{showRelativeDate ? r.workDate : withWeekday(r.workDate)}{showRelativeDate && <> <span className="hospital-history-age">{relativeDayLabel(r.workDate)}</span></>}</time>
               <span>{r.engineerName ? `담당 ${r.engineerName}` : `작성자 ${r.authorName}`}</span>
             </div>
           </Link>
@@ -463,6 +465,14 @@ export function SchedulePage({ onSaved, inline = false, hideHeading = false }: {
     null,
   );
   const [form, setForm] = useState(() => newScheduleForm(initialDate));
+  const planning = usePlanning();
+  const isPm = form.targetKind==="HOSPITAL" && form.serviceType==="PM" && !!form.siteId;
+  const plan=planning.data?.plans.find(p=>p.siteId===form.siteId);
+  const due=isPm && plan ? nextDue(plan.lastPmDate??undefined,plan.pmOverride,plan.pmIntervalMonths) : null;
+  const linkKey=[form.siteId,due,editingSchedule?.id??"new"].join("/");
+  const [choice,setChoice]=useState({key:"",value:""});
+  const linkChoice=choice.key===linkKey?choice.value:
+    editingSchedule?.siteId===form.siteId && editingSchedule?.pmDue===due?"link":editingSchedule?"separate":"";
   const draft = useWorkDraft({
     storageKey: `mreyes-schedule-draft:${session?.id}`,
     value: { form, editingSchedule },
@@ -512,6 +522,8 @@ export function SchedulePage({ onSaved, inline = false, hideHeading = false }: {
     setError("");
     try {
       if (!form.body.trim()) throw new Error("메모를 입력해주세요.");
+      if(isPm && (planning.isPending || planning.error)) throw new Error("점검 기준을 불러온 뒤 다시 저장해주세요.");
+      if(due && !linkChoice) throw new Error("기존 예정과 연결할지 선택해주세요.");
       const times = scheduleTimes(form);
       if (times.endAt < times.startAt) throw new Error("종료 날짜·시간은 시작 이후로 설정해주세요.");
       await apiFetch(
@@ -525,6 +537,8 @@ export function SchedulePage({ onSaved, inline = false, hideHeading = false }: {
             title: scheduleMemoTitle(form.body, form.targetKind === "HOSPITAL" ? form.serviceType : ""),
             ...scheduleTimes(form),
             revision: editingSchedule?.revision,
+            updatePmLink:true,
+            pmDue:due && linkChoice==="link"?due:null,
             personalKind:
               form.targetKind === "GENERAL" ? form.personalKind : null,
             serviceType:
@@ -540,6 +554,7 @@ export function SchedulePage({ onSaved, inline = false, hideHeading = false }: {
       setSelected(form.date);
       setOpen(false);
       setEditingSchedule(null);
+      setChoice({key:"",value:""});
       setForm({ ...form, title: "", body: "" });
       onSaved?.();
     } catch (e) {
@@ -569,7 +584,7 @@ export function SchedulePage({ onSaved, inline = false, hideHeading = false }: {
         <a className="work-secondary" href={`/work/create?${new URLSearchParams({ date: form.date })}`} aria-disabled={saving} onClick={event => { if (saving) event.preventDefault(); }}>업무기록 작성</a>
       </div>}
       {!open && <label className="work-date-picker">
-        일정 날짜
+        일정 날짜 {weekdayLabel(selected)}
         <input
           className="work-input"
           type="date"
@@ -658,15 +673,22 @@ export function SchedulePage({ onSaved, inline = false, hideHeading = false }: {
               </div>
             </>
           )}
+          {due && <>
+            <ChoiceGroup legend={`기존 정기점검 예정 · ${withWeekday(due)}`}
+              options={[["link","기존 예정과 연결"],["separate","별도 일정으로 등록"]]}
+              value={linkChoice} onChange={value=>setChoice({key:linkKey,value})} />
+            <p className="work-hint">연결하면 방문 일정만 표시됩니다. 일정을 삭제하면 기존 예정이 다시 표시됩니다.</p>
+          </>}
+          {isPm && planning.error && <button type="button" className="work-secondary" onClick={()=>void planning.refetch()}>점검 기준 다시 불러오기</button>}
           <div className="schedule-date-fields">
-            <label>일정 날짜<input className="work-input" required type="date" value={form.date} onChange={event => {
+            <label>일정 날짜 {weekdayLabel(form.date)}<input className="work-input" required type="date" value={form.date} onChange={event => {
               const date = event.target.value;
               setForm({...form,date,endDate:form.endDate === form.date || form.endDate < date ? date : form.endDate});
             }} /></label>
 
           </div>
           {form.targetKind === "GENERAL" && form.personalKind === "leave" && (
-            <label>종료 날짜<input className="work-input" required type="date" min={form.date} value={form.endDate} onChange={event=>setForm({...form,endDate:event.target.value})} /></label>
+            <label>종료 날짜 {weekdayLabel(form.endDate)}<input className="work-input" required type="date" min={form.date} value={form.endDate} onChange={event=>setForm({...form,endDate:event.target.value})} /></label>
           )}
           <label>
             메모
@@ -736,7 +758,7 @@ export function SchedulePage({ onSaved, inline = false, hideHeading = false }: {
                     key={r.id}
                     href={`/work/${r.id}`}
                   >
-                    {r.workDate} · {r.title} →
+                    {withWeekday(r.workDate)} · {r.title} →
                   </Link>
                 ))}
               </div>

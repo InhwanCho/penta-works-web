@@ -38,7 +38,11 @@ public class WorkspaceController {
         try {String json=mapper.writeValueAsString(input.details()==null?Map.of():input.details());if(json.length()>250000)throw new BadRequestException("점검 항목의 내용이 너무 큽니다.");return json;}
         catch(JsonProcessingException e){throw new BadRequestException("작업 상세를 확인해주세요.");}
     }
-    public record ScheduleInput(String siteId,String title,String body,LocalDateTime startAt,LocalDateTime endAt,String targetKind,String personalKind,String serviceType,Long revision) {}
+    public record ScheduleInput(String siteId,String title,String body,LocalDateTime startAt,LocalDateTime endAt,String targetKind,String personalKind,String serviceType,Long revision,LocalDate pmDue,Boolean updatePmLink) {
+        public ScheduleInput(String site,String title,String body,LocalDateTime start,LocalDateTime end,String target,String personal,String service,Long revision) {
+            this(site,title,body,start,end,target,personal,service,revision,null,null);
+        }
+    }
     static final String RECORDS="""
         SELECT w.id,w.revision,w.author_id authorId,u.name authorName,w.site_id siteId,COALESCE(h.name,s.name) siteName,
                w.engineer_name engineerName,w.counts_as_pm countsAsPm,w.acr_kind acrKind,w.schedule_id scheduleId,w.source_id sourceId,
@@ -152,7 +156,7 @@ public class WorkspaceController {
         db.update("INSERT INTO workspace_record(company_id,author_id,site_id,kind,service_type,title,body,work_date,status,details_json) VALUES(?,?,?,?,?,?,?,?,?,?)",u.companyId(),u.id(),sid,input.kind(),sid==null?null:input.serviceType(),input.title().trim(),input.body(),input.workDate(),input.status(),detailsJson(input));
         long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
         new WorkspacePhotos(db,users).attach(u,id,input.photoIds());
-        syncRecordFields(u,id,sid,input);syncPreparation(u,id,sid,input.details());new WorkspaceAssets(db,users).sync(u,id,sid,input.details());
+        syncRecordFields(u,id,sid,input);consumePm(u,id,sid,input);syncPreparation(u,id,sid,input.details());new WorkspaceAssets(db,users).sync(u,id,sid,input.details());
         snapshot(u,"RECORD",id,"CREATE");changed(u.companyId());
         return Map.of("id",id);
     }
@@ -193,6 +197,26 @@ public class WorkspaceController {
             if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM workspace_record r JOIN workspace_schedule s ON s.id=r.schedule_id AND s.company_id=r.company_id WHERE r.id=? AND r.company_id=? AND NOT(s.site_id <=> ?))",Boolean.class,id,u.companyId(),sid)))throw new BadRequestException("연결된 일정과 같은 병원을 선택해주세요.");
         }
     }
+    private void consumePm(CurrentUser u,long record,String sid,WorkInput input) {
+        if(sid==null || !"COMPLETED".equals(input.status()))return;
+        var rows=db.queryForList("""
+            SELECT s.pm_due,r.schedule_id,JSON_UNQUOTE(JSON_EXTRACT(r.details_json,'$.completedPmDue')) direct_due,
+                   JSON_UNQUOTE(JSON_EXTRACT(r.details_json,'$.completedPmSite')) direct_site FROM workspace_record r LEFT JOIN workspace_schedule s
+            ON s.id=r.schedule_id AND s.company_id=r.company_id AND s.site_id=r.site_id
+            WHERE r.company_id=? AND r.id=? AND (r.service_type='PM' OR r.counts_as_pm=TRUE)
+            """,u.companyId(),record);
+        if(rows.isEmpty())return;
+        var row=rows.get(0);
+        Object due=row.get("pm_due");
+        if(row.get("schedule_id")==null && sid.equals(row.get("direct_site")))due=row.get("direct_due");
+        if(due==null)return;
+        String key="due:"+sid+":pm";
+        var prior=CalendarHistory.lock(db,u,key);
+        if(!due.toString().equals(prior.start()))return;
+        if(db.update("UPDATE workspace_hospital_plan SET pm_override=NULL WHERE company_id=? AND site_id=? AND pm_override=?",u.companyId(),sid,due.toString())>0)
+            CalendarHistory.logWeb(db,u,key,prior);
+    }
+
     private void syncPreparation(CurrentUser u,long id,String sid,Map<String,Object> details){
         if(details==null||!details.containsKey("prepItems"))return;
         // Preserve checked items; replace only this record's still-open preparation list.
@@ -200,11 +224,52 @@ public class WorkspaceController {
         if(text.length()>10000)throw new BadRequestException("방문 전 확인사항은 10,000자 이내로 입력해주세요.");
         java.util.Set<String> lines=new java.util.LinkedHashSet<>();
         for(String line:text.split("\\R")){line=line.trim();if(line.isEmpty())continue;if(line.length()>1000)throw new BadRequestException("방문 전 확인사항 한 항목은 1,000자 이내로 입력해주세요.");lines.add(line);}
+        db.update("UPDATE workspace_preparation SET site_id=? WHERE record_id=? AND company_id=? AND done=FALSE AND NOT(site_id <=> ?)",sid,id,u.companyId(),sid);
         for(var previous:db.queryForList("SELECT id,content,done FROM workspace_preparation WHERE record_id=? AND company_id=?",id,u.companyId())){
             if(!lines.contains(previous.get("content"))&&!Boolean.TRUE.equals(previous.get("done")))db.update("DELETE FROM workspace_preparation WHERE id=? AND company_id=? AND done=FALSE",previous.get("id"),u.companyId());
         }
         for(String line:lines)db.update("INSERT INTO workspace_preparation(company_id,author_id,site_id,record_id,content) SELECT ?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM workspace_preparation WHERE record_id=? AND company_id=? AND content=?)",u.companyId(),u.id(),sid,id,line,id,u.companyId(),line);
     }
+    public record PreparationChange(String original, String content, boolean remove) {}
+
+    @PostMapping("/preparations/{id}/edit")
+    @Transactional
+    public Map<String,Boolean> editPreparation(@PathVariable long id, @RequestBody PreparationChange change, Authentication auth) {
+        var user=users.require(auth);
+        String next=change.content()==null?"":change.content().strip();
+        if(!change.remove() && (next.isBlank() || next.length()>1000 || next.lines().count()!=1))
+            throw new BadRequestException("한 항목을 1,000자 이내로 입력해주세요.");
+        var rows=db.queryForList("SELECT author_id, site_id, record_id FROM workspace_preparation WHERE id=? AND company_id=?",id,user.companyId());
+        if(rows.isEmpty())throw new NotFoundException("방문 전 확인사항을 찾을 수 없습니다.");
+        var item=rows.get(0);
+        if(!user.isAdmin() && (!(item.get("author_id") instanceof Number author) || author.longValue()!=user.id()))
+            throw new ForbiddenException("작성자와 관리자만 변경할 수 있습니다.");
+        if(item.get("site_id")!=null)users.requireSiteAccess(user,item.get("site_id").toString());
+
+        // Lock the parent before its items, matching the work-record editor's lock order.
+        if(item.get("record_id") instanceof Number parent){
+            long record=parent.longValue();
+            requireRecordAccess(record,user);
+            String raw=db.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.prepItems')) FROM workspace_record WHERE id=? AND company_id=?",String.class,record,user.companyId());
+            var lines=new java.util.LinkedHashSet<String>();
+            if(raw!=null)raw.lines().map(String::trim).filter(line->!line.isEmpty()).forEach(lines::add);
+            if(!lines.contains(change.original()))throw new ConflictException("원본 업무기록이 변경됐습니다. 다시 확인해주세요.");
+            if(!change.remove() && !next.equals(change.original()) && lines.contains(next))
+                throw new BadRequestException("이미 같은 항목이 있습니다.");
+            String updated=lines.stream().filter(line->!change.remove()||!line.equals(change.original()))
+                .map(line->line.equals(change.original())?next:line).collect(java.util.stream.Collectors.joining("\n"));
+            if(updated.length()>10000)throw new BadRequestException("방문 전 확인사항은 총 10,000자 이내로 입력해주세요.");
+            snapshot(user,"RECORD",record,"BEFORE");
+            db.update("UPDATE workspace_record SET details_json=JSON_SET(details_json,'$.prepItems',?), revision=revision+1 WHERE id=? AND company_id=?",updated,record,user.companyId());
+            snapshot(user,"RECORD",record,"UPDATE");
+        }
+        int affected=change.remove()
+            ? db.update("DELETE FROM workspace_preparation WHERE id=? AND company_id=? AND BINARY content=BINARY ?",id,user.companyId(),change.original())
+            : db.update("UPDATE workspace_preparation SET content=? WHERE id=? AND company_id=? AND BINARY content=BINARY ?",next,id,user.companyId(),change.original());
+        if(affected!=1)throw new ConflictException("다른 사용자가 변경한 항목입니다. 다시 확인해주세요.");
+        return Map.of("saved",true);
+    }
+
     private void requireRecordAccess(long id,CurrentUser u) {
         var rows=db.queryForList("SELECT author_id,site_id siteId FROM workspace_record WHERE id=? AND company_id=? AND deleted_at IS NULL FOR UPDATE",id,u.companyId());
         if(rows.isEmpty())throw new NotFoundException("업무 기록을 찾을 수 없습니다.");
@@ -213,8 +278,9 @@ public class WorkspaceController {
     @PutMapping("/records/{id}") @Transactional
     public Map<String,Object> update(@PathVariable long id,@RequestBody WorkInput input,Authentication auth){
         var u=users.require(auth);requireRecordAccess(id,u);checkRevision(input.revision(),db.queryForObject("SELECT revision FROM workspace_record WHERE id=? AND company_id=?",Long.class,id,u.companyId()));var calendarBefore=CalendarHistory.lock(db,u,"record:"+id);
+        boolean alreadyCompleted=Boolean.TRUE.equals(db.queryForObject("SELECT status='COMPLETED' AND (service_type='PM' OR counts_as_pm=TRUE) FROM workspace_record WHERE id=? AND company_id=?",Boolean.class,id,u.companyId()));
         snapshot(u,"RECORD",id,"BEFORE");validate(input);String sid="FIELD".equals(input.kind())?site(u,input.siteId()):null;
-        db.update("UPDATE workspace_record SET revision=revision+1,site_id=?,kind=?,service_type=?,title=?,body=?,work_date=?,status=?,details_json=JSON_MERGE_PATCH(COALESCE(details_json,JSON_OBJECT()),?) WHERE id=? AND company_id=? AND deleted_at IS NULL",sid,input.kind(),sid==null?null:input.serviceType(),input.title().trim(),input.body(),input.workDate(),input.status(),detailsJson(input),id,u.companyId());new WorkspacePhotos(db,users).attach(u,id,input.photoIds());syncRecordFields(u,id,sid,input);syncPreparation(u,id,sid,input.details());new WorkspaceAssets(db,users).sync(u,id,sid,input.details());snapshot(u,"RECORD",id,"UPDATE");
+        db.update("UPDATE workspace_record SET revision=revision+1,site_id=?,kind=?,service_type=?,title=?,body=?,work_date=?,status=?,details_json=JSON_MERGE_PATCH(COALESCE(details_json,JSON_OBJECT()),?) WHERE id=? AND company_id=? AND deleted_at IS NULL",sid,input.kind(),sid==null?null:input.serviceType(),input.title().trim(),input.body(),input.workDate(),input.status(),detailsJson(input),id,u.companyId());new WorkspacePhotos(db,users).attach(u,id,input.photoIds());syncRecordFields(u,id,sid,input);if(!alreadyCompleted)consumePm(u,id,sid,input);syncPreparation(u,id,sid,input.details());new WorkspaceAssets(db,users).sync(u,id,sid,input.details());snapshot(u,"RECORD",id,"UPDATE");
         CalendarHistory.logWeb(db,u,"record:"+id,calendarBefore);changed(u.companyId());return Map.of("saved",true,"revision",input.revision()+1);
     }
     @DeleteMapping("/records/{id}") @Transactional
@@ -222,13 +288,49 @@ public class WorkspaceController {
         var before=CalendarHistory.lock(db,u,"record:"+id);
         db.update("UPDATE workspace_record SET revision=revision+1,deleted_at=CURRENT_TIMESTAMP(6) WHERE id=? AND company_id=?",id,u.companyId());
         CalendarHistory.logWeb(db,u,"record:"+id,before);changed(u.companyId());return Map.of("deleted",true);}
+    @GetMapping("/inspection-sources")
+    public List<Map<String,Object>> sources(@RequestParam(required=false) LocalDate before,Authentication auth) {
+        var u=users.require(auth);
+        var allowed=users.allowedSiteIds(u);
+        return db.queryForList("""
+            SELECT id,site_id siteId,service_type serviceType,counts_as_pm countsAsPm,acr_kind acrKind,
+                   title,status,DATE_FORMAT(work_date,'%Y-%m-%d') workDate FROM (
+              SELECT id,site_id,service_type,counts_as_pm,acr_kind,title,status,work_date,
+                ROW_NUMBER() OVER(PARTITION BY site_id,service_type,acr_kind,counts_as_pm ORDER BY work_date DESC,id DESC) AS seq
+              FROM workspace_record WHERE company_id=? AND deleted_at IS NULL AND status='COMPLETED'
+                AND site_id IS NOT NULL AND (service_type IN ('PM','ACR') OR counts_as_pm=TRUE)
+                AND (? IS NULL OR work_date<?)
+            ) ranked WHERE seq=1
+            """,u.companyId(),before,before).stream().filter(r->visible(r,allowed)).toList();
+    }
+
+    public List<Map<String,Object>> schedules(LocalDate from,LocalDate to,Authentication auth) {
+        return schedules(from,to,false,auth);
+    }
     @GetMapping("/schedules")
-    public List<Map<String,Object>> schedules(@RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,@RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate to,Authentication auth){var u=users.require(auth);var allowed=users.allowedSiteIds(u);var rows=db.queryForList("""
-        SELECT w.id,w.revision,w.author_id authorId,u.name authorName,w.site_id siteId,COALESCE(h.name,s.name) siteName,w.target_kind targetKind,w.personal_kind personalKind,w.service_type serviceType,w.title,w.body,DATE_FORMAT(w.start_at,'%Y-%m-%dT%H:%i:%s') startAt,DATE_FORMAT(w.end_at,'%Y-%m-%dT%H:%i:%s') endAt
+    public List<Map<String,Object>> schedules(@RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,@RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate to,@RequestParam(defaultValue="false") boolean overview,Authentication auth){
+        var u=users.require(auth);var allowed=users.allowedSiteIds(u);
+        var argsForRange=new java.util.ArrayList<Object>(java.util.Arrays.asList(u.companyId(),from,from==null?null:from.atStartOfDay(),to,to==null?null:to.plusDays(1).atStartOfDay()));
+        String extra="";
+        if(overview) {
+            // Also keep the upcoming list and the nearest visit stable when paging the calendar.
+            LocalDateTime now=LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")).withSecond(0).withNano(0);
+            extra="""
+                OR (w.site_id IS NOT NULL AND w.end_at>=? AND (w.start_at<? OR w.pm_due IS NOT NULL OR w.id IN (
+                    SELECT id FROM (
+                      SELECT id,ROW_NUMBER() OVER(PARTITION BY site_id ORDER BY start_at,id) AS seq
+                      FROM workspace_schedule WHERE company_id=? AND deleted_at IS NULL AND site_id IS NOT NULL AND end_at>=?
+                    ) nearest WHERE seq=1
+                )))
+                """;
+            argsForRange.addAll(List.of(now,now.toLocalDate().plusDays(46).atStartOfDay(),u.companyId(),now));
+        }
+        var rows=db.queryForList("""
+        SELECT w.id,w.revision,DATE_FORMAT(w.pm_due,'%Y-%m-%d') pmDue,w.author_id authorId,u.name authorName,w.site_id siteId,COALESCE(h.name,s.name) siteName,w.target_kind targetKind,w.personal_kind personalKind,w.service_type serviceType,w.title,w.body,DATE_FORMAT(w.start_at,'%Y-%m-%dT%H:%i:%s') startAt,DATE_FORMAT(w.end_at,'%Y-%m-%dT%H:%i:%s') endAt
         FROM workspace_schedule w JOIN app_user u ON u.id=w.author_id LEFT JOIN site s ON s.site=w.site_id LEFT JOIN workspace_hospital h ON h.company_id=w.company_id AND h.site_id=w.site_id
-        WHERE w.company_id=? AND w.deleted_at IS NULL AND (? IS NULL OR w.end_at>=?) AND (? IS NULL OR w.start_at<?) ORDER BY w.start_at,w.id
-        """,u.companyId(),from,from==null?null:from.atStartOfDay(),to,to==null?null:to.plusDays(1).atStartOfDay()).stream().filter(r->visible(r,allowed)).toList();
-        if(!rows.isEmpty()) {
+        WHERE w.company_id=? AND w.deleted_at IS NULL AND (((? IS NULL OR w.end_at>=?) AND (? IS NULL OR w.start_at<?))
+        """+extra+") ORDER BY w.start_at,w.id",argsForRange.toArray()).stream().filter(r->visible(r,allowed)).toList();
+        if(!overview && !rows.isEmpty()) {
             var ids=rows.stream().map(r->r.get("id")).toList();
             var args=new java.util.ArrayList<Object>();args.add(u.companyId());args.addAll(ids);
             var linked=db.queryForList("SELECT id,schedule_id scheduleId,title,DATE_FORMAT(work_date,'%Y-%m-%d') workDate,site_id siteId FROM workspace_record WHERE company_id=? AND deleted_at IS NULL AND schedule_id IN ("+String.join(",",java.util.Collections.nCopies(ids.size(),"?"))+") ORDER BY work_date DESC,id DESC",args.toArray()).stream().filter(r->visible(r,allowed)).collect(java.util.stream.Collectors.groupingBy(r->((Number)r.get("scheduleId")).longValue()));
@@ -247,9 +349,27 @@ public class WorkspaceController {
         if(!query.isBlank()){where+=" AND (LOCATE(?,w.title)>0 OR LOCATE(?,w.body)>0 OR LOCATE(?,COALESCE(h.name,s.name))>0)";for(int i=0;i<3;i++)args.add(query.trim());}
         Long total=db.queryForObject("SELECT COUNT(*) "+from+where,Long.class,args.toArray());
         args.add(size);args.add((long)(page-1)*size);
-        String projection="SELECT w.id,w.revision,w.author_id authorId,u.name authorName,w.site_id siteId,COALESCE(h.name,s.name) siteName,w.target_kind targetKind,w.personal_kind personalKind,w.service_type serviceType,w.title,w.body,DATE_FORMAT(w.start_at,'%Y-%m-%dT%H:%i:%s') startAt,DATE_FORMAT(w.end_at,'%Y-%m-%dT%H:%i:%s') endAt ";
+        String projection="SELECT w.id,w.revision,DATE_FORMAT(w.pm_due,'%Y-%m-%d') pmDue,w.author_id authorId,u.name authorName,w.site_id siteId,COALESCE(h.name,s.name) siteName,w.target_kind targetKind,w.personal_kind personalKind,w.service_type serviceType,w.title,w.body,DATE_FORMAT(w.start_at,'%Y-%m-%dT%H:%i:%s') startAt,DATE_FORMAT(w.end_at,'%Y-%m-%dT%H:%i:%s') endAt ";
         return Map.of("schedules",db.queryForList(projection+from+where+" ORDER BY w.start_at DESC,w.id DESC LIMIT ? OFFSET ?",args.toArray()),"total",total==null?0:total,"page",page);
     }
+    private void linkPm(CurrentUser user,long id,String site,String service,LocalDate due) {
+        if(due!=null) {
+            if(site==null || !"PM".equals(service))throw new BadRequestException("정기점검 일정만 연결할 수 있습니다.");
+            db.update("INSERT INTO workspace_hospital_plan(company_id,site_id,pm_interval_months) VALUES(?,?,2) ON DUPLICATE KEY UPDATE site_id=VALUES(site_id)",user.companyId(),site);
+            var plan=db.queryForMap("SELECT pm_interval_months,pm_override,last_pm_date FROM workspace_hospital_plan WHERE company_id=? AND site_id=? FOR UPDATE",user.companyId(),site);
+            var latest=db.queryForList("SELECT work_date FROM workspace_record WHERE company_id=? AND site_id=? AND deleted_at IS NULL AND status='COMPLETED' AND (service_type='PM' OR counts_as_pm=TRUE) ORDER BY work_date DESC LIMIT 1 FOR UPDATE",LocalDate.class,user.companyId(),site);
+            LocalDate last=plan.get("last_pm_date")==null?null:LocalDate.parse(plan.get("last_pm_date").toString());
+            if(!latest.isEmpty() && (last==null||latest.get(0).isAfter(last)))last=latest.get(0);
+            int months=((Number)plan.get("pm_interval_months")).intValue();
+            LocalDate override=plan.get("pm_override")==null?null:LocalDate.parse(plan.get("pm_override").toString());
+            LocalDate expected=override!=null&&(last==null||override.isAfter(last))?override:last==null?null:last.plusMonths(months);
+            if(months==0 || !due.equals(expected)) throw new ConflictException("PM 예정일이 변경되었습니다. 다시 확인해주세요.");
+            if(!db.queryForList("SELECT id FROM workspace_schedule WHERE company_id=? AND site_id=? AND pm_due=? AND deleted_at IS NULL AND id<>? AND end_at>=? FOR UPDATE",user.companyId(),site,due,id,LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")).withSecond(0).withNano(0)).isEmpty())
+                throw new ConflictException("이미 연결된 일정이 있습니다. 기존 일정을 수정하거나 별도 일정으로 등록해주세요.");
+        }
+        db.update("UPDATE workspace_schedule SET pm_due=? WHERE company_id=? AND id=?",due,user.companyId(),id);
+    }
+
     @PostMapping("/schedules") @Transactional
     public Map<String,Object> schedule(@RequestBody ScheduleInput input,Authentication auth){
         var u=users.require(auth);text(input.title(),200,"제목");if(input.body()!=null&&input.body().length()>10000)throw new BadRequestException("내용이 너무 깁니다.");
@@ -263,7 +383,10 @@ public class WorkspaceController {
         if("GENERAL".equals(target)&&sid!=null)throw new BadRequestException("병원 외 일정에는 병원을 지정할 수 없습니다.");
         if(personal!=null&&!List.of("office","edu","leave","annual","etc").contains(personal))throw new BadRequestException("병원 외 일정 분류를 확인해주세요.");
         if(service!=null&&!List.of("PM","REPAIR","COLDHEAD","ACR","CALL","INSTALL","ETC").contains(service))throw new BadRequestException("서비스 유형을 확인해주세요.");
-        db.update("INSERT INTO workspace_schedule(company_id,author_id,site_id,title,body,start_at,end_at,target_kind,personal_kind,service_type) VALUES(?,?,?,?,?,?,?,?,?,?)",u.companyId(),u.id(),sid,input.title().trim(),input.body()==null?"":input.body(),input.startAt(),input.endAt(),target,personal,service);changed(u.companyId());return Map.of("id",db.queryForObject("SELECT LAST_INSERT_ID()",Long.class));
+        db.update("INSERT INTO workspace_schedule(company_id,author_id,site_id,title,body,start_at,end_at,target_kind,personal_kind,service_type) VALUES(?,?,?,?,?,?,?,?,?,?)",u.companyId(),u.id(),sid,input.title().trim(),input.body()==null?"":input.body(),input.startAt(),input.endAt(),target,personal,service);
+        long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+        if(input.pmDue()!=null)linkPm(u,id,sid,service,input.pmDue());
+        changed(u.companyId());return Map.of("id",id);
     }
     @PutMapping("/schedules/{id}") @Transactional
     public Map<String,Boolean> updateSchedule(@PathVariable long id,@RequestBody ScheduleInput input,Authentication auth){
@@ -286,6 +409,8 @@ public class WorkspaceController {
         var calendarBefore=CalendarHistory.lock(db,u,"schedule:"+id);
         snapshot(u,"SCHEDULE",id,"BEFORE");
         db.update("UPDATE workspace_schedule SET site_id=?,title=?,body=?,start_at=?,end_at=?,target_kind=?,personal_kind=?,service_type=?,revision=revision+1 WHERE id=? AND company_id=?",sid,input.title().trim(),input.body()==null?"":input.body(),input.startAt(),input.endAt(),target,personal,service,id,u.companyId());
+        if(!"PM".equals(service)||!java.util.Objects.equals(sid,row.get("site_id"))||Boolean.TRUE.equals(input.updatePmLink()))
+            linkPm(u,id,sid,service,"PM".equals(service)&&Boolean.TRUE.equals(input.updatePmLink())?input.pmDue():null);
         snapshot(u,"SCHEDULE",id,"UPDATE");
         CalendarHistory.logWeb(db,u,"schedule:"+id,calendarBefore);changed(u.companyId());return Map.of("saved",true);
     }

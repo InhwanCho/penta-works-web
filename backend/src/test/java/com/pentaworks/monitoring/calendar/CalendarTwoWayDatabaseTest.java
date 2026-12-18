@@ -54,7 +54,7 @@ class CalendarTwoWayDatabaseTest {
         for(String file:List.of("V38__workspace_records_and_schedule","V39__workspace_service_forms_and_photos",
             "V40__workspace_legacy_plan_baselines","V41__workspace_assets","V48__user_calendar_connection",
             "V49__calendar_connection_result","V50__calendar_schedule_sync","V51__calendar_all_entry_mapping",
-            "V56__workspace_revisions_and_history","V67__calendar_two_way")) {
+            "V56__workspace_revisions_and_history","V67__calendar_two_way","V69__link_pm_schedule")) {
             var sql=new ClassPathResource("db/migration/"+file+".sql").getContentAsString(StandardCharsets.UTF_8);
             for(String line:sql.split(";")) if(!line.isBlank()) db.execute(line);
         }
@@ -106,6 +106,22 @@ class CalendarTwoWayDatabaseTest {
     String eventId(String key) { return db.queryForObject("SELECT google_event_id FROM calendar_event_mapping WHERE source_key=?",String.class,key); }
     long latest() { return ((Number)history.history(null,0).get(0).get("id")).longValue(); }
     void restore(long id) { tx.executeWithoutResult(s->history.restore(null,id)); }
+
+    @Test void onlyLinkedPmReplacesDeadlineAndDeletionRestoresIt() {
+        String key="due:001:pm";
+        String prior=eventId(key);
+        db.update("INSERT INTO workspace_schedule(company_id,author_id,site_id,title,body,start_at,end_at,target_kind,service_type) VALUES(1,12,'001','점검','메모','2035-12-21','2035-12-22','HOSPITAL','PM')");
+        runSync();
+        assertTrue(events.containsKey(prior));
+        db.update("UPDATE workspace_schedule SET pm_due='2026-12-19'");
+        runSync();
+        assertFalse(events.containsKey(prior));
+        assertTrue(events.containsKey(eventId("schedule:1")));
+        db.update("UPDATE workspace_schedule SET deleted_at=NOW()");
+        runSync();
+        assertTrue(events.containsKey(eventId(key)));
+        assertFalse(events.containsKey(eventId("schedule:1")));
+    }
 
     @Test void repeatedEnablePreservesCursorAndSyncStatus() {
         var controller=new GoogleCalendarController(db,users,changes);

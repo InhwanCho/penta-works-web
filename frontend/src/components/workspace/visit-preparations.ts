@@ -28,10 +28,17 @@ export function nextVisits(
     )
       continue;
     const prev = nearest.get(s.siteId);
+    // An undated-time automatic PM is a fallback for its day, after booked visits.
+    const day = s.startAt.slice(0, 10);
+    const previousDay = prev?.startAt.slice(0, 10);
     if (
       !prev ||
-      s.startAt < prev.startAt ||
-      (s.startAt === prev.startAt && s.id < prev.id)
+      day < previousDay! ||
+      (day === previousDay &&
+        ((s.id > 0 && prev.id < 0) ||
+          (s.id > 0 === prev.id > 0 &&
+            (s.startAt < prev.startAt ||
+              (s.startAt === prev.startAt && s.id < prev.id)))))
     )
       nearest.set(s.siteId, s);
   }

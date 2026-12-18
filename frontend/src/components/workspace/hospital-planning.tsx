@@ -1,4 +1,5 @@
 "use client";
+import { withWeekday } from "@/lib/relative-day";
 import AnimatedDetails from "@/components/common/animated-details";
 
 import CircleLoader from "@/components/icons/circle-loader";
@@ -45,15 +46,15 @@ export default function HospitalPlanning({ siteId }: { siteId: string }) {
             </div>
             <div>
               <dt>PM 지정일</dt>
-              <dd>{plan?.pmOverride || "자동 계산"}{isAdmin && <button type="button" className="planning-date-edit" onClick={() => setEditing(true)}>날짜 변경</button>}</dd>
+              <dd>{withWeekday(plan?.pmOverride) || "자동 계산"}{isAdmin && <button type="button" className="planning-date-edit" onClick={() => setEditing(true)}>날짜 변경</button>}</dd>
             </div>
             <div>
               <dt>ACR 정밀 지정일</dt>
-              <dd>{plan?.acrFullOverride || "자동 계산 · 36개월"}{isAdmin && <button type="button" className="planning-date-edit" onClick={() => setEditing(true)}>날짜 변경</button>}</dd>
+              <dd>{withWeekday(plan?.acrFullOverride) || "자동 계산 · 36개월"}{isAdmin && <button type="button" className="planning-date-edit" onClick={() => setEditing(true)}>날짜 변경</button>}</dd>
             </div>
             <div>
               <dt>ACR 서류 지정일</dt>
-              <dd>{plan?.acrDocOverride || "자동 계산 · 12개월"}{isAdmin && <button type="button" className="planning-date-edit" onClick={() => setEditing(true)}>날짜 변경</button>}</dd>
+              <dd>{withWeekday(plan?.acrDocOverride) || "자동 계산 · 12개월"}{isAdmin && <button type="button" className="planning-date-edit" onClick={() => setEditing(true)}>날짜 변경</button>}</dd>
             </div>
           </dl>
           <div className="hospital-panel-actions planning-actions">

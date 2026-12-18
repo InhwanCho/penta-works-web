@@ -106,7 +106,12 @@ public class GoogleCalendarSync {
   var entries=new LinkedHashMap<String,Map<String,Object>>();
   var sources=new HashMap<String,Map<String,Object>>();
   var lastDates=new HashMap<String,LocalDate>();
+  var linkedPm=new HashSet<String>();
+  var minute=java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")).withSecond(0).withNano(0);
   for(var schedule:schedules){
+   if("PM".equals(schedule.get("service_type")) && schedule.get("pm_due")!=null &&
+       !java.time.LocalDateTime.parse(schedule.get("end_at").toString().replace(' ','T')).isBefore(minute))
+    linkedPm.add(schedule.get("site_id")+":"+date(schedule.get("pm_due")));
    String key="schedule:"+schedule.get("id");
    sources.put(key,schedule);
    entries.put(key,event(schedule,publicBase));
@@ -147,6 +152,7 @@ public class GoogleCalendarSync {
     if(months==0)continue;
     LocalDate due=nextDue(last,date(plan.get(kind+"_override")),months);if(due==null)continue;
     String label=kind.equals("pm")?"PM":kind.equals("acr_full")?"ACR 정밀":"ACR 서류";
+    if(kind.equals("pm") && linkedPm.contains(site+":"+due))continue;
     String key="due:"+site+":"+kind;
     sources.put(key,plan);lastDates.put(key,last);
     entries.put(key,dayEvent("["+label+"] "+plan.get("hospital_name"),due,"점검 기준에 따라 계산된 기한입니다. 방문 일정과는 별도입니다.","/sites/"+site+"#inspection-plan",key,publicBase));

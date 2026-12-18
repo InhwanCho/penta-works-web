@@ -1,4 +1,5 @@
 "use client";
+import { withWeekday } from "@/lib/relative-day";
 
 import Pagination from "@/components/common/pagination";
 import { useState, type FormEvent } from "react";
@@ -48,14 +49,14 @@ export default function WorkspaceSearch({ onClose, onOpenDetail }: { onClose: ()
       {pending ? <div className="workspace-search-loading"><CircleLoader size="m" inline /></div> : term && <div className="workspace-search-results">
         <section><h3>업무기록 {records.data?.total ?? 0}건</h3>
           {records.error ? <SearchError error={records.error} retry={() => void records.refetch()} /> : <>
-            {records.data?.records.map(record => <Link key={record.id} href={`/work/${record.id}`} className="workspace-search-result"><div><strong>{record.title}</strong>{record.body && <p>{record.body}</p>}<small>{record.siteName || "일반 업무"} · {record.workDate}</small></div><span aria-hidden="true">›</span></Link>)}
+            {records.data?.records.map(record => <Link key={record.id} href={`/work/${record.id}`} className="workspace-search-result"><div><strong>{record.title}</strong>{record.body && <p>{record.body}</p>}<small>{record.siteName || "일반 업무"} · {withWeekday(record.workDate)}</small></div><span aria-hidden="true">›</span></Link>)}
             {records.data?.total === 0 && <p className="workspace-search-empty">검색된 업무기록이 없습니다.</p>}
             <SearchPages page={recordPage} total={records.data?.total ?? 0} label="업무기록" change={setRecordPage} />
           </>}
         </section>
         <section><h3>일정 {schedules.data?.total ?? 0}건</h3>
           {schedules.error ? <SearchError error={schedules.error} retry={() => void schedules.refetch()} /> : <>
-            {schedules.data?.schedules.map(schedule => <Link key={schedule.id} href={`/schedule?date=${schedule.startAt.slice(0,10)}#schedule-${schedule.id}`} className="workspace-search-result"><div><strong>{schedule.title}</strong>{schedule.body && schedule.body !== schedule.title && <p>{schedule.body}</p>}<small>{schedule.siteName || scheduleCategory(schedule)} · {scheduleTimeLabel(schedule.startAt, schedule.endAt)}</small><small>{schedule.startAt.slice(0,10)}{schedule.endAt.slice(0,10) !== schedule.startAt.slice(0,10) ? ` ~ ${schedule.endAt.slice(0,10)}` : ""}</small></div><span aria-hidden="true">›</span></Link>)}
+            {schedules.data?.schedules.map(schedule => <Link key={schedule.id} href={`/schedule?date=${schedule.startAt.slice(0,10)}#schedule-${schedule.id}`} className="workspace-search-result"><div><strong>{schedule.title}</strong>{schedule.body && schedule.body !== schedule.title && <p>{schedule.body}</p>}<small>{schedule.siteName || scheduleCategory(schedule)} · {scheduleTimeLabel(schedule.startAt, schedule.endAt)}</small><small>{withWeekday(schedule.startAt.slice(0,10))}{schedule.endAt.slice(0,10) !== schedule.startAt.slice(0,10) ? ` ~ ${withWeekday(schedule.endAt.slice(0,10))}` : ""}</small></div><span aria-hidden="true">›</span></Link>)}
             {schedules.data?.total === 0 && <p className="workspace-search-empty">검색된 일정이 없습니다.</p>}
             <SearchPages page={schedulePage} total={schedules.data?.total ?? 0} label="일정" change={setSchedulePage} />
           </>}

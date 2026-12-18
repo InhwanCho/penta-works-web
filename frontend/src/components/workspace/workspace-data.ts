@@ -1,4 +1,5 @@
 "use client";
+import { withWeekday } from "@/lib/relative-day";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/provider/auth-provider";
@@ -32,6 +33,7 @@ export type WorkRecord = {
   scheduleDate?: string | null;
 };
 export type WorkSchedule = {
+  pmDue?: string | null;
   linkedRecords?: Pick<WorkRecord, "id" | "title" | "workDate">[];
   revision: number;
   targetKind?: "HOSPITAL" | "GENERAL" | null;
@@ -71,6 +73,7 @@ export function useWorkspace(
     recordSiteId?: string;
     scheduleFrom?: string;
     scheduleTo?: string;
+    overview?: boolean;
   } = {},
 ) {
   const { session } = useAuth();
@@ -106,15 +109,18 @@ export function useWorkspace(
       scope,
       options.scheduleFrom,
       options.scheduleTo,
+      options.overview,
     ],
     queryFn: () => {
       const p = new URLSearchParams();
+      if (options.overview) p.set("overview","true");
       if (options.scheduleFrom) p.set("from", options.scheduleFrom);
       if (options.scheduleTo) p.set("to", options.scheduleTo);
       return apiFetch<WorkSchedule[]>(`/workspace/schedules?${p}`);
     },
     placeholderData: (previous, query) => options.retainMonthData && query?.queryKey[1] === scope ? previous : undefined,
     enabled: enabled && options.schedules !== false,
+    refetchInterval: options.overview ? 60000 : false,
     staleTime: 30_000,
   });
   return { sites, records, schedules };
@@ -125,10 +131,9 @@ export function dayString(date = new Date()) {
   );
 }
 export function dateLabel(date: string) {
-  return new Date(date.slice(0, 10) + "T12:00:00+09:00").toLocaleDateString(
-    "ko-KR",
-    { month: "long", day: "numeric", weekday: "long", timeZone: "Asia/Seoul" },
-  );
+  const day = date.slice(0, 10);
+  const [, month, number] = day.split("-");
+  return withWeekday(day, `${Number(month)}월 ${Number(number)}일`);
 }
 export function dateTime(value: string) {
   return value.replace(" ", "T");

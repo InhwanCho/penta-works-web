@@ -1,4 +1,5 @@
 "use client";
+import { withWeekday, koreanTimestamp, weekdayLabel } from "@/lib/relative-day";
 import AnimatedDetails from "@/components/common/animated-details";
 
 import AutoTextarea from "@/components/common/auto-textarea";
@@ -207,7 +208,8 @@ export default function WorkEditor({ id }: { id?: string }) {
             ...form,
             title,
             body,
-            details: computed,
+            details: !id && !computed.scheduleId && form.siteId===search.get("site") && search.get("pmDue")
+              ? {...computed,completedPmSite:form.siteId,completedPmDue:search.get("pmDue")} : computed,
             photoIds,
             revision,
           }),
@@ -273,13 +275,13 @@ export default function WorkEditor({ id }: { id?: string }) {
     type = form.serviceType;
   return (
     <main className={`work-page work-editor${editing ? " work-editor-editing" : ""}`}>
-      {editing ? <AuthoringHeader title={id ? "업무기록 수정" : "업무기록 등록"} /> : overlay && id ? record && <p className="work-hint work-record-detail-meta overview-record-info"><span>{record.workDate} · 작성자 {record.authorName}</span><RecordMeta record={record} /></p> : <>
+      {editing ? <AuthoringHeader title={id ? "업무기록 수정" : "업무기록 등록"} /> : overlay && id ? record && <p className="work-hint work-record-detail-meta overview-record-info"><span>{withWeekday(record.workDate)} · 작성자 {record.authorName}</span><RecordMeta record={record} /></p> : <>
       <PageHeading
         title={id ? (editing ? "업무기록 수정" : "업무기록") : "새 업무기록"}
         description={
           editing
             ? "작업 구분에 맞는 점검·서비스 기록을 작성하세요."
-            : `${record?.workDate} · 작성자 ${record?.authorName}`
+            : `${withWeekday(record?.workDate)} · 작성자 ${record?.authorName}`
         }
 
       />
@@ -290,7 +292,7 @@ export default function WorkEditor({ id }: { id?: string }) {
           className="work-panel work-draft-notice work-draft-toast"
           role="status"
         >
-          <div className="work-draft-copy"><strong>작성하다 남긴 내용이 있습니다. 이어서 작성할까요?</strong><time dateTime={new Date(draft.pending.at).toISOString()}>{new Date(draft.pending.at).toLocaleString("ko-KR")}</time></div>
+          <div className="work-draft-copy"><strong>작성하다 남긴 내용이 있습니다. 이어서 작성할까요?</strong><time dateTime={new Date(draft.pending.at).toISOString()}>{koreanTimestamp(draft.pending.at)}</time></div>
           <div className="work-form-actions">
             <button
               type="button"
@@ -346,7 +348,7 @@ export default function WorkEditor({ id }: { id?: string }) {
                       ? "등록"
                       : "수정"}{" "}
                   · 버전 {h.revision} ·{" "}
-                  {new Date(h.createdAt).toLocaleString("ko-KR")}
+                  {koreanTimestamp(h.createdAt)}
                 </summary>
                 <HistorySnapshot json={h.snapshotJson} />
               </AnimatedDetails>
@@ -446,7 +448,7 @@ export default function WorkEditor({ id }: { id?: string }) {
           )}
           <div className="work-form-row">
             <label>
-              작업일 *
+              작업일 * {weekdayLabel(form.workDate)}
               <input
                 className="work-input"
                 type="date"
@@ -518,7 +520,7 @@ export default function WorkEditor({ id }: { id?: string }) {
                       key={s.id}
                       value={s.id}
                     >
-                      {s.startAt.slice(0, 10)} · {s.siteName || s.title} ·{" "}
+                      {withWeekday(s.startAt.slice(0, 10))} · {s.siteName || s.title} ·{" "}
                       {s.title}
                     </option>
                   ))}
@@ -710,7 +712,7 @@ export function ReadRecord({ record: r, overview = false }: { record: WorkRecord
           [
             "Cold Head",
             r.serviceType === "COLDHEAD"
-              ? `${d.coldheadPosition} · ${d.coldheadSerial} · 입고 ${d.coldheadInDate}`
+              ? `${d.coldheadPosition} · ${d.coldheadSerial} · 입고 ${withWeekday(d.coldheadInDate)}`
               : "",
           ],
           ["후속 조치", d.followUp],
@@ -725,7 +727,7 @@ export function ReadRecord({ record: r, overview = false }: { record: WorkRecord
           ))}
       </dl>
       {r.scheduleId && (
-        <p className="work-hint">일정에서 작성{r.scheduleDate ? ` · ${r.scheduleDate}` : ""}</p>
+        <p className="work-hint">일정에서 작성{r.scheduleDate ? ` · ${withWeekday(r.scheduleDate)}` : ""}</p>
       )}
       {showBody && <p className="work-prewrap">{r.body}</p>}
       {r.serviceType === "PM" && (
@@ -816,7 +818,7 @@ function HistorySnapshot({ json }: { json: string }) {
                     ? statusLabels[s[key]] || s[key]
                     : key === "service_type"
                       ? serviceLabels[s[key]] || s[key]
-                      : s[key]}
+                      : key === "work_date" ? withWeekday(s[key]) : s[key]}
                 </dd>
               </div>
             ))}

@@ -4154,6 +4154,7 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 .inspection-due-meta { margin:12px 0; color:var(--work-muted); font-size:13px; }
 .inspection-due-date { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .inspection-due-date label { color:var(--work-muted); font-size:13px; }
+.inspection-due-date .due-weekday { display:block; text-align:center; line-height:1.2; font-size:11px; }
 .inspection-due-date input { flex:1; min-width:130px; min-height:44px; border:1px solid var(--work-line); border-radius:8px; padding:8px 12px; font-size:16px; background:var(--work-paper); color:var(--work-ink); }
 .inspection-due-auto { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 12px; min-height:44px; border:1px solid var(--work-line); border-radius:8px; background:var(--work-soft); color:var(--work-muted); font-size:13px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .inspection-due-auto:disabled { opacity:.5; cursor:wait; }
@@ -4644,25 +4645,43 @@ html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-to
 }
 :is(#work-due,.day-due-section) .inspection-source-copy svg { flex:none; margin-top:2px; }
 :is(#work-due,.day-due-section) .inspection-due-date {
-  display:grid; grid-template-columns:minmax(0,1fr) 88px; gap:6px; min-width:0;
+  display:grid; grid-template-columns:88px minmax(0,1fr); gap:6px; min-width:0;
 }
 :is(#work-due,.day-due-section) .inspection-due-date label {
-  grid-area:1/1; place-self:center start; margin-inline-start:9px; z-index:1;
+  grid-area:1/-2; place-self:center start; margin-inline-start:9px; z-index:1;
   font-size:12px; pointer-events:none;
 }
 :is(#work-due,.day-due-section) .inspection-due-date input {
-  grid-area:1/1; width:100%; min-width:0; box-sizing:border-box; height:44px;
+  grid-area:1/-2; width:100%; min-width:0; box-sizing:border-box; height:44px;
   /* Keep the native WebKit date text centered in the 44px field. */
   padding:11px 6px 11px 49px; font-size:14px; line-height:20px;
 }
 :is(#work-due,.day-due-section) .inspection-due-auto { padding:4px; min-height:44px; font-size:12px; }
 :is(#work-due,.day-due-section) .inspection-due-date :is(small,.work-error) { grid-column:1/-1; }
+/* Keep both dates in the same column even without the reset action. */
+:is(#work-due,.day-due-section) .inspection-due-auto {grid-area:1/1}
+.pm-agenda-history {grid-column:1/-1; min-width:0}
+.pm-agenda-history .inspection-source-record {display:flex;align-items:center;gap:10px;flex-wrap:wrap;text-align:left;font-size:12px;color:var(--work-muted)}
+.pm-agenda-history .inspection-source-copy {display:flex;align-items:center;gap:5px;color:var(--work-focus);overflow-wrap:anywhere}
+#work-due .pm-quick-date {border:none;padding:0;min-width:0}
+#work-due .pm-date-trigger {flex-wrap:wrap;padding:6px 10px}
+#work-due .pm-date-copy strong {white-space:nowrap;font-size:13px}
+@media(min-width:1024px){
+ .agenda-item:has(.pm-agenda-history) .agenda-actions {grid-area:1/2}
+ .agenda-item .pm-agenda-history {margin-left:163px}
+ .agenda-item .pm-agenda-history + [data-open] {grid-row:3}
+ .inspection-due-row > [data-open] {grid-row:3}
+}
+@media(max-width:1023px){
+ .inspection-due-row > [data-open] {grid-row:5}
+}
 @container (max-width:680px) {
   #work-due .work-due-row { grid-template-columns:minmax(0,1fr) auto; padding:14px 6px; }
   #work-due .overview-due-count { grid-area:1/2; }
   #work-due .overview-due-content { flex-direction:row; flex-wrap:wrap; gap:8px; text-align:left; }
   #work-due :is(.due-history,.inspection-due-date,.due-readonly) { grid-column:1/-1; }
   :is(#work-due,.day-due-section) .inspection-due-date:not(:has(.inspection-due-auto)) { grid-template-columns:1fr; }
+  #work-due .pm-quick-date {grid-column:1/-1}
   #work-due .due-history { border-left-width:2px; padding-left:10px; }
 }
 @container (max-width:310px) {
@@ -4671,7 +4690,9 @@ html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-to
 }
 @container (max-width:273px) {
   :is(#work-due,.day-due-section) .inspection-due-date { grid-template-columns:1fr; }
-  :is(#work-due,.day-due-section) .inspection-due-auto { justify-self:end; }
+  :is(#work-due,.day-due-section) .inspection-due-date:has(.inspection-due-auto) {grid-template-columns:54px minmax(0,1fr)}
+  :is(#work-due,.day-due-section) .inspection-due-auto {gap:0;font-size:11px}
+  :is(#work-due,.day-due-section) .inspection-due-auto svg {display:none}
 }
 
 /* Shared neutral feedback for navigable cards, rows and disclosure headers. */
@@ -5511,3 +5532,12 @@ dialog.pref-confirm { position:fixed;inset:0;margin:auto;width:min(460px,92vw);m
 .work-day-dialog.profile-sheet,.work-day-dialog.profile-sheet>header,.profile-sheet .workspace-drawer-grip { background:var(--work-paper); }
 .profile-sheet.workspace-desktop-dialog .workspace-dialog-content { flex:0 1 auto; }
 .profile-sheet .profile-inner .settings-link { min-height:56px; }
+#work-preparation .preparation-row { display:flex;align-items:center;gap:6px; }
+#work-preparation .preparation-row label { min-width:0;flex:1; }
+#work-preparation .preparation-row summary { font-size:0;width:38px;height:38px;min-height:38px; }
+#work-preparation .preparation-row summary::before {content:"•••";font-size:12px;color:var(--work-muted);letter-spacing:1px}
+#work-preparation .preparation-row .action-menu-items {min-width:112px}
+#work-preparation .preparation-row:last-child .action-menu-items {top:auto;bottom:100%}
+#work-due .due-prep {display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:var(--work-soft);color:var(--work-text);font-size:12px;font-weight:600;border-radius:8px;white-space:nowrap}
+#work-due .visit-subject {display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:14px;font-weight:600}
+#work-due .visit-subject + .inspection-source-record {margin-top:6px}

@@ -1,9 +1,12 @@
 "use client";
+import { withWeekday } from "@/lib/relative-day";
+import {hospitalVisits, linkedPmDates} from "./pm-planning";
 import {nextVisits} from "./visit-preparations";
 import {VisitChecklist,VisitMark} from "./visit-checklist";
 import AnimatedDetails from "@/components/common/animated-details";
 
 import InspectionMemo from "./inspection-memo";
+import PreparationActions from "./preparation-actions";
 import PreparationComposer from "./preparation-composer";
 import OverviewHelp from "./overview-help";
 import DayComposer from "./day-composer";
@@ -25,7 +28,7 @@ import { openWorkspaceOverlay, useRouter } from "./overlay-navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/provider/auth-provider";
-import type { WorkRecord } from "./workspace-data";
+import type { WorkRecord,WorkSchedule } from "./workspace-data";
 import { apiFetch } from "@/lib/api";
 import { showToast } from "@/lib/toast";
 import type { ImportedMaintenance } from "@/hooks/use-imported-hospital-assets-query";
@@ -69,6 +72,7 @@ type Due = {
   type: string;
   date: string;
   days: number;
+  scheduled?: WorkSchedule;
   lastPmDate?: string;
   lastVisitDate?: string | null;
   automaticDate?: string | null;
@@ -119,6 +123,7 @@ export default function OverviewPage() {
     [selected, setSelected] = useState(today),
     [dayOpen, setDayOpen] = useState(false),
     [error, setError] = useState("");
+  const [openChecklist,setOpenChecklist]=useState<number>();
   const [monthDirection,setMonthDirection] = useState(1);
   const setMonth = (value:string|((current:string)=>string)) => { const next=typeof value === "function" ? value(month) : value; setMonthDirection(next < month ? -1 : 1); setMonthValue(next); };
   const { session } = useAuth();
@@ -135,13 +140,14 @@ export default function OverviewPage() {
     enabled: !!session,
   });
   const range = calendarWindow(month);
+  const days = calendarDays(month);
   const { sites, records, schedules } = useWorkspace({
     retainMonthData: true,
     recordFrom: range.from,
     recordTo: range.to,
-    // Include intervening visits when browsing a distant month.
-    scheduleFrom: range.from > today ? today : range.from,
-    scheduleTo: range.to,
+    scheduleFrom: days[0],
+    scheduleTo: days[days.length-1],
+    overview: true,
   });
   const planning = usePlanning(),
     qc = useQueryClient();
@@ -197,60 +203,49 @@ export default function OverviewPage() {
       ].sort((a, b) => b.date.localeCompare(a.date)),
     [records.data, legacy.data],
   );
+  const activeVisits = hospitalVisits(schedules.data??[],now);
+  const linked = linkedPmDates(activeVisits);
+  const plans=new Map(planning.data?.plans.map(p=>[p.siteId,p]));
   const due: Due[] = [];
   for (const site of sites.data || []) {
-    const plan = planning.data?.plans.find((p) => p.siteId === site.siteDb);
-    const history = summaries.filter(
-      (r) => r.siteId === site.siteDb && r.status === "COMPLETED",
-    );
-    const pm =
-      [
-        history.find((r) => r.type === "PM" || r.countsAsPm)?.date,
-        plan?.lastPmDate,
-      ]
-        .filter(Boolean)
-        .sort()
-        .at(-1) || undefined;
-    const full =
-      [
-        history.find((r) => r.type === "ACR" && r.acrKind === "full")?.date,
-        plan?.lastAcrFullDate,
-      ]
-        .filter(Boolean)
-        .sort()
-        .at(-1) || undefined;
-    const doc =
-      [
-        history.find(
-          (r) => r.type === "ACR" && ["doc", "full"].includes(r.acrKind || ""),
-        )?.date,
-        plan?.lastAcrDocDate,
-      ]
-        .filter(Boolean)
-        .sort()
-        .at(-1) || undefined;
+    const plan = plans.get(site.siteDb);
+    const pm=plan?.lastPmDate??undefined, full=plan?.lastAcrFullDate??undefined, doc=plan?.lastAcrDocDate??undefined;
     for (const [type, date] of [
       ["PM", nextDue(pm, plan?.pmOverride, plan?.pmIntervalMonths ?? 2)],
       ["ACR 정밀", nextDue(full, plan?.acrFullOverride, 36)],
       ["ACR 서류", nextDue(doc, plan?.acrDocOverride, 12)],
     ] as [string, string | null][]) {
-      if (date)
+      if (date && !(type==="PM" && linked.has(site.siteDb+":"+date)))
         due.push({
           siteId: site.siteDb,
           siteName: site.name || site.siteDb,
           type,
           date,
           days: daysBetween(date, today),
+
           lastPmDate: pm,
           lastVisitDate: plan?.lastVisitDate,
           automaticDate: type === "PM" ? nextDue(pm, null, plan?.pmIntervalMonths ?? 2) : type === "ACR 정밀" ? nextDue(full, null, 36) : nextDue(doc, null, 12),
         });
     }
   }
-  due.sort((a, b) => a.date.localeCompare(b.date));
-  const upcomingDue = due.filter((d) => d.days <= 45);
+  const upcomingDue:Due[] = due.filter(d=>d.days<=45);
+  for(const scheduled of activeVisits) {
+    const siteId=scheduled.siteId!;
+    const date=scheduled.startAt.slice(0,10);
+    const days=daysBetween(date,today);
+    if(days<=45) upcomingDue.push({siteId,siteName:scheduled.siteName||siteId,
+      type:scheduled.serviceType||"ETC",date,days,scheduled,lastPmDate:plans.get(siteId)?.lastPmDate??undefined});
+  }
+  upcomingDue.sort((a,b)=>a.days-b.days || (a.scheduled?.startAt??"9999").localeCompare(b.scheduled?.startAt??"9999"));
   const preparations = planning.data?.preparations || [];
-  const {visits,dates}=useMemo(()=>nextVisits(schedules.isPlaceholderData?[]:schedules.data??[],planning.data?.preparations??[],now),[schedules.data,schedules.isPlaceholderData,planning.data,now]);
+  // Negative IDs distinguish calculated visits from persisted schedule IDs.
+  const autoPm = due.filter(d=>d.type==="PM" && !d.scheduled);
+  const autoIds = new Map(autoPm.map((d,index)=>[d.siteId,-index-1]));
+  const {visits,dates}=nextVisits(schedules.isPlaceholderData?[]:[
+    ...activeVisits,
+    ...autoPm.map(d=>({id:autoIds.get(d.siteId)!,siteId:d.siteId,startAt:d.date+"T00:00",endAt:d.date+"T23:59"})),
+  ], preparations, now);
   const preparationGroups = Array.from(
     preparations.reduce((groups, item) => {
       const key = item.siteId || "general";
@@ -263,20 +258,20 @@ export default function OverviewPage() {
   ).sort((a, b) => a.siteName.localeCompare(b.siteName, "ko"));
   const recentRecords = recent.data || [];
   const recentWeeks = groupRecentWorkByWeek(recentRecords);
-  const days = calendarDays(month);
+  const visibleSchedules=(schedules.data??[]).filter(s=>s.startAt.slice(0,10)<=days[days.length-1] && s.endAt.slice(0,10)>=days[0]);
   const dayRecords = summaries.filter((r) => r.date === selected);
   const daySchedules = (schedules.data || []).filter(
     (s) =>
       s.startAt.slice(0, 10) <= selected && s.endAt.slice(0, 10) >= selected,
   );
-  const dayDue = due.filter((d) => d.date === selected);
+  const dayDue = due.filter((d) => !d.scheduled && d.date === selected);
   const recordsLoading =
     sites.isPending || records.isPending || legacy.isPending;
   const recordsFailed =
     !!(sites.error || records.error || legacy.error) ||
     !!legacy.data?.failedSites.length;
-  const planningLoading = recordsLoading || planning.isPending;
-  const planningFailed = recordsFailed || !!planning.error;
+  const planningLoading = recordsLoading || planning.isPending || schedules.isPending;
+  const planningFailed = recordsFailed || !!planning.error || !!schedules.error;
   function retryRecords() {
     void sites.refetch();
     void records.refetch();
@@ -284,6 +279,7 @@ export default function OverviewPage() {
   }
   function retryPlanning() {
     retryRecords();
+    void schedules.refetch();
     void planning.refetch();
   }
   async function check(id: number, done: boolean) {
@@ -522,11 +518,11 @@ export default function OverviewPage() {
         <div className="work-calendar-grid">
           {days.map((day) => {
             const logs = summaries.filter((r) => r.date === day),
-              events = (schedules.data || []).filter(
+              events = visibleSchedules.filter(
                 (s) =>
                   s.startAt.slice(0, 10) <= day && s.endAt.slice(0, 10) >= day,
               ),
-              dueItems = due.filter((d) => d.date === day);
+              dueItems = due.filter((d) => !d.scheduled && d.date === day);
             const tags = [
               ...events.map((s) => ({
                 title: `${s.siteName ? `${s.siteName} · ` : ""}${s.body?.trim() || s.title} · ${s.serviceType === "PM" ? "PM" : scheduleCategory(s)}`,
@@ -552,6 +548,7 @@ export default function OverviewPage() {
                 aria-pressed={selected === day}
                 className={`work-calendar-day ${day.slice(0, 7) !== month ? "outside" : ""} ${selected === day ? "selected" : ""} ${today === day ? "today" : ""}`}
                 onClick={() => {
+                  setOpenChecklist(undefined);
                   setSelected(day);
                   setScheduleError("");
                   setDayOpen(true);
@@ -678,7 +675,10 @@ export default function OverviewPage() {
                     description={s.siteName ? s.body?.trim() || s.title : undefined}
                     meta={scheduleTimeLabel(s.startAt, s.endAt)}
                   />
-                  {visit?.date===selected && <VisitChecklist key={visit.date+today} items={visit.items} today={selected===today} busy={checking} check={check}/>}
+                  {s.serviceType==="PM" && s.siteId && <div className="pm-agenda-history">
+                    <InspectionSourceRecord previous siteId={s.siteId} type="PM" before={s.startAt.slice(0,10)} lastPmDate={planning.data?.plans.find(plan=>plan.siteId===s.siteId)?.lastPmDate??undefined} onOpen={openWorkspaceOverlay}/>
+                  </div>}
+                  {visit?.date===selected && <VisitChecklist key={visit.date+today} items={visit.items} today={selected===today||openChecklist===s.id} busy={checking} check={check}/>}
                   <div className="agenda-actions">
                     {s.serviceType === "PM" && s.siteId && <PmDateEditor compact siteId={s.siteId} date={s.startAt.slice(0,10)} schedule={s} />}
                     {!!session && <>
@@ -703,6 +703,7 @@ export default function OverviewPage() {
             <section className="day-agenda-section day-due-section">
               <h3 className="inspection-due-heading">자동 계산된 예정 (PM·ACR)</h3>
               <div className="inspection-due-list">{dayDue.map(d => {
+                const visit = d.type==="PM" ? visits.get(autoIds.get(d.siteId)!) : undefined;
                 const plan = planning.data?.plans.find(p => p.siteId === d.siteId);
                 const type = d.type === "PM" ? "PM" : d.type.includes("정밀") ? "ACR_FULL" : "ACR_DOC";
                 const override = type === "PM" ? plan?.pmOverride : type === "ACR_FULL" ? plan?.acrFullOverride : plan?.acrDocOverride;
@@ -712,15 +713,16 @@ export default function OverviewPage() {
                     <span className="inspection-due-badge">{type === "PM" ? "정기점검(PM)" : d.type}</span>
                   </div>
                   <div className="day-due-history">
-                    <InspectionSourceRecord previous siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />
+                    <InspectionSourceRecord previous lastPmDate={d.lastPmDate} siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />
                     <InspectionMemo siteId={d.siteId} type={type} preview />
                   </div>
                   <InspectionDueDate siteId={d.siteId} type={type} date={d.date} overridden={!!override} automaticDate={d.automaticDate || null} />
                   <div className="inspection-due-links">
                     <InspectionMemo siteId={d.siteId} type={type} />
                     <Link className="work-secondary" href={`/sites/${d.siteId}#inspection-plan`}>병원 보기</Link>
-                    <Link className="work-primary" href={`/work/new?site=${encodeURIComponent(d.siteId)}&date=${d.date}&type=${type === "PM" ? "PM" : "ACR"}&acrKind=${type === "ACR_FULL" ? "full" : "doc"}`}>일지 작성</Link>
+                    <Link className="work-primary" href={`/work/new?site=${encodeURIComponent(d.siteId)}&date=${d.date}&type=${type === "PM" ? "PM" : "ACR"}&pmDue=${type==="PM"?d.date:""}&acrKind=${type === "ACR_FULL" ? "full" : "doc"}`}>일지 작성</Link>
                   </div>
+                  {visit && <VisitChecklist key={visit.date+today} items={visit.items} today={selected===today||openChecklist===autoIds.get(d.siteId)} busy={checking} check={check}/>}
                 </article>;
               })}</div>
             </section>
@@ -735,7 +737,7 @@ export default function OverviewPage() {
         >
           <summary>
             <ChevronRightIcon className="overview-fold-chevron" />
-            <span className="overview-fold-title">다가오는 점검</span><OverviewHelp title="다가오는 점검 안내" body="PM 기본 2개월 · ACR 서류 12개월 · 정밀 36개월. 유형이 확인된 완료 기록과 병원별 지정일로 계산합니다. 45일 이내 점검을 표시하며, 방문 확정 일정과는 다릅니다." />
+            <span className="overview-fold-title">다가오는 일정</span><OverviewHelp title="다가오는 일정 안내" body="45일 이내의 병원 방문과 PM·ACR 예정, 기한이 지난 점검을 표시합니다. 연결된 PM은 방문 일정만 표시합니다. 준비물은 병원별 가장 가까운 방문에 표시하며 같은 날에는 등록 일정을 우선합니다." />
             <small>
               45일 이내
               {!planningLoading && !planningFailed
@@ -751,22 +753,27 @@ export default function OverviewPage() {
                 pending={planningLoading}
                 retry={retryPlanning}
               />
-              {upcomingDue.map((d) => (
-                <div className="work-due-row" key={d.siteId + d.type}>
+              {upcomingDue.map((d) => {
+                const visitId=d.scheduled?.id??(d.type==="PM"?autoIds.get(d.siteId):undefined);
+                const visit=visitId===undefined?undefined:visits.get(visitId);
+                const openDay=()=>{setOpenChecklist(visitId);setSelected(visit?.date??d.date);setScheduleError("");setDayOpen(true);};
+                return <div className="work-due-row" key={d.scheduled?"s"+d.scheduled.id:d.siteId+d.type}>
                   <div className="overview-due-content">
                     <Link href={`/sites/${d.siteId}`}><strong>{d.siteName}</strong></Link>
-                    <span className="overview-due-type">{d.type === "PM" ? "정기점검(PM)" : d.type}</span>
+                    <span className="overview-due-type">{d.scheduled?scheduleCategory(d.scheduled):d.type==="PM"?"정기점검(PM)":d.type}</span>
+                    {visit && <button type="button" className="due-prep" onClick={openDay}><VisitMark legend/>{visit.items.filter(i=>!i.done).length}건</button>}
                   </div>
                   <div className="due-history">
-                    <InspectionSourceRecord previous siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />
+                    {d.scheduled && <button type="button" className="visit-subject" onClick={openDay}>{d.scheduled.body?.trim()||d.scheduled.title}</button>}
+                    {(!d.scheduled||d.type==="PM") && <InspectionSourceRecord previous lastPmDate={d.lastPmDate} siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />}
                   </div>
-                  {d.type !== "PM" && <span className="due-readonly">예정일 {d.date.replaceAll("-", ". ")}</span>}
-                  {d.type === "PM" && <InspectionDueDate siteId={d.siteId} type="PM" date={d.date} overridden={!!planning.data?.plans.find(p=>p.siteId===d.siteId)?.pmOverride} automaticDate={d.automaticDate||null} />}
-                  <span className={`work-badge overview-due-count ${d.days < 0 ? "overdue" : d.days <= 14 ? "soon" : ""}`}>{d.days < 0 ? `${-d.days}일 지남` : `D-${d.days}`}</span>
-                </div>
-              ))}
+                  {d.type !== "PM" ? <button type="button" className="due-readonly" onClick={openDay}>{d.scheduled?"방문일":"예정일"} {withWeekday(d.date)}</button> :
+                    d.scheduled ? <PmDateEditor siteId={d.siteId} schedule={d.scheduled} date={d.date}/> : <InspectionDueDate siteId={d.siteId} type="PM" date={d.date} overridden={!!plans.get(d.siteId)?.pmOverride} automaticDate={d.automaticDate||null} />}
+                  <span className={`work-badge overview-due-count ${d.days < 0 && !d.scheduled ? "overdue" : d.days <= 14 ? "soon" : ""}`}>{d.days < 0 ? d.scheduled?"진행 중":`${-d.days}일 지남` : `D-${d.days}`}</span>
+                </div>;
+              })}
               {!upcomingDue.length && !planningLoading && !planningFailed && (
-                <Empty>45일 이내 예정된 점검이 없습니다.</Empty>
+                <Empty>45일 이내 예정된 일정이 없습니다.</Empty>
               )}
             </div>
           </div>
@@ -807,10 +814,13 @@ export default function OverviewPage() {
                         </small>
                       </h3>
                       {group.items.map((p) => (
-                        <label className={`work-preparation ${p.done ? "done" : ""}`} key={p.id}>
+                        <div key={p.id} className="preparation-row">
+                        <label className={`work-preparation ${p.done ? "done" : ""}`}>
                           <input type="checkbox" checked={p.done} disabled={checking!==null} onChange={(e) => void check(p.id, e.target.checked)} />
                           <strong>{p.content}</strong>
                         </label>
+                        <PreparationActions item={p}/>
+                        </div>
                       ))}
                     </section>
                   );
@@ -863,7 +873,7 @@ export default function OverviewPage() {
                     </div>
                     <div className="recent-record-details">
                       <div className="recent-record-byline">
-                        <time dateTime={r.workDate}>{r.workDate.replaceAll("-", ". ")}</time>
+                        <time dateTime={r.workDate}>{withWeekday(r.workDate, r.workDate.replaceAll("-", ". "))}</time>
                         <span>{r.authorName}</span>
                       </div>
                       <strong className="recent-record-title"><RecordDocumentIcon />{r.title || "제목 없는 업무기록"}</strong>
