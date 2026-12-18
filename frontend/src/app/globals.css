@@ -4130,7 +4130,7 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 .inspection-due-row {
   display:grid; align-items:center; gap:12px 18px;
   grid-template-columns:145px minmax(0,1fr) 286px;
-  grid-template-areas:"site history actions" "site history date";
+  grid-template-areas:"site history date";
 }
 .inspection-due-row + .inspection-due-row { margin-top:16px; padding-top:16px; border-top:1px solid var(--work-line); }
 .inspection-due-name { grid-area:site; display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; overflow-wrap:anywhere; }
@@ -4139,22 +4139,24 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 .day-due-history { grid-area:history; min-width:0; border-left:1px solid var(--work-line); padding:8px 0 8px 16px; }
 .day-due-history .inspection-memo-preview { margin:8px 0 0; }
 .day-due-section .inspection-due-date { grid-area:date; }
-.inspection-due-links { grid-area:actions; display:flex; align-items:center; justify-content:flex-end; gap:8px; }
-.inspection-due-links a { display:inline-flex; text-decoration:none; }
-.work-day-dialog .inspection-due-links :is(button.work-secondary,a.work-secondary,a.work-primary) {
-  justify-content:center; padding:4px 12px; font-size:13px; min-height:36px; height:auto;
+.day-due-section .inspection-due-links {
+  grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:2px;
 }
+.day-due-section .inspection-due-date .inspection-due-links :is(button,a) {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  background:transparent;border:0;box-shadow:none;color:var(--work-muted);
+  font-size:13px;font-weight:500;padding:0 3px;min-height:40px;white-space:nowrap;
+}
+.day-due-section .inspection-due-date .inspection-due-links a.write-log {color:var(--work-focus);font-weight:650}
+.day-due-section .inspection-due-date .inspection-due-links :is(button,a):hover {background:var(--work-hover)}
 @media (max-width:1023px) {
-  .inspection-due-row { grid-template-columns:minmax(0,1fr); grid-template-areas:"site" "history" "date" "actions"; }
+  .inspection-due-row { grid-template-columns:minmax(0,1fr); grid-template-areas:"site" "history" "date"; }
   .inspection-due-name { flex-direction:row; flex-wrap:wrap; text-align:left; }
   .day-due-history { padding:0 0 0 11px; border-left-width:2px; }
-  .inspection-due-links { display:grid; grid-template-columns:auto 1fr 1fr; gap:6px; }
-  .work-day-dialog .inspection-due-links :is(button.work-secondary,a.work-secondary,a.work-primary) { min-height:42px; padding:4px 8px; }
 }
 .inspection-due-meta { margin:12px 0; color:var(--work-muted); font-size:13px; }
 .inspection-due-date { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .inspection-due-date label { color:var(--work-muted); font-size:13px; }
-.inspection-due-date .due-weekday { display:block; text-align:center; line-height:1.2; font-size:11px; }
 .inspection-due-date input { flex:1; min-width:130px; min-height:44px; border:1px solid var(--work-line); border-radius:8px; padding:8px 12px; font-size:16px; background:var(--work-paper); color:var(--work-ink); }
 .inspection-due-auto { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 12px; min-height:44px; border:1px solid var(--work-line); border-radius:8px; background:var(--work-soft); color:var(--work-muted); font-size:13px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .inspection-due-auto:disabled { opacity:.5; cursor:wait; }
@@ -4670,10 +4672,10 @@ html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-to
  .agenda-item:has(.pm-agenda-history) .agenda-actions {grid-area:1/2}
  .agenda-item .pm-agenda-history {margin-left:163px}
  .agenda-item .pm-agenda-history + [data-open] {grid-row:3}
- .inspection-due-row > [data-open] {grid-row:3}
+ .inspection-due-row > [data-open] {grid-row:2}
 }
 @media(max-width:1023px){
- .inspection-due-row > [data-open] {grid-row:5}
+ .inspection-due-row > [data-open] {grid-row:4}
 }
 @container (max-width:680px) {
   #work-due .work-due-row { grid-template-columns:minmax(0,1fr) auto; padding:14px 6px; }
@@ -5532,12 +5534,39 @@ dialog.pref-confirm { position:fixed;inset:0;margin:auto;width:min(460px,92vw);m
 .work-day-dialog.profile-sheet,.work-day-dialog.profile-sheet>header,.profile-sheet .workspace-drawer-grip { background:var(--work-paper); }
 .profile-sheet.workspace-desktop-dialog .workspace-dialog-content { flex:0 1 auto; }
 .profile-sheet .profile-inner .settings-link { min-height:56px; }
-#work-preparation .preparation-row { display:flex;align-items:center;gap:6px; }
-#work-preparation .preparation-row label { min-width:0;flex:1; }
-#work-preparation .preparation-row summary { font-size:0;width:38px;height:38px;min-height:38px; }
-#work-preparation .preparation-row summary::before {content:"•••";font-size:12px;color:var(--work-muted);letter-spacing:1px}
-#work-preparation .preparation-row .action-menu-items {min-width:112px}
-#work-preparation .preparation-row:last-child .action-menu-items {top:auto;bottom:100%}
+
+.preparation-row {display:flex;align-items:center;gap:6px;min-width:0}
+.preparation-row > label {min-width:0;flex:1}
+.preparation-row .prep-more {flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;color:var(--work-muted);border-radius:8px}
+.preparation-row .prep-more:is(:hover,:focus-visible) {background:var(--work-soft)}
+.preparation-row .prep-popup {position:fixed;inset:auto;margin:0;min-width:112px;color:var(--work-ink);padding:5px}
+#work-due .pm-date-trigger {background:var(--work-paper);border:1px solid var(--work-line);color:var(--work-muted);box-shadow:none;min-height:44px;gap:8px}
+#work-due .pm-date-trigger:hover {background:var(--work-hover)}
+#work-due .pm-date-trigger > svg,#work-due .pm-date-action {display:none}
+#work-due .pm-date-copy {display:flex;align-items:center;gap:10px}
+#work-due .pm-date-copy small {margin:0;font-weight:400}
+#work-due .pm-date-copy strong {font-size:14px;font-weight:500}
+#work-due .pm-date-trigger .pm-date-action {display:inline-flex;font-size:0;gap:0}
 #work-due .due-prep {display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:var(--work-soft);color:var(--work-text);font-size:12px;font-weight:600;border-radius:8px;white-space:nowrap}
 #work-due .visit-subject {display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:14px;font-weight:600}
 #work-due .visit-subject + .inspection-source-record {margin-top:6px}
+
+:is(#work-due,.day-due-section) .inspection-due-row .inspection-due-date:has(.inspection-due-links) {grid-template-columns:minmax(0,1fr);gap:8px}
+.work-day-dialog .day-agenda-section.day-due-section {
+  padding: 22px 26px;
+}
+.day-due-section .inspection-due-row + .inspection-due-row {
+  padding-top: 22px;
+}
+@media (max-width: 1023px) {
+  .workspace-drawer .day-agenda-section.day-due-section {
+    padding: 16px clamp(14px, 5vw, 22px);
+  }
+  .day-due-section .inspection-due-row { row-gap: 18px; }
+}
+@media (max-width: 359px) {
+  .day-due-section .inspection-due-date .inspection-due-links :is(button,a) {
+    padding-inline: 1px;
+    font-size: 12px;
+  }
+}

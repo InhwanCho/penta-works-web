@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import ActionMenu from "@/components/common/action-menu";
+
 import { useAuth } from "@/components/provider/auth-provider";
 import { apiFetch } from "@/lib/api";
 import { errorText, type Preparation } from "./workspace-data";
@@ -10,16 +10,101 @@ import { errorText, type Preparation } from "./workspace-data";
 export default function PreparationActions({ item }: { item: Preparation }) {
   const { session, isAdmin } = useAuth();
   const [mode, setMode] = useState<"edit" | "remove" | null>(null);
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = popup.current;
+    return () => el?.hidePopover();
+  }, []);
+  function select(action: "edit" | "remove") {
+    popup.current?.hidePopover();
+    setMode(action);
+  }
   if (!session || (!isAdmin && item.authorId !== session.id)) return null;
   return (
     <>
-      <ActionMenu
-        label={item.content + " 더보기"}
-        items={[
-          { label: "수정", onSelect: () => setMode("edit") },
-          { label: "삭제", danger: true, onSelect: () => setMode("remove") },
-        ]}
-      />
+      <button
+        type="button"
+        className="prep-more"
+        popoverTarget={id}
+        ref={trigger}
+        aria-label={item.content + " 더보기"}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          {[3, 9, 15].map((y) => (
+            <circle
+              key={y}
+              cx="9"
+              cy={y}
+              r="1.6"
+            />
+          ))}
+        </svg>
+      </button>
+      <div
+        popover="auto"
+        id={id}
+        ref={popup}
+        className="action-menu-items prep-popup"
+        onToggle={(e) => {
+          const panel = e.currentTarget,
+            anchor = trigger.current;
+          if (!anchor || !panel.matches(":popover-open")) return;
+          const place = () => {
+            const r = anchor.getBoundingClientRect();
+            if (r.bottom < 0 || r.top > innerHeight) {
+              panel.hidePopover();
+              return;
+            }
+            panel.style.left =
+              Math.max(
+                6,
+                Math.min(
+                  innerWidth - panel.offsetWidth - 6,
+                  r.right - panel.offsetWidth,
+                ),
+              ) + "px";
+            panel.style.top =
+              Math.max(
+                6,
+                r.bottom + panel.offsetHeight + 8 > innerHeight
+                  ? r.top - panel.offsetHeight - 4
+                  : r.bottom + 4,
+              ) + "px";
+          };
+          place();
+          const controller = new AbortController();
+          for (const event of ["resize", "scroll"])
+            window.addEventListener(event, place, {
+              capture: true,
+              signal: controller.signal,
+            });
+          panel.addEventListener("beforetoggle", () => controller.abort(), {
+            once: true,
+          });
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => select("edit")}
+        >
+          수정
+        </button>
+        <button
+          type="button"
+          className="is-danger"
+          onClick={() => select("remove")}
+        >
+          삭제
+        </button>
+      </div>
       {mode && (
         <PreparationDialog
           item={item}

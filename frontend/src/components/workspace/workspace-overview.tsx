@@ -716,12 +716,11 @@ export default function OverviewPage() {
                     <InspectionSourceRecord previous lastPmDate={d.lastPmDate} siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />
                     <InspectionMemo siteId={d.siteId} type={type} preview />
                   </div>
-                  <InspectionDueDate siteId={d.siteId} type={type} date={d.date} overridden={!!override} automaticDate={d.automaticDate || null} />
-                  <div className="inspection-due-links">
+                  <InspectionDueDate siteId={d.siteId} type={type} date={d.date} overridden={!!override} automaticDate={d.automaticDate || null}>
                     <InspectionMemo siteId={d.siteId} type={type} />
-                    <Link className="work-secondary" href={`/sites/${d.siteId}#inspection-plan`}>병원 보기</Link>
-                    <Link className="work-primary" href={`/work/new?site=${encodeURIComponent(d.siteId)}&date=${d.date}&type=${type === "PM" ? "PM" : "ACR"}&pmDue=${type==="PM"?d.date:""}&acrKind=${type === "ACR_FULL" ? "full" : "doc"}`}>일지 작성</Link>
-                  </div>
+                    <Link href={`/sites/${d.siteId}#inspection-plan`}>병원 보기</Link>
+                    <Link className="write-log" href={`/work/new?site=${encodeURIComponent(d.siteId)}&date=${d.date}&type=${type === "PM" ? "PM" : "ACR"}&pmDue=${type==="PM"?d.date:""}&acrKind=${type === "ACR_FULL" ? "full" : "doc"}`}>일지 작성 →</Link>
+                  </InspectionDueDate>
                   {visit && <VisitChecklist key={visit.date+today} items={visit.items} today={selected===today||openChecklist===autoIds.get(d.siteId)} busy={checking} check={check}/>}
                 </article>;
               })}</div>
@@ -767,7 +766,7 @@ export default function OverviewPage() {
                     {d.scheduled && <button type="button" className="visit-subject" onClick={openDay}>{d.scheduled.body?.trim()||d.scheduled.title}</button>}
                     {(!d.scheduled||d.type==="PM") && <InspectionSourceRecord previous lastPmDate={d.lastPmDate} siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />}
                   </div>
-                  {d.type !== "PM" ? <button type="button" className="due-readonly" onClick={openDay}>{d.scheduled?"방문일":"예정일"} {withWeekday(d.date)}</button> :
+                  {d.type !== "PM" ? <button type="button" className="due-readonly" onClick={openDay}>{d.scheduled?"방문일":"예정일"} {d.scheduled?withWeekday(d.date):d.date}</button> :
                     d.scheduled ? <PmDateEditor siteId={d.siteId} schedule={d.scheduled} date={d.date}/> : <InspectionDueDate siteId={d.siteId} type="PM" date={d.date} overridden={!!plans.get(d.siteId)?.pmOverride} automaticDate={d.automaticDate||null} />}
                   <span className={`work-badge overview-due-count ${d.days < 0 && !d.scheduled ? "overdue" : d.days <= 14 ? "soon" : ""}`}>{d.days < 0 ? d.scheduled?"진행 중":`${-d.days}일 지남` : `D-${d.days}`}</span>
                 </div>;

@@ -45,8 +45,8 @@ export default function InspectionMemo({ siteId, type, preview = false }: { site
 
   return <>
     {!preview && <div className="inspection-memo-trigger">
-      <button type="button" className="work-secondary" disabled={query.isPending || query.isError} onClick={edit}>메모</button>
-      {query.isError && <button type="button" className="work-secondary" onClick={() => void query.refetch()}>메모 다시 불러오기</button>}
+      <button type="button" disabled={query.isPending || query.isError} onClick={edit}>메모</button>
+      {query.isError && <button type="button" onClick={() => void query.refetch()}>메모 다시 불러오기</button>}
     </div>}
       {preview && query.data?.memo && <button type="button" className="inspection-memo-preview" onClick={edit} title={query.data.memo}>
         {query.data.memo}

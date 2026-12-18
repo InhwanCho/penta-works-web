@@ -1,3 +1,4 @@
+import PreparationActions from "./preparation-actions";
 import { useState } from "react";
 import ChevronDownIcon from "@/components/icons/chevron-down-icon";
 import type { Preparation } from "./workspace-data";
@@ -64,15 +65,21 @@ export function VisitChecklist({
       </button>
       {open &&
         [...remaining, ...items.filter((i) => i.done)].map((item) => (
-          <label key={item.id}>
-            <input
-              type="checkbox"
-              checked={item.done}
-              disabled={busy !== null}
-              onChange={(e) => check(item.id, e.target.checked)}
-            />
-            <span>{item.content}</span>
-          </label>
+          <div
+            className="preparation-row"
+            key={item.id}
+          >
+            <label>
+              <input
+                type="checkbox"
+                checked={item.done}
+                disabled={busy !== null}
+                onChange={(e) => check(item.id, e.target.checked)}
+              />
+              <span>{item.content}</span>
+            </label>
+            <PreparationActions item={item} />
+          </div>
         ))}
     </div>
   );

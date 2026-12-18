@@ -1,5 +1,5 @@
 "use client";
-import { weekdayLabel, withWeekday } from "@/lib/relative-day";
+import { withWeekday } from "@/lib/relative-day";
 import { useEffect, useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
@@ -10,12 +10,14 @@ export default function InspectionDueDate({
   date,
   overridden,
   automaticDate,
+  children,
 }: {
   siteId: string;
   type: string;
   date: string;
   overridden: boolean;
   automaticDate: string | null;
+  children?: React.ReactNode;
 }) {
   const id = useId(),
     qc = useQueryClient();
@@ -57,36 +59,35 @@ export default function InspectionDueDate({
       setBusy(false);
     }
   }
+  const reset = overridden && automaticDate && automaticDate !== date && (
+    <button
+      type="button"
+      className="inspection-due-auto"
+      title={`자동 계산일 ${withWeekday(automaticDate)}로 되돌리기`}
+      aria-label={`자동 계산일 ${withWeekday(automaticDate)}로 되돌리기`}
+      disabled={busy}
+      onClick={() => void save(date, true)}
+    >
+      <svg
+        aria-hidden="true"
+        width="15"
+        height="15"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 10a9 9 0 1 1 2.6 8.4M3 4v6h6" />
+      </svg>
+      <span>자동 계산</span>
+    </button>
+  );
   return (
     <div className="inspection-due-date">
-      {overridden && automaticDate && automaticDate !== date && (
-        <button
-          type="button"
-          className="inspection-due-auto"
-          title={`자동 계산일 ${withWeekday(automaticDate)}로 되돌리기`}
-          aria-label={`자동 계산일 ${withWeekday(automaticDate)}로 되돌리기`}
-          disabled={busy}
-          onClick={() => void save(date, true)}
-        >
-          <svg
-            aria-hidden="true"
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M3 10a9 9 0 1 1 2.6 8.4M3 4v6h6" />
-          </svg>
-          <span>자동 계산</span>
-        </button>
-      )}
-      <label htmlFor={id}>
-        예정일<span className="due-weekday">{weekdayLabel(value)}</span>
-      </label>
+      {!children && reset}
+      <label htmlFor={id}>예정일</label>
       <input
         id={id}
         type="date"
@@ -102,6 +103,12 @@ export default function InspectionDueDate({
         }}
         onChange={(e) => void save(e.target.value)}
       />
+      {children && (
+        <div className="inspection-due-links">
+          {reset}
+          {children}
+        </div>
+      )}
       {busy && <small role="status">변경 중…</small>}
       {error && (
         <p
