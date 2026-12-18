@@ -45,7 +45,6 @@ export default function PressureRecovery(props: Props) {
         title="He Pressure 추세"
         anchor="pressure-recovery"
         allScreens
-        defaultOpen
       >
         <Trend
           key={JSON.stringify([props.slug, props.site, props.until])}

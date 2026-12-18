@@ -125,16 +125,20 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     if (!window.location.hash) scrollPageToTop();
   }, [slug, isLoading, detailLoading, data]);
   const metrics = useMemo(() => companyMetrics(data?.metricConfig), [data?.metricConfig]);
-  const [selected, setSelected] = useState<MetricKey[]>(["hepres", "heleve"]);
+  const [selected, setSelected] = useState<MetricKey[]>(["hepres"]);
   const [mode, setMode] = useState<ViewMode>("single");
   const [focused, setFocused] = useState<MetricKey>("hepres");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [metricLimitReached, setMetricLimitReached] = useState(false);
   const pickerTrigger = useRef<HTMLButtonElement>(null);
-  const [preferencesReady, setPreferencesReady] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
   const hospitalKey = /^\d{1,3}$/.test(slug) ? slug.padStart(3, "0") : slug;
   const preferencesKey = `detail-chart-preferences:${hospitalKey}`;
+  const preferencesReady = loadedKey === preferencesKey;
   useEffect(() => {
+    setSelected(["hepres"]);
+    setFocused("hepres");
+    setMode("single");
     try {
       const saved = JSON.parse(
         localStorage.getItem(preferencesKey) ?? "null",
@@ -149,6 +153,11 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
               ),
             ].slice(0, 4)
           : [];
+        // Retire the old paired default once. Later manual selections stay intact.
+        if (!saved.pressureOnlyDefault && keys.includes("hepres") && keys.includes("heleve") &&
+            !(saved.mode === "single" && saved.focused === "heleve")) {
+          keys.splice(keys.indexOf("heleve"), 1);
+        }
         if (keys.length) {
           setSelected(keys);
           setFocused(keys.includes(saved.focused) ? saved.focused : keys[0]);
@@ -158,14 +167,14 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     } catch {
       /* 저장소를 사용할 수 없으면 기본 설정을 사용합니다. */
     }
-    setPreferencesReady(true);
+    setLoadedKey(preferencesKey);
   }, [preferencesKey]);
   useEffect(() => {
     if (!preferencesReady) return;
     try {
       localStorage.setItem(
         preferencesKey,
-        JSON.stringify({ selected, focused, mode }),
+        JSON.stringify({ selected, focused, mode, pressureOnlyDefault: true }),
       );
     } catch {
       /* 저장 실패가 차트 조작을 막지 않도록 합니다. */
@@ -173,7 +182,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
   }, [selected, focused, mode, preferencesReady, preferencesKey]);
   const selection = useMemo(() => {
     const available = selected.filter((key) => metrics.some((metric) => metric.key === key));
-    return available.length ? available : metrics.slice(0, 2).map((metric) => metric.key);
+    return available.length ? available : metrics.slice(0, 1).map((metric) => metric.key);
   }, [metrics, selected]);
   const currentFocus = selection.includes(focused) ? focused : selection[0];
   const visibleKeys = mode === "single" ? [currentFocus] : selection;
