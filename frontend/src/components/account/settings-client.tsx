@@ -17,12 +17,21 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useMeetingAccess } from "@/components/workspace/meetings-data";
 
-function initialCategory() {
-  if (typeof window === "undefined") return "화면 설정";
-  if (location.hash === "#management") return "업무 및 관리";
-  if (location.hash === "#google-calendar" || new URLSearchParams(location.search).has("googleCalendar"))
-    return "캘린더 연동";
-  return "화면 설정";
+const categories = [
+  "display",
+  "notifications",
+  "google-calendar",
+  "management",
+  "service",
+  "menu",
+] as const;
+type Category = (typeof categories)[number];
+
+function initialCategory(): Category {
+  if (typeof window === "undefined") return "display";
+  if (new URLSearchParams(location.search).has("googleCalendar"))
+    return "google-calendar";
+  return categories.find((hash) => location.hash === "#" + hash) ?? "display";
 }
 
 export default function SettingsClient() {
@@ -40,6 +49,11 @@ export default function SettingsClient() {
   useEffect(() => {
     const restore = () => setCategory(initialCategory());
     restore();
+    if (!location.hash) {
+      const url = new URL(location.href);
+      url.hash = initialCategory();
+      window.history.replaceState(null, "", url.href);
+    }
     window.addEventListener("popstate", restore);
     window.addEventListener("hashchange", restore);
     return () => {
@@ -47,16 +61,15 @@ export default function SettingsClient() {
       window.removeEventListener("hashchange", restore);
     };
   }, []);
-  function chooseCategory(next: string) {
+  function chooseCategory(next: Category) {
     const url = new URL(window.location.href);
-    if (next === "업무 및 관리") url.hash = "management";
-    else if (next === "캘린더 연동") url.hash = "google-calendar";
-    else url.hash = "";
-    if (next !== "캘린더 연동") {
+    url.hash = next;
+    if (next !== "google-calendar") {
       url.searchParams.delete("googleCalendar");
       url.searchParams.delete("calendarError");
     }
-    window.history.replaceState(null, "", url);
+    if (url.href !== window.location.href)
+      window.history.pushState(null, "", url.href);
     setCategory(next);
   }
   if (isLoading) return <PageLoader as="main" />;
@@ -74,6 +87,7 @@ export default function SettingsClient() {
   }[session.role];
   const groups = [
     {
+      id: "display" as const,
       label: "화면 설정",
       icon: "monitor",
       body: (
@@ -108,6 +122,7 @@ export default function SettingsClient() {
       ),
     },
     {
+      id: "notifications" as const,
       label: "알림",
       icon: "bell",
       body: (
@@ -127,6 +142,7 @@ export default function SettingsClient() {
       ),
     },
     {
+      id: "google-calendar" as const,
       label: "캘린더 연동",
       icon: "calendar",
       body: (
@@ -146,6 +162,7 @@ export default function SettingsClient() {
       ),
     },
     {
+      id: "management" as const,
       label: "업무 및 관리",
       icon: "record",
       hidden: !isAdmin && !meetingAccess.data?.allowed,
@@ -177,6 +194,7 @@ export default function SettingsClient() {
       ),
     },
     {
+      id: "service" as const,
       label: "서비스 안내",
       icon: "info",
       body: (
@@ -204,8 +222,7 @@ export default function SettingsClient() {
     },
   ].filter((group) => !group.hidden);
   const active =
-    groups.find((g) => g.label === category) ??
-    (mobile ? undefined : groups[0]);
+    groups.find((g) => g.id === category) ?? (mobile ? undefined : groups[0]);
   return (
     <main className="work-page settings-page">
       <h1>설정</h1>
@@ -248,7 +265,7 @@ export default function SettingsClient() {
                 className="pref-tab"
                 aria-expanded={active === group}
                 onClick={() =>
-                  chooseCategory(mobile && active === group ? "" : group.label)
+                  chooseCategory(mobile && active === group ? "menu" : group.id)
                 }
               >
                 <WorkIcon name={group.icon} />

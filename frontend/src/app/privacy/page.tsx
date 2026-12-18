@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import LegalPage from "@/components/legal/legal-page";
 export const metadata: Metadata = { title: "개인정보 처리방침", alternates: { canonical: "/privacy" } };
 export default function PrivacyPage() {
-  return <LegalPage title="MReyes(엠알아이즈) 개인정보 처리방침" description="주식회사 펜타웍스는 MReyes 이용자의 개인정보를 보호하고 관련 문의를 처리하기 위해 다음과 같이 개인정보 처리방침을 안내합니다." document effectiveDate="2026-11-02">
+  return <LegalPage title="MReyes(엠알아이즈) 개인정보 처리방침" description="주식회사 펜타웍스는 MReyes 이용자의 개인정보를 보호하고 관련 문의를 처리하기 위해 다음과 같이 개인정보 처리방침을 안내합니다." effectiveDate="2026-11-02">
     <section><h2>1. 개인정보의 처리 목적과 항목</h2>
       <p>① 계정 관리: 이름, 이메일, 비밀번호 해시, 전화번호, 소속 회사와 권한을 가입·로그인, 접근 권한 관리 및 알림 수신에 사용합니다.</p>
       <p>② 회사 확인: 관리자가 등록한 회사 정보, 사업자등록번호 및 사업자등록증을 회사 등록·확인에 사용합니다.</p>

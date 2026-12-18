@@ -26,6 +26,7 @@ export default function Navbar() {
   const { isDark, isLargeText, toggleTheme, toggleLargeText } = useTheme();
   const { session, isAdmin } = useAuth();
   const pathname = usePathname();
+  const isAbout = pathname === "/about";
   const hospitalSlug = pathname.match(/^\/sites\/([^/]+)$/)?.[1];
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -147,11 +148,11 @@ export default function Navbar() {
                   className="relative flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 p-[4px] text-white transition hover:border-white/25 hover:bg-white/16 sm:w-auto sm:gap-[8px] sm:pr-[36px]"
                 >
                   <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-white text-[14px] font-extrabold text-[#174d70] shadow-sm">
-                    {initial}
+                    {isAbout ? <PersonIcon /> : initial}
                   </span>
                   <span className="hidden min-w-0 text-left sm:block">
                     <span className="block max-w-[112px] truncate text-[12px] leading-[16px] font-bold">
-                      {session.name}
+                      {isAbout ? "내 계정" : session.name}
                     </span>
                     <span className="block text-[10px] leading-[12px] text-white/65">
                       {roleLabel(session.role)}
@@ -169,10 +170,10 @@ export default function Navbar() {
                   >
                     <div className="px-3 pt-2 pb-3">
                       <p className="truncate text-sm font-bold">
-                        {session.name}
+                        {isAbout ? "내 계정" : session.name}
                       </p>
                       <p className="text-text-secondary dark:text-text-dark-primary/55 mt-0.5 truncate text-xs">
-                        {session.email}
+                        {!isAbout && session.email}
                       </p>
                     </div>
                     <div className="h-px bg-slate-100 dark:bg-white/8" />

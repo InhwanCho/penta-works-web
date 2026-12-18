@@ -34,6 +34,7 @@ export default function CalendarConnection({ userId }: { userId: number }) {
     const url = new URL(window.location.href);
     url.searchParams.delete("googleCalendar");
     url.searchParams.delete("calendarError");
+    url.hash = "google-calendar";
     window.history.replaceState(window.history.state, "", url.toString());
   }
   async function connect() {
