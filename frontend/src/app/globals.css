@@ -992,8 +992,12 @@ h4,
   font-weight: 500;
   cursor: pointer;
 }
-.work-radio-group label:hover {
-  background: var(--work-hover);
+@media (hover:hover) {
+  .work-radio-group label:not(.selected,:has(input:disabled)):hover {
+    background:var(--button-hover-paper);
+    border-color:var(--button-hover-line);
+    color:var(--work-ink);
+  }
 }
 .work-radio-group label.selected {
   border-color: var(--work-focus);
@@ -1039,8 +1043,8 @@ h4,
   cursor: pointer;
   font-size: 0.9375rem;
 }
-.work-picker-trigger:hover {
-  background: var(--work-hover);
+@media (hover:hover) {
+  .work-picker-trigger:not(:disabled):hover { border-color:var(--button-hover-line); background:var(--button-hover-paper); }
 }
 .work-picker-panel {
   margin-top: 8px;
@@ -3513,7 +3517,7 @@ label input:is([type="checkbox"], [type="radio"]):focus-visible { outline: none;
 .pagination-button:disabled { opacity: .4; cursor: not-allowed; }
 .pagination-ellipsis { display: inline-flex; align-items: center; justify-content: center; width: 28px; color: var(--work-muted, #64748b); }
 .pagination-mobile-status { display: none; }
-@media (hover:hover) { .pagination-button:not(:disabled):hover { background: var(--work-hover, #f1f5f9); } }
+@media (hover:hover) { .pagination-button:not(:disabled,[aria-current="page"]):hover { background: var(--button-hover-paper); border-color:var(--button-hover-line); } }
 @media (max-width: 639px) {
  .pagination { justify-content: center; gap: 8px; }
  .pagination-total { flex-basis: 100%; text-align: center; }
@@ -4064,7 +4068,7 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
   background: #1c4f83 !important; border-color: #1c4f83 !important;
  }
  .dark :is(.work-primary,.management-primary,.hospital-register,.action-save):not(.action-cancel,.action-danger):not(:disabled,[aria-disabled="true"]):hover {
-  background: #448acb !important; border-color: #448acb !important;
+  background: #245f99 !important; border-color: #78b6ef !important;
  }
 }
 /* Selected C2: a 22px circular symbol inside a borderless 44px target. */
@@ -5385,7 +5389,18 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .dark .hospital-index a.directory-row { color:var(--color-text-dark-primary); }
 .directory-row:focus-visible { outline:2px solid var(--work-focus); outline-offset:-2px; }
 @media (hover:hover) {
-  .directory-tools button:hover { background:var(--work-hover); }
+  /* Keep blue for the selected filter, including its count. */
+  .directory-tools :is(button:not([aria-pressed=true],[aria-expanded=true],[data-applied=true],:disabled),.directory-sort):hover {
+    background:var(--work-paper);
+    color:var(--work-ink);
+    box-shadow:inset 0 0 0 1px var(--button-hover-line);
+  }
+  .workspace-frame :is(.work-pills,.hospital-detail-tabs,.alert-inbox-tabs,.reference-tabs,.management-status-filters)
+    > button:not(.selected,.is-active,[aria-pressed=true],[aria-selected=true],:disabled):hover {
+    border-color:var(--button-hover-line);
+    background:var(--button-hover-paper);
+    color:var(--work-ink);
+  }
   .hospital-index .directory-row:hover {
     border-color: color-mix(in srgb, var(--work-focus) 45%, var(--work-line));
     box-shadow: 0 3px 10px rgb(17 53 85 / 9%);
