@@ -54,10 +54,16 @@ export function ContextHelpHost() {
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest("aside[data-context-help]")) return;
+      close();
+    };
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener(eventName, show);
     window.addEventListener("pointerdown", outside);
     window.addEventListener("keydown", key);
     return () => {
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener(eventName, show);
       window.removeEventListener("pointerdown", outside);
       window.removeEventListener("keydown", key);

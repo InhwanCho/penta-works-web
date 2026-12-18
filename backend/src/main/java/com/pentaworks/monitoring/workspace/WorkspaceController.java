@@ -75,7 +75,7 @@ public class WorkspaceController {
             String sid=row.get("site_id").toString();if(allowed.contains(sid))snapshots.put(sid,row);
         }
         var result=new java.util.ArrayList<Map<String,Object>>();
-        for(var site:db.queryForList("SELECT s.site siteId,COALESCE(h.name,s.name) name,p.address,p.latitude,p.longitude,h.id hospitalId,COALESCE(h.monitoring_site_id,IF(h.id IS NULL,s.site,NULL)) monitoringSiteId FROM site s JOIN company_site cs ON cs.site_id=s.site LEFT JOIN site_profile p ON p.site_id=s.site LEFT JOIN workspace_hospital h ON h.company_id=cs.company_id AND h.site_id=s.site WHERE cs.company_id=? AND NOT EXISTS(SELECT 1 FROM workspace_hospital connected WHERE connected.company_id=cs.company_id AND connected.monitoring_site_id=s.site AND connected.site_id<>s.site) ORDER BY s.name,s.site",u.companyId())) {
+        for(var site:db.queryForList("SELECT s.site siteId,CASE WHEN cs.is_dashboard_visible=TRUE AND NOT EXISTS (SELECT 1 FROM user_dashboard_hidden_site hidden WHERE hidden.user_id=? AND hidden.site_id=s.site) THEN 1 ELSE 0 END monitoringVisible,COALESCE(h.name,s.name) name,p.address,p.latitude,p.longitude,h.id hospitalId,COALESCE(h.monitoring_site_id,IF(h.id IS NULL,s.site,NULL)) monitoringSiteId FROM site s JOIN company_site cs ON cs.site_id=s.site LEFT JOIN site_profile p ON p.site_id=s.site LEFT JOIN workspace_hospital h ON h.company_id=cs.company_id AND h.site_id=s.site WHERE cs.company_id=? AND NOT EXISTS(SELECT 1 FROM workspace_hospital connected WHERE connected.company_id=cs.company_id AND connected.monitoring_site_id=s.site AND connected.site_id<>s.site) ORDER BY s.name,s.site",u.id(),u.companyId())) {
             String sid=site.get("siteId").toString();if(!allowed.contains(sid))continue;
             var snapshot=snapshots.get(sid);
             String address=java.util.Objects.toString(site.get("address"),"").trim();
@@ -88,7 +88,7 @@ public class WorkspaceController {
                     String model=item.path("model").asText("");if(!model.isBlank())models.add(model);
                 }}catch(JsonProcessingException ignored) { /* Unmigrated metadata can be absent. */ }
             }
-            var row=new java.util.LinkedHashMap<String,Object>();row.put("siteDb",sid);row.put("name",site.get("name"));row.put("address",address);row.put("latitude",site.get("latitude"));row.put("longitude",site.get("longitude"));row.put("hospitalId",site.get("hospitalId"));row.put("monitoringConnected",site.get("monitoringSiteId")!=null);row.put("equipment",models==null?List.of():models);result.add(row);
+            var row=new java.util.LinkedHashMap<String,Object>();row.put("siteDb",sid);row.put("name",site.get("name"));row.put("address",address);row.put("latitude",site.get("latitude"));row.put("longitude",site.get("longitude"));row.put("hospitalId",site.get("hospitalId"));row.put("monitoringVisible",((Number)site.get("monitoringVisible")).intValue()==1);row.put("monitoringConnected",site.get("monitoringSiteId")!=null);row.put("equipment",models==null?List.of():models);result.add(row);
         }
         return result;
     }

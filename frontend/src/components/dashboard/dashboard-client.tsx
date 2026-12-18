@@ -85,7 +85,11 @@ export default function DashboardClient() {
       return { key: hiddenSitesKey, userId };
     },
     onSuccess: (result, _change, context) => {
-      if (context) queryClient.setQueryData(context.key, result);
+      if (context) {
+        queryClient.setQueryData(context.key, result);
+        queryClient.removeQueries({queryKey:["workspace-hospital-directory",context.userId],type:"inactive"});
+        void queryClient.invalidateQueries({queryKey:["workspace-hospital-directory",context.userId]});
+      }
       if (context?.userId === userId) setLinkedSite(null);
     },
   });

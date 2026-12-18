@@ -299,7 +299,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         </div>
       </div>
 
-      <HospitalDetailTabs key={slug} monitoringConnected={monitoringConnected} history={<section className="hospital-detail-card" id="hospital-history" aria-label="병원 정비이력"><HospitalWork siteId={data.site.siteDb} /></section>} management={<>
+      <HospitalDetailTabs key={slug} monitoringConnected={monitoringConnected} history={<section id="hospital-history" aria-label="병원 정비이력"><HospitalWork siteId={data.site.siteDb} /></section>} management={<>
       <HospitalSection key={`${slug}-info`} title="병원 정보" anchor="hospital-info" allScreens defaultOpen>
         <div className="hospital-detail-card">
         {monitoringConnected && <div className="text-text-secondary dark:text-text-dark-primary/60 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

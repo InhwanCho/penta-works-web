@@ -69,6 +69,25 @@ class WorkspaceDatabaseTest {
   assertTrue(controller.sources(due.minusDays(1),auth).isEmpty());
   assertEquals(1,controller.schedules(null,null,auth).size());
  }
+ @Test void directoryUsesAccountVisibilityBeforeFirstRender(){
+  tx.executeWithoutResult(t->{
+   db.execute("CREATE TEMPORARY TABLE company_site(company_id BIGINT,site_id VARCHAR(32),is_dashboard_visible BOOLEAN)");
+   db.execute("CREATE TEMPORARY TABLE user_dashboard_hidden_site(user_id BIGINT,site_id VARCHAR(32))");
+   db.execute("CREATE TEMPORARY TABLE site_profile(site_id VARCHAR(32),address TEXT,latitude DOUBLE,longitude DOUBLE)");
+   db.execute("CREATE TEMPORARY TABLE workspace_asset(id BIGINT,company_id BIGINT,site_id VARCHAR(32),asset_type VARCHAR(20),status VARCHAR(20),model TEXT,name TEXT,metadata_json JSON)");
+   db.execute("CREATE TEMPORARY TABLE workspace_hospital(id BIGINT,company_id BIGINT,site_id VARCHAR(32),name TEXT,monitoring_site_id VARCHAR(32))");
+   db.update("INSERT INTO company_site VALUES(1,'001',TRUE),(1,'002',TRUE)");
+   db.update("INSERT INTO user_dashboard_hidden_site VALUES(2,'001')");
+   var rows=controller.hospitals(auth);
+   assertEquals(1,rows.size());
+   assertEquals(true,rows.get(0).get("monitoringVisible"));
+   db.update("INSERT INTO user_dashboard_hidden_site VALUES(1,'001')");
+   assertEquals(false,controller.hospitals(auth).get(0).get("monitoringVisible"));
+   db.update("DELETE FROM user_dashboard_hidden_site");
+   db.update("UPDATE company_site SET is_dashboard_visible=FALSE");
+   assertEquals(false,controller.hospitals(auth).get(0).get("monitoringVisible"));
+  });
+ }
  @Test void preparationChangesUpdateParentAndRejectStaleWrites(){
   record(1,"001");
   db.update("UPDATE workspace_record SET details_json=JSON_OBJECT('prepItems',?,'other',7) WHERE id=1","필터\n공구");

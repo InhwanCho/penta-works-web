@@ -3331,7 +3331,7 @@ body:has(.service-about) .policy-links a[aria-current=page] { color: var(--intro
 }
 @media (min-width:1024px) and (hover:hover) {
   .meeting-card { position:relative; isolation:isolate; }
-  .meeting-card:not([aria-current=true]):is(:hover,:focus-visible)::before {
+  .meeting-card:not([aria-current=true]):is(:hover,:active,:focus-visible)::before {
     content:""; position:absolute; inset:4px 2px; z-index:-1; border-radius:8px;
     background:color-mix(in srgb, var(--work-hover) 65%, var(--work-paper));
   }
@@ -4728,7 +4728,7 @@ html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-to
 
 /* Press and keyboard-focus fills match hover on the same cards and rows. */
  .workspace-frame :is(.work-hospital,.work-record,.work-task,.work-overview-record,.work-due-row,.recent-work-record,.work-preparation,.management-task-card):is(:active,:focus-visible),
- .workspace-frame .meeting-card:not([aria-current=true]):active,
+
  .workspace-frame .overview-fold > summary:is(:active,:focus-visible),
  .workspace-frame .work-acr-section > summary:is(:active,:focus-visible),
  .workspace-frame .work-stats > a:is(:active,:focus-visible),
@@ -5568,5 +5568,17 @@ dialog.pref-confirm { position:fixed;inset:0;margin:auto;width:min(460px,92vw);m
   .day-due-section .inspection-due-date .inspection-due-links :is(button,a) {
     padding-inline: 1px;
     font-size: 12px;
+  }
+}
+
+@media (hover: none), (max-width: 1023px) {
+  .workspace-frame .meeting-card:not([aria-current=true]):active { background:var(--surface-hover); }
+}
+.hospital-index .directory-row:active,
+.pref-tab[aria-expanded=false]:active,
+.preparation-row .prep-more:active { background:var(--work-hover); }
+@media (hover:hover) {
+  html:not(.dark) .work-overview .work-calendar .work-calendar-day:not(.selected):hover {
+    background:#edf5ff; border-color:#8cb4e5;
   }
 }

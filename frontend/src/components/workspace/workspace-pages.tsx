@@ -12,8 +12,6 @@ import { useSearchParams } from "./overlay-navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
-import { useDashboardQuery } from "@/hooks/use-dashboard-query";
-import { visibleDashboardSites } from "@/lib/dashboard-site-visibility";
 import { orderHospitalDirectory } from "@/lib/hospital-directory-order";
 import { useWorkDraft } from "./use-work-draft";
 import { HospitalRegistration } from "./hospital-profile";
@@ -262,18 +260,13 @@ export function HospitalsPage() {
           name: string | null;
           address: string;
           equipment: string[];
-          monitoringConnected: boolean;
+          monitoringVisible: boolean;
           hospitalId: number | null;
         }[]
       >("/workspace/hospitals"),
     enabled: !!session,
   });
-  const dashboard = useDashboardQuery();
-  const hiddenSites = useQuery({
-    queryKey: ["dashboard-hidden-sites", session?.id],
-    queryFn: () => apiFetch<string[]>("/dashboard/hidden-sites"), enabled: !!session,
-  });
-  const monitoringIds = new Set(visibleDashboardSites(dashboard.data?.rows || [], hiddenSites.data || []).map(s => s.siteDb));
+  const monitoringIds = new Set((sites.data ?? []).filter(s => s.monitoringVisible).map(s => s.siteDb));
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("전체");
   const [sort, setSort] = useState("모니터링 우선 · 이름순");
