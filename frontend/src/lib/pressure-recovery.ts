@@ -114,3 +114,84 @@ export function recoveries(
 function meanTime(points: Point[]) {
   return points.reduce((sum, p) => sum + p.time, 0) / points.length;
 }
+
+// Use the same KST windows on every date, including holidays, so a change in
+// opening hours cannot itself create a rising streak. Timestamps are seconds.
+export function pressureTrend(
+  points: Point[],
+  until: number,
+  days: number,
+  minimum = 2,
+) {
+  const today = Math.floor((until + offset) / day) * day - offset;
+  const distinct = new Map<number, Point>();
+  for (const p of points) {
+    if (
+      p.time <= until &&
+      p.pressure > 0 &&
+      p.pressure < 100 &&
+      ![0.001, 0.01, 0.1].includes(p.pressure)
+    )
+      distinct.set(p.time, p);
+  }
+  const clean = Array.from(distinct.values());
+  const recovery = new Map(
+    recoveries(clean, until, days).map((r) => [r.date, r.rate]),
+  );
+  const buckets = new Map<number, Point[]>();
+  for (const p of clean) {
+    const key = Math.floor(p.time / hour) * hour;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key)!.push(p);
+  }
+  const avg = (start: number) => {
+    const values = buckets.get(start) ?? [];
+    return start + hour <= until && values.length >= minimum
+      ? mean(values)
+      : null;
+  };
+  const rows = Array.from({ length: days + 1 }, (_, i) => {
+    const date = today - (days - i) * day;
+    const morning = avg(date + 8 * hour),
+      evening = avg(date - 6 * hour);
+    return {
+      date: dateKey(date),
+      morning,
+      evening,
+      rate: recovery.get(dateKey(date - day)) ?? null,
+      change: morning != null && evening != null ? morning - evening : null,
+    };
+  });
+  const visible = rows.slice(1).map((r, i) => {
+    const previous = rows[i].morning;
+    return {
+      ...r,
+      delta:
+        r.morning != null && previous != null ? r.morning - previous : null,
+    };
+  });
+  let length = 0,
+    run = 0,
+    last = 0;
+  visible.forEach(({ delta }, i) => {
+    run = i > 0 && delta != null && delta > 1e-9 ? run + 1 : 0;
+    if (run > 0 && run >= length) {
+      length = run;
+      last = i;
+    }
+  });
+  const latest = rows[days].morning,
+    weekAgo = rows[days - 7]?.morning;
+  return {
+    rows: visible,
+    week: latest != null && weekAgo != null ? latest - weekAgo : null,
+    streak: length
+      ? {
+          first: last - length,
+          last,
+          length,
+          gain: visible[last].morning! - visible[last - length].morning!,
+        }
+      : null,
+  };
+}

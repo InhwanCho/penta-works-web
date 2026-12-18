@@ -1,0 +1,142 @@
+.pressure-insight {
+  container-type: inline-size;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--work-ink);
+  font-variant-numeric: tabular-nums;
+}
+.pressure-insight .pi-row,
+.pressure-insight .pi-key,
+.pressure-insight .pi-run {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.pressure-insight .pi-row {
+  justify-content: space-between;
+}
+.pressure-insight small,
+.pressure-insight p {
+  font-size: 0.8125rem;
+  color: var(--work-muted);
+  line-height: 1.65;
+}
+.pressure-insight .pi-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 12px;
+  background: var(--work-bg);
+  padding: 14px 0;
+  margin: 15px 0;
+}
+.pi-stats > div {
+  padding-inline: 20px;
+  overflow-wrap: anywhere;
+}
+.pi-stats > div + div {
+  border-left: 1px solid var(--work-line);
+}
+.pi-stats strong {
+  display: block;
+  font-size: 1.45rem;
+  letter-spacing: -0.025em;
+}
+.pi-stats > div:nth-child(2) strong {
+  color: var(--work-focus);
+}
+.pi-key {
+  font-size: 0.8125rem;
+  margin-block: 12px;
+}
+.pi-chart {
+  height: 245px;
+  position: relative;
+  cursor: crosshair;
+}
+.pressure-insight .pi-run {
+  color: #116655;
+  background: #e5f7f1;
+  border: 1px solid #c9eae1;
+  padding: 14px 18px;
+  border-radius: 12px;
+}
+.dark .pressure-insight .pi-run {
+  color: #8de6cd;
+  background: #153e40;
+  border-color: #296055;
+}
+.pi-run b {
+  margin-left: auto;
+  font-size: 1.05rem;
+}
+.pressure-insight .pi-run small {
+  color: inherit;
+}
+.pressure-insight details {
+  margin-top: 14px;
+  border-top: 1px solid var(--work-line);
+  padding-top: 12px;
+}
+.pressure-insight summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.pressure-insight summary small {
+  font-weight: 400;
+}
+.pressure-insight table {
+  width: 100%;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+.pressure-insight :is(th, td) {
+  padding: 10px 5px;
+  border-bottom: 1px solid var(--work-line);
+  text-align: right;
+}
+.pressure-insight :is(th, td):first-child {
+  text-align: left;
+}
+.pressure-insight th {
+  background: var(--work-bg);
+}
+.pressure-insight p {
+  margin-top: 10px;
+}
+@container (max-width:540px) {
+  .pi-chart {
+    height: 198px;
+  }
+  .pi-stats > div {
+    padding-inline: 2px;
+    text-align: center;
+  }
+  .pi-stats strong {
+    font-size: clamp(1rem, 6cqw, 1.25rem);
+  }
+  .pressure-insight small,
+  .pressure-insight .pi-key {
+    font-size: 0.73rem;
+  }
+  .pressure-insight .pi-key {
+    gap: 5px 10px;
+  }
+  .pressure-insight .pi-run {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+    padding: 12px;
+  }
+  .pi-run small {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .pi-run b {
+    font-size: 0.875rem;
+  }
+  .pressure-insight :is(th, td) {
+    padding: 9px 2px;
+    font-size: 0.73rem;
+  }
+}
