@@ -368,7 +368,7 @@ function PasswordField(props: React.InputHTMLAttributes<HTMLInputElement>) {
       />
       <button
         type="button"
-        className="absolute top-1 right-0 grid size-11 place-items-center"
+        className="password-visibility absolute top-1 right-0 grid size-11 place-items-center rounded-lg"
         aria-label={visible ? "비밀번호 숨기기" : "비밀번호 표시"}
         aria-pressed={visible}
         onClick={() => setVisible(!visible)}

@@ -3805,7 +3805,7 @@ html.dark {
 .dashboard-status-switch { display: inline-flex; max-width: 100%; gap: 4px; padding: 3px; border: 1px solid var(--work-line, #dbe3ed); border-radius: 10px; }
 .dashboard-status-switch > button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 7px; font-size: 14px; font-weight: 600; color: var(--work-muted, #64748b); cursor: pointer; }
 .dashboard-status-switch > button[aria-pressed="true"] { background: var(--control-active-bg, #eaf3fb); color: var(--control-active-text, #23679b); }
-.dashboard-status-switch > button > span { font-size: 12px; opacity: .75; }
+.dashboard-status-switch > button > span { font-size: 12px; font-variant-numeric: tabular-nums; }
 .dashboard-filter-panel-heading { display: flex; align-items: baseline; gap: 12px; }
 .dashboard-filter-panel-heading h2 { font-size: .9375rem; font-weight: 650; }
 .dashboard-filter-panel-heading p { color: var(--work-muted); font-size: .8125rem; }
@@ -5060,8 +5060,6 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .snooze-presets input { width: 15px; height: 15px; accent-color: var(--work-ink); }
 .snooze-form .snooze-presets label:has(input:checked) { color: var(--work-ink); font-weight: 650; }
 .snooze-form .snooze-presets label:hover { color: var(--work-ink); }
-.snooze-actions button[type=submit] { background: var(--work-ink) !important; color: var(--work-paper) !important; border-color: var(--work-ink) !important; }
-.snooze-actions button[type=submit]:enabled:hover { opacity: .85; }
 .snooze-form .alert-pause-input { height: 42px; background: var(--work-paper); color: var(--work-ink); border-color: var(--work-line); border-radius: 8px; }
 .snooze-actions { display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 767px) {
@@ -5263,9 +5261,6 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .column-options button:disabled,.column-reset button:disabled { opacity:.32; cursor:default; }
 .column-reset { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--work-line); }
 .column-reset button { font-size:13px; font-weight:600; min-height:42px; color:var(--work-focus); cursor:pointer; }
-@media(hover:hover) {
-  .column-options button:enabled:hover,.dashboard-view-options label:hover { color:var(--work-focus); background:var(--work-soft); }
-}
 @media(min-width:1024px) {
   .dashboard-desktop-filter-panel .dashboard-view-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .column-grip { display:flex; }
@@ -5605,4 +5600,42 @@ dialog.pref-confirm { position:fixed;inset:0;margin:auto;width:min(460px,92vw);m
   html:not(.dark) .work-overview .work-calendar .work-calendar-day:not(.selected):hover {
     background:#edf5ff; border-color:#8cb4e5;
   }
+}
+
+/* Shared interaction feedback for dialogs, drawers and their desktop filter panels.
+   Keep selected options, keyboard focus and disabled controls distinct. */
+:is(dialog, .dashboard-desktop-filter-panel) :is(
+  .metric-period button, .dashboard-status-switch button, .column-options button,
+  .column-reset button, .dashboard-view-options label, .dashboard-view-options summary,
+  .work-radio-group label, .work-picker-trigger, .password-visibility, .pm-date-trigger,
+  .work-pills button, .snooze-presets label, .metric-body summary, .prep-more,
+  .work-picker-dialog li:not(.active,[aria-selected=true]) button
+):not(:disabled, [aria-disabled=true], .selected, [aria-pressed=true], [aria-selected=true],
+  :has(input:disabled), :focus-visible, :has(input:focus-visible)) {
+  @media (hover:hover) {
+    &:hover {
+      background-color:var(--button-hover-paper);
+      color:var(--work-ink);
+      box-shadow:inset 0 0 0 1px var(--button-hover-line);
+    }
+  }
+  &:active {
+    background-color:color-mix(in srgb, var(--work-ink) 10%, var(--work-paper));
+    color:var(--work-ink);
+    box-shadow:inset 0 0 0 1px var(--work-muted);
+  }
+}
+dialog .work-picker-dialog li[aria-selected=true] button,
+dialog.work-picker-dialog li[aria-selected=true] button {
+  background:var(--control-active-bg);
+  color:var(--control-active-text);
+}
+dialog :is(.work-secondary,.action-cancel):enabled:not(.action-danger,[aria-disabled=true]):active {
+  background:color-mix(in srgb, var(--work-ink) 10%, var(--work-paper)) !important;
+  border-color:var(--work-muted) !important;
+}
+html dialog :is(.work-primary,.action-save):enabled:not(.action-cancel,.action-danger):not([aria-disabled=true]):active {
+  background:#153f6a !important;
+  border-color:#6195c9 !important;
+  color:white !important;
 }

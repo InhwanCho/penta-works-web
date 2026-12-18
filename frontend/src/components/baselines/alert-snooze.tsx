@@ -169,7 +169,7 @@ export default function AlertSnooze({
             <button
               type="submit"
               disabled={busy}
-              className="action-cancel"
+              className="action-save"
             >
               {busy ? <CircleLoader size="xs" inline /> : "중지 적용"}
             </button>
