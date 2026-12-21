@@ -89,7 +89,9 @@ export default function DashboardExcelView({
   onInspectMetric,
   onResetFilters,
   emptyMessage,
+  statusTabs,
 }: {
+  statusTabs: ReactNode;
   emptyMessage: string;
   onResetFilters: () => void;
   rows: SiteRow[];
@@ -181,19 +183,12 @@ export default function DashboardExcelView({
 
   return (
     <section className="relative flex min-h-0 flex-[0_1_auto] flex-col border-b border-slate-200/80 bg-white sm:rounded-2xl sm:border dark:border-white/8 dark:bg-background-dark-card">
-      <div className="dashboard-table-heading hidden shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 sm:flex dark:border-white/7">
-        <div>
-        <h2 className="text-text-major dark:text-text-dark-primary text-base font-extrabold tracking-tight">
-          전체 지표{" "}
-          <span className="text-sm font-medium opacity-70">
-            · {rows.length}개 병원
-          </span>
-        </h2>
-        <p className="text-text-secondary dark:text-text-dark-primary/70 text-xs">
-          병원명 → 상세 보기 · 수치 → 병원·항목 확인 · 우클릭 → 알림값 확인·설정
-        </p>
-        </div>
-        <span className="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 dark:bg-sky-950/40 dark:text-sky-200">가로로 밀어 더 보기</span>
+      <div className="dashboard-table-heading hidden shrink-0 items-start justify-between gap-2 border-b border-slate-200 px-5 lg:flex dark:border-white/10">
+        {statusTabs}
+        <details className="monitor-help">
+          <summary><span aria-hidden="true">?</span>표 사용법</summary>
+          <p>병원명을 클릭하면 병원 상세가 열립니다. 측정값을 클릭하면 항목 상세를, 우클릭하면 알림 기준을 확인할 수 있습니다. 표를 좌우로 스크롤하면 다른 지표도 볼 수 있습니다.</p>
+        </details>
       </div>
 
       {rows.length === 0 ? (

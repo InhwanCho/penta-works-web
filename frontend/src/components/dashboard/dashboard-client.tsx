@@ -107,7 +107,7 @@ export default function DashboardClient() {
   const closeMobileFilters = useCallback(() => setShowMobileFilters(false), []);
   useEffect(() => {
     if (!showMobileFilters) return;
-    const desktop = window.matchMedia("(min-width: 1024px) and (min-height: 761px)");
+    const desktop = window.matchMedia("(min-width: 1024px)");
     const closeOnDesktop = () => { if (desktop.matches) closeMobileFilters(); };
     desktop.addEventListener("change", closeOnDesktop);
     closeOnDesktop();
@@ -227,29 +227,21 @@ export default function DashboardClient() {
         {linkedSite && data.rows.some(row => (row.siteDb === linkedSite || row.siteSlug === String(Number(linkedSite))) && (hiddenSites.data ?? []).includes(row.siteDb)) && <p role="status" className="mb-2 p-2 text-sm text-amber-700">이 링크의 병원은 숨김·알림 중지 상태입니다. 아래 ‘숨긴 병원’에서 다시 표시할 수 있습니다.</p>}
         <Suspense fallback={null}><DashboardScrollTo offset={80} ready={statusFilter === "all" && !isFetching && !hiddenSites.isFetching} layoutKey={`${sortedRows.map(row=>row.siteDb).join(",")}:${dashboardMetrics.map(metric=>metric.key).join(",")}`} onTargetRequested={resetStatusFilter} /></Suspense>
 
-        <header className="dashboard-expanded-header mb-3 hidden shrink-0 flex-wrap items-center justify-between gap-2 overflow-hidden rounded-2xl border border-slate-200/70 bg-white px-3 py-2 backdrop-blur-sm lg:flex lg:mb-5 lg:gap-4 lg:rounded-3xl lg:px-5 lg:py-4 dark:border-white/8 dark:bg-background-dark-card">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-cyan-50 dark:from-sky-950 dark:to-cyan-950">
-              <span className="absolute h-3 w-3 animate-ping rounded-full bg-emerald-400/50" />
-              <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500" />
+        <header className="mb-4 mt-1 hidden shrink-0 flex-wrap items-center justify-between gap-3 lg:flex">
+          <div className="flex flex-wrap items-center gap-4">
+            <h1 className="text-text-major text-2xl font-extrabold tracking-tight dark:text-text-dark-primary">모니터링</h1>
+            <span className="text-text-secondary flex items-center gap-2 border-l border-slate-300 pl-4 text-sm font-medium tabular-nums dark:border-white/20 dark:text-slate-300" title={fmtYmdHms(meta.nowMs)}>
+              <span className={isError ? "size-2 rounded-full bg-amber-500" : "size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/10"} />
+              {fmtYmdHms(meta.nowMs).split(" ").pop()} 갱신
             </span>
-            <div className="min-w-0">
-            <h1 className="text-text-major dark:text-text-dark-primary text-xl font-extrabold tracking-tight lg:text-2xl">
-              수집 현황
-            </h1>
-            <p className="text-text-secondary dark:text-text-dark-primary/70 mt-0.5 text-[0.8125rem] font-medium">
-              화면 갱신{" "}
-              <span className="tabular-nums">{fmtYmdHms(meta.nowMs)}</span>{data.stats.openAlerts > 0 && <span className="ml-2 font-bold text-rose-600 dark:text-rose-300">· 진행 중 알림 {data.stats.openAlerts}건</span>}
-            </p>
-            {isError && <p className="mt-1 text-xs font-bold text-amber-700 dark:text-amber-300">연결 실패 · 마지막으로 받은 화면입니다.</p>}
-            </div>
+            {data.stats.openAlerts > 0 && <span className="text-sm font-bold text-rose-700 dark:text-rose-300">진행 중 알림 {data.stats.openAlerts}건</span>}
+            {isError && <p role="status" className="text-xs font-bold text-amber-800 dark:text-amber-300">연결 실패 · 마지막으로 받은 화면입니다.</p>}
           </div>
           <div className="dashboard-header-actions">
-            <button type="button" disabled={isFetching} onClick={handleRefresh} className="work-secondary dashboard-refresh-button disabled:opacity-50" aria-label={isFetching ? "새로고침 중" : "새로고침"} aria-busy={isFetching}><span className={isFetching ? "invisible" : ""}>새로고침</span>{isFetching && <span className="dashboard-refresh-spinner"><CircleLoader size="xs" inline /></span>}</button>
-            <button type="button" className="work-secondary dashboard-desktop-filter-button" aria-expanded={showDesktopFilters} aria-controls="dashboard-desktop-filters" onClick={() => setShowDesktopFilters(open => !open)}>
+            <button type="button" disabled={isFetching} onClick={handleRefresh} className="work-secondary dashboard-refresh-button disabled:opacity-50" aria-label={isFetching ? "새로고침 중" : "새로고침"} aria-busy={isFetching}><span className={isFetching ? "invisible inline-flex items-center gap-2" : "inline-flex items-center gap-2"}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10a8.5 8.5 0 1 0 0 5 M20 4v6h-6"/></svg>새로고침</span>{isFetching && <span className="dashboard-refresh-spinner"><CircleLoader size="xs" inline /></span>}</button>
+            <button type="button" className="work-primary" aria-expanded={showDesktopFilters} aria-controls="dashboard-desktop-filters" onClick={() => setShowDesktopFilters(open => !open)}>
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="17" r="2" fill="currentColor"/></svg>
               필터 설정
-              <svg className="dashboard-filter-chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 9 6 6 6-6"/></svg>
             </button>
           </div>
         </header>
@@ -268,6 +260,15 @@ export default function DashboardClient() {
           </section>
         ) : (
           <DashboardExcelView
+            statusTabs={
+              <div className="monitor-tabs" role="group" aria-label="병원 상태별 보기">
+                <StatusFilterButton active={statusFilter === "all"} onClick={() => changeStatusFilter("all")} label="전체 병원" value={displayStats.total} />
+                <StatusFilterButton active={statusFilter === "normal"} onClick={() => changeStatusFilter("normal")} label="정상" value={displayStats.normal} />
+                <StatusFilterButton active={statusFilter === "warning"} onClick={() => changeStatusFilter("warning")} label="기준 이탈" value={displayStats.warning} />
+                <StatusFilterButton active={statusFilter === "no-data"} onClick={() => changeStatusFilter("no-data")} label="수집 누락" value={displayStats.noData} />
+                {statusFilter === "issues" && <StatusFilterButton active onClick={() => changeStatusFilter("all")} label="이상 병원" value={displayStats.warning + displayStats.noData} />}
+              </div>
+            }
             selectedMetric={metricSelection}
             onInspectMetric={inspectMetric}
             onOpenAlertSettings={openAlertSettings}
