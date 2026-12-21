@@ -5693,3 +5693,41 @@ html dialog :is(.work-primary,.action-save):enabled:not(.action-cancel,.action-d
   border-radius:12px; box-shadow:0 6px 20px #1226381a; font-size:14px; line-height:1.7;
 }
 .dashboard-header-actions .work-primary { display:inline-flex; align-items:center; gap:8px; }
+
+/* Match the directory title row on phones and unfolded screens. */
+@media (max-width:1023px) {
+  .workspace-page-content {
+    --mobile-page-inset:12px;
+    --mobile-page-top:16px;
+    --mobile-title-offset:6px;
+  }
+  @media (min-width:661px) {
+    .workspace-page-content {
+      --mobile-page-inset:20px;
+      --mobile-page-top:25px;
+      --mobile-title-offset:8px;
+    }
+  }
+  .workspace-page-content :is(.settings-page,.management-page.mg-view,.work-page.request-guide,.calendar-history-page) {
+    padding-inline:var(--mobile-page-inset);
+    padding-top:var(--mobile-page-top);
+  }
+  .workspace-frame .workspace-page-content .work-page.settings-page {
+    padding-top:calc(var(--mobile-page-top) + var(--mobile-title-offset));
+  }
+  .workspace-frame .workspace-page-content :is(
+    .settings-page > h1, .mg-view .mg-top h1, .request-guide .pr-head h1, .calendar-history-heading h1
+  ) {
+    font-size:20px;
+    line-height:28px;
+    font-weight:750;
+    letter-spacing:-.8px;
+    margin-block:0;
+  }
+  .workspace-frame .workspace-page-content .work-page.settings-page > h1 { margin-bottom:18px; }
+  .workspace-page-content .mg-view .management-back { min-height:44px; margin-bottom:0; }
+  .workspace-page-content .mg-view .mg-top { margin-top:0; min-height:40px; }
+  .workspace-page-content .calendar-history-heading { margin-top:6px; }
+  .workspace-page-content .request-guide .guide-nav { margin-bottom:12px; }
+  .workspace-page-content .request-guide .guide-nav > a { padding-left:0; min-height:44px; }
+}

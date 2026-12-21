@@ -414,7 +414,7 @@ function HistoryTable({ userId }: { userId: number }) {
     }
   }
   return (
-    <main className={"work-page " + styles.page}>
+    <main className={"work-page calendar-history-page " + styles.page}>
       <Link
         href="/settings#google-calendar"
         className={styles.back}
