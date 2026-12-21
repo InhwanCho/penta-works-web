@@ -1,5 +1,7 @@
 "use client";
 
+import XIcon from "@/components/icons/x-icon";
+
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "@/components/common/app-link";
@@ -153,7 +155,7 @@ function Compare({
   return (
     <dialog
       ref={dialog}
-      className={styles.dialog}
+      className={styles.dialog + " calendar-change-modal"}
       aria-labelledby="change-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -173,7 +175,7 @@ function Compare({
           disabled={busy}
           onClick={close}
         >
-          ×
+          <XIcon className="size-5" />
         </button>
       </header>
       <form

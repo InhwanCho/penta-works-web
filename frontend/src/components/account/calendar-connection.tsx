@@ -1,5 +1,7 @@
 "use client";
 
+import XIcon from "@/components/icons/x-icon";
+
 import styles from "./calendar-connection.module.css";
 import CircleLoader from "@/components/icons/circle-loader";
 
@@ -79,7 +81,7 @@ export default function CalendarConnection({ userId }: { userId: number }) {
     {(message || storedError) && <div className="calendar-connection-result" role="status" aria-live="polite"><strong>{message || storedError}</strong></div>}
     <h2>캘린더 연동</h2>
     <dialog ref={confirmDialog} aria-labelledby="sync-title" className="pref-confirm">
-      <button className="pref-close" aria-label="닫기" onClick={()=>confirmDialog.current?.close()}>×</button>
+      <button className="pref-close" aria-label="닫기" onClick={()=>confirmDialog.current?.close()}><XIcon className="size-5" /></button>
       <span className="pref-symbol">⇄</span>
       <h3 id="sync-title">양방향 연동을 켤까요?</h3>
       <div className="sync-path">MReyes　⇄　Google 캘린더</div>

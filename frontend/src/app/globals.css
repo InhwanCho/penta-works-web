@@ -2184,7 +2184,7 @@ body:has(.photo-modal[open]) .x-icon-button:not(.photo-modal-close) { visibility
   color: var(--work-ink);
   box-shadow: none;
 }
-.site-detail-page .hospital-detail-card h2 { font-size: 1.0625rem; line-height: 1.5; font-weight: 650; }
+.site-detail-page .hospital-detail-card h2:not(:where(dialog *)) { font-size: 1.0625rem; line-height: 1.5; font-weight: 650; }
 .site-detail-page .hospital-detail-card > .work-section { margin: 0 0 16px; align-items: center; }
 .site-detail-page .hospital-planning .planning-heading { flex-direction: row; align-items: center; }
 .site-detail-page .hospital-planning .planning-heading > div { min-width: 0; flex-wrap: wrap; }
@@ -5730,4 +5730,40 @@ html dialog :is(.work-primary,.action-save):enabled:not(.action-cancel,.action-d
   .workspace-page-content .calendar-history-heading { margin-top:6px; }
   .workspace-page-content .request-guide .guide-nav { margin-bottom:12px; }
   .workspace-page-content .request-guide .guide-nav > a { padding-left:0; min-height:44px; }
+}
+
+/* Shared dialog title metrics. Keep the drawer grip and two-line history header. */
+:root { --dialog-title-size:17px; --dialog-inset:18px; }
+@media (max-width:1023px) {
+  :root { --dialog-title-size:16px; --dialog-inset:16px; }
+}
+html :is(dialog.work-day-dialog,dialog.hospital-management-dialog,dialog.equipment-management-dialog,dialog.calendar-change-modal) > header,
+html dialog.work-picker-dialog,
+html .alert-policy-modal-content > div {
+  padding-inline:var(--dialog-inset);
+}
+html :is(dialog.work-day-dialog,dialog.hospital-management-dialog,dialog.equipment-management-dialog,dialog.calendar-change-modal) > header h2,
+html dialog.work-picker-dialog .picker-heading h2,
+html .alert-policy-modal-content .policy-heading h2 {
+  margin:0; min-width:0; overflow-wrap:anywhere;
+  font-size:var(--dialog-title-size); font-weight:750; line-height:1.5; letter-spacing:-.025em;
+}
+html dialog.work-day-dialog > header h2 { flex:1; }
+html dialog.work-day-dialog > header:has(.drawer-back) { gap:8px; }
+html dialog.work-day-dialog > header .drawer-back {
+  width:40px; height:40px; display:grid; place-items:center; padding:0;
+}
+html :is(dialog.hospital-management-dialog,dialog.equipment-management-dialog,dialog.calendar-change-modal) > header {
+  padding-block:12px; gap:8px;
+}
+html dialog.work-picker-dialog { padding-top:12px; }
+html .policy-heading > button, html dialog.calendar-change-modal > header button,
+html dialog.pref-confirm .pref-close {
+  display:grid; place-items:center; flex:none; width:40px; height:40px; padding:0;
+}
+html dialog.calendar-change-modal > header > div { min-width:0; }
+html dialog.calendar-change-modal > header button { align-self:flex-end; margin-bottom:-7px; }
+html dialog:is(.pref-confirm,.account-delete-dialog) { padding:24px; }
+html dialog:is(.pref-confirm,.account-delete-dialog) :is(h2,h3) {
+  margin:0; font-size:18px; font-weight:750; line-height:1.5; letter-spacing:-.025em;
 }
