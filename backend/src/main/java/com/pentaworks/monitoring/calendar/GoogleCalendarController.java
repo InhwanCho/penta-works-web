@@ -77,7 +77,7 @@ public class GoogleCalendarController {
   if(rows.size()!=1)throw new BadRequestException("구글캘린더를 먼저 연동해주세요.");
   var row=rows.get(0);
   if((row.get("inbound_since")!=null)==direction.enabled())return Map.of("twoWay",direction.enabled());
-  db.update("UPDATE user_calendar_connection SET inbound_since=IF(?,NOW(6),NULL),sync_token=NULL WHERE id=?",direction.enabled(),row.get("id"));
+  db.update("UPDATE user_calendar_connection SET watch_channel=NULL,watch_resource=NULL,watch_token_hash=NULL,watch_expiry_ms=NULL,watch_retry_ms=NULL,inbound_since=IF(?,NOW(6),NULL),sync_token=NULL WHERE id=?",direction.enabled(),row.get("id"));
   changes.publishEvent(new CalendarChanged(u.companyId()));
   return Map.of("twoWay",direction.enabled());
  }
@@ -128,7 +128,7 @@ public class GoogleCalendarController {
       if(calendar==null||calendar.get("id")==null)throw new IllegalStateException();calendarId=calendar.get("id").toString();
      }
      if(!Objects.equals(calendarId,row.get("calendar_id")))db.update("DELETE FROM calendar_event_mapping WHERE connection_id=?",id);
-     db.update("UPDATE user_calendar_connection SET inbound_since=NULL,sync_token=NULL,sync_error_code=NULL,last_synced_at=NULL,synced_event_count=0,calendar_id=?,refresh_token_encrypted=?,status='CONNECTED',last_error_code=NULL WHERE id=?",calendarId,encrypt(refresh),id);
+     db.update("UPDATE user_calendar_connection SET watch_channel=NULL,watch_resource=NULL,watch_token_hash=NULL,watch_expiry_ms=NULL,watch_retry_ms=NULL,inbound_since=NULL,sync_token=NULL,sync_error_code=NULL,last_synced_at=NULL,synced_event_count=0,calendar_id=?,refresh_token_encrypted=?,status='CONNECTED',last_error_code=NULL WHERE id=?",calendarId,encrypt(refresh),id);
      changes.publishEvent(new CalendarChanged(((Number)row.get("company_id")).longValue()));
      outcome="connected";
     }catch(Exception e){
@@ -158,7 +158,7 @@ public class GoogleCalendarController {
   var rows=db.queryForList("SELECT id FROM user_calendar_connection WHERE user_id=? AND company_id=? FOR UPDATE",u.id(),u.companyId());
   if(!rows.isEmpty()){
    Object id=rows.get(0).get("id");db.update("DELETE FROM calendar_oauth_state WHERE connection_id=?",id);
-   db.update("UPDATE user_calendar_connection SET inbound_since=NULL,sync_token=NULL,refresh_token_encrypted=NULL,status='DISCONNECTED',last_error_code=NULL WHERE id=?",id);
+   db.update("UPDATE user_calendar_connection SET watch_channel=NULL,watch_resource=NULL,watch_token_hash=NULL,watch_expiry_ms=NULL,watch_retry_ms=NULL,inbound_since=NULL,sync_token=NULL,refresh_token_encrypted=NULL,status='DISCONNECTED',last_error_code=NULL WHERE id=?",id);
   }
   // Existing Google events remain; clearing the token stops this application's access.
   return Map.of("disconnected",true);

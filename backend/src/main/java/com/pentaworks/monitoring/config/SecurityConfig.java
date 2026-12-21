@@ -40,6 +40,7 @@ public class SecurityConfig {
             }))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(org.springframework.http.HttpMethod.POST,
+                    "/api/v1/integrations/google-calendar/webhook",
                     "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
                     "/api/v1/auth/invitations/*/accept", "/api/v1/auth/password-resets/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET,

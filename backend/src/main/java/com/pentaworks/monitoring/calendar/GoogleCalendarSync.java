@@ -97,6 +97,7 @@ public class GoogleCalendarSync {
   }
   String access=session.access;
   String calendar=c.get("calendar_id").toString();
+  if(inbound) CalendarWatch.ensure(db,http,c,publicBase,calendar,access);
   var schedules=db.queryForList("""
    SELECT w.*,h.name hospital_name,p.address hospital_address FROM workspace_schedule w
    LEFT JOIN workspace_hospital h ON h.company_id=w.company_id AND h.site_id=w.site_id

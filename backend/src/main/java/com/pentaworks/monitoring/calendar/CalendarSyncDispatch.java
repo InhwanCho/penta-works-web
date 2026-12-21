@@ -43,6 +43,21 @@ public class CalendarSyncDispatch {
         startWorker();
     }
 
+    private final Set<Long> notifications = ConcurrentHashMap.newKeySet();
+
+    void notified(long id) {
+        if (!enabled || !notifications.add(id)) return;
+        try {
+            executor.execute(() -> {
+                notifications.remove(id);
+                sync.sync(id);
+            });
+        } catch (RuntimeException ex) {
+            notifications.remove(id);
+            throw ex;
+        }
+    }
+
     private void startWorker() {
         if (pending.isEmpty() || !running.compareAndSet(false, true)) return;
         try { executor.execute(this::drain); }

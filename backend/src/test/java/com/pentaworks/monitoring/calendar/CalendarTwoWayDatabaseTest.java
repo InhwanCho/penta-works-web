@@ -36,6 +36,9 @@ class CalendarTwoWayDatabaseTest {
     GoogleCalendarSync sync;
     CalendarHistory history;
     int version;
+    String watchChannel,watchToken;
+    int registrations;
+    boolean rejectWatch;
 
     @BeforeEach void setup() throws Exception {
         var ds=new DriverManagerDataSource(System.getenv("CALENDAR_TWO_WAY_DB"),"root","");
@@ -54,7 +57,7 @@ class CalendarTwoWayDatabaseTest {
         for(String file:List.of("V38__workspace_records_and_schedule","V39__workspace_service_forms_and_photos",
             "V40__workspace_legacy_plan_baselines","V41__workspace_assets","V48__user_calendar_connection",
             "V49__calendar_connection_result","V50__calendar_schedule_sync","V51__calendar_all_entry_mapping",
-            "V56__workspace_revisions_and_history","V67__calendar_two_way","V69__link_pm_schedule")) {
+            "V56__workspace_revisions_and_history","V67__calendar_two_way","V69__link_pm_schedule","V70__calendar_watch")) {
             var sql=new ClassPathResource("db/migration/"+file+".sql").getContentAsString(StandardCharsets.UTF_8);
             for(String line:sql.split(";")) if(!line.isBlank()) db.execute(line);
         }
@@ -86,6 +89,16 @@ class CalendarTwoWayDatabaseTest {
             String path=request.getURI().getPath(), id=path.substring(path.lastIndexOf('/')+1);
             Object response;
             if(path.endsWith("/token")) response=Map.of("access_token","test");
+            else if(path.endsWith("/events/watch")) {
+                registrations++;
+                if(rejectWatch) return org.springframework.test.web.client.response.MockRestResponseCreators
+                    .withServerError().createResponse(request);
+                var body=json.readTree(((MockClientHttpRequest)request).getBodyAsBytes());
+                assertEquals("https://example.invalid"+CalendarWatch.PATH,body.required("address").asText());
+                watchChannel=body.required("id").asText();
+                watchToken=body.required("token").asText();
+                response=Map.of("id",watchChannel,"resourceId","resource","expiration",String.valueOf(System.currentTimeMillis()+604800000L));
+            }
             else if(request.getMethod()==HttpMethod.GET) response=Map.of("items",events.values(),"nextSyncToken","cursor");
             else if(request.getMethod()==HttpMethod.DELETE) { events.remove(id); response=Map.of(); }
             else {
@@ -300,5 +313,48 @@ class CalendarTwoWayDatabaseTest {
         history.trash(null,id,new CalendarHistory.Trash(false));
         restore(id);
         assertEquals("복구대상24",CalendarHistory.lock(db,admin,"record:1").title());
+    }
+
+    @Test void watchAuthenticatesCoalescesAndRenews() {
+        runSync();
+        assertEquals(1,registrations);
+        var queue=new ArrayList<Runnable>();
+        var webhook=new CalendarWebhook(db,new CalendarSyncDispatch(db,sync,queue::add,true));
+        var h=new org.springframework.http.HttpHeaders();
+        h.set("X-Goog-Channel-ID",watchChannel);
+        h.set("X-Goog-Resource-ID","resource");
+        h.set("X-Goog-Channel-Token","x".repeat(72));
+        h.set("X-Goog-Message-Number","2");
+        h.set("X-Goog-Resource-State","exists");
+        webhook.receive(h);
+        assertTrue(queue.isEmpty());
+        h.set("X-Goog-Channel-Token",watchToken);
+        webhook.receive(h);
+        h.set("X-Goog-Message-Number","4");
+        webhook.receive(h);
+        assertEquals(1,queue.size());
+        queue.remove(0).run();
+        webhook.receive(h);
+        assertTrue(queue.isEmpty());
+        db.update("UPDATE user_calendar_connection SET watch_expiry_ms=1");
+        runSync();
+        assertEquals(2,registrations);
+        h.set("X-Goog-Message-Number","5");
+        webhook.receive(h);
+        assertTrue(queue.isEmpty());
+        h.set("X-Goog-Channel-ID",watchChannel);
+        h.set("X-Goog-Channel-Token",watchToken);
+        db.update("UPDATE user_calendar_connection SET inbound_since=NULL");
+        webhook.receive(h);
+        assertTrue(queue.isEmpty());
+    }
+
+    @Test void failedWatchDoesNotBlockPolling() {
+        rejectWatch=true;
+        db.update("UPDATE user_calendar_connection SET watch_expiry_ms=0,sync_token=NULL");
+        runSync();
+        runSync();
+        assertEquals(2,registrations);
+        assertEquals("cursor",db.queryForObject("SELECT sync_token FROM user_calendar_connection",String.class));
     }
 }
