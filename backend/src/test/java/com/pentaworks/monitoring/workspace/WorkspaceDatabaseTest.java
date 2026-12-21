@@ -108,6 +108,10 @@ class WorkspaceDatabaseTest {
  }
  @Test void oldRecordsRemainAddressableAndPaginationFiltersBeforeLimiting(){
   for(int i=1;i<=520;i++)record(i,i>510?"002":null);
+  var calendar=controller.calendarRecords(LocalDate.of(2026,10,1),LocalDate.of(2026,10,31),auth);
+  assertEquals(510,calendar.size());
+  assertFalse(calendar.get(0).containsKey("detailsJson"));
+  assertTrue(controller.calendarRecords(LocalDate.of(2026,11,1),LocalDate.of(2026,11,30),auth).isEmpty());
   assertEquals(510,controller.records(auth).size());assertEquals(1L,((Number)controller.record(1,auth).get("id")).longValue());
   var page=controller.searchRecords(1,20,"","ALL",false,false,auth);assertEquals(510L,page.get("total"));var rows=(List<?>)page.get("records");assertEquals(20,rows.size());
   var summary=controller.searchRecords(1,20,"","ALL",false,true,auth);

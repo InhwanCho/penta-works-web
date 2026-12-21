@@ -13,7 +13,6 @@ import DayComposer from "./day-composer";
 import ChevronRightIcon from "@/components/icons/chevron-right-icon";
 
 import CircleLoader from "@/components/icons/circle-loader";
-import PageLoader from "@/components/common/page-loader";
 
 import Link from "@/components/common/app-link";
 import InspectionDueDate from "./inspection-due-date";
@@ -43,10 +42,10 @@ import {
   scheduleTimeLabel,
   scheduleCategory,
 } from "./workspace-data";
-import { parseDetails } from "./service-form-model";
+
 import {
   calendarDays,
-  calendarWindow,
+
   addCalendarMonths,
   daysBetween,
   nextDue,
@@ -87,6 +86,33 @@ function calendarColor(type: string) {
   if (type === "edu") return "gcal-edu";
   return "gcal-other";
 }
+// Share the current month's records with the recent-weeks panel.
+function monthQueries(month: string, today: string, user?: number) {
+  const days = calendarDays(month);
+  const from = days[0], to = days[days.length - 1];
+  const recent = recentWorkWindow(today);
+  const current = month === today.slice(0,7);
+  const start = current && recent.from < from ? recent.from : from;
+  const end = current && recent.to > to ? recent.to : to;
+  return {
+    records: {
+      queryKey:["workspace-records","calendar",user,start,end],
+      queryFn:()=>apiFetch<WorkRecord[]>(`/workspace/records/calendar?from=${start}&to=${end}`),
+      staleTime:60_000,
+    },
+    legacy: {
+      queryKey:["workspace-legacy-history",user,from,to],
+      queryFn:()=>apiFetch<{items:{key:string;siteId:string;siteName:string;date:string;maintenance:ImportedMaintenance}[];failedSites:string[]}>(`/workspace/legacy-history?from=${from}&to=${to}`),
+      staleTime:300_000,
+    },
+    schedules: {
+      queryKey:["workspace-schedules",user,from,to,true],
+      queryFn:()=>apiFetch<WorkSchedule[]>(`/workspace/schedules?overview=true&from=${from}&to=${to}`),
+      staleTime:30_000,
+    },
+  };
+}
+
 export default function OverviewPage() {
   const [clock,setClock]=useState(()=>new Date());
   useEffect(()=>{
@@ -131,48 +157,35 @@ export default function OverviewPage() {
   const [deletingSchedule, setDeletingSchedule] = useState<number | null>(null);
   const [scheduleError, setScheduleError] = useState("");
   const recentRange = recentWorkWindow(today);
-  const recent = useQuery({
-    queryKey: ["workspace-records", "recent", session?.id, recentRange.from, recentRange.to],
-    queryFn: () =>
-      apiFetch<WorkRecord[]>(
-        `/workspace/records?from=${recentRange.from}&to=${recentRange.to}`,
-      ),
-    enabled: !!session,
-  });
-  const range = calendarWindow(month);
   const days = calendarDays(month);
-  const { sites, records, schedules } = useWorkspace({
-    retainMonthData: true,
-    recordFrom: range.from,
-    recordTo: range.to,
-    scheduleFrom: days[0],
-    scheduleTo: days[days.length-1],
-    overview: true,
+  const scope = session?.id;
+  const queries = monthQueries(month,today,scope);
+  const records = useQuery({...queries.records, enabled:!!session});
+  const recent = useQuery({...monthQueries(today.slice(0,7),today,scope).records, enabled:!!session});
+  const legacy = useQuery({...queries.legacy, enabled:!!session});
+  const { sites, schedules } = useWorkspace({
+    records:false, scheduleFrom:days[0], scheduleTo:days[days.length-1], overview:true,
   });
-  const planning = usePlanning(),
-    qc = useQueryClient();
-  const legacy = useQuery({
-    queryKey: ["workspace-legacy-history", session?.id, range.from, range.to],
-    queryFn: () =>
-      apiFetch<{
-        items: {
-          key: string;
-          siteId: string;
-          siteName: string;
-          date: string;
-          maintenance: ImportedMaintenance;
-        }[];
-        failedSites: string[];
-      }>(`/workspace/legacy-history?from=${range.from}&to=${range.to}`),
-    placeholderData: (previous, query) => query?.queryKey[1] === session?.id ? previous : undefined,
-    enabled: !!session,
-    staleTime: 300000,
-  });
+  const planning = usePlanning(), qc = useQueryClient();
+  const ready = records.isSuccess && schedules.isSuccess && legacy.isSuccess;
+  useEffect(()=>{
+    if (!ready || !scope) return;
+    const timer = setTimeout(()=>{
+      for(const offset of [-1,1]) {
+        const neighbor = addCalendarMonths(month+"-01",offset).slice(0,7);
+        const next = monthQueries(neighbor,today,scope);
+        void qc.prefetchQuery(next.records);
+        void qc.prefetchQuery(next.legacy);
+        void qc.prefetchQuery(next.schedules);
+      }
+    },250);
+    return ()=>clearTimeout(timer);
+  },[ready,scope,month,today,qc]);
   const summaries: Summary[] = useMemo(
     () =>
       [
         ...(records.data || []).map((r) => {
-          const d = parseDetails(r.detailsJson);
+
           return {
             key: "new-" + r.id,
             recordId: r.id,
@@ -184,9 +197,9 @@ export default function OverviewPage() {
             type: r.kind === "FIELD" ? r.serviceType || "ETC" : "GENERAL",
             status: r.status,
             href: `/work/${r.id}`,
-            acrKind: r.acrKind ?? d.acrKind,
+            acrKind: r.acrKind ?? undefined,
             countsAsPm:
-              r.countsAsPm === undefined ? d.countsAsPm : !!r.countsAsPm,
+              !!r.countsAsPm,
           };
         }),
         ...(legacy.data?.items || []).map((item) => ({
@@ -256,7 +269,7 @@ export default function OverviewPage() {
     }, new Map<string, { siteId: string | null; siteName: string; items: typeof preparations }>()),
     ([key, group]) => ({ key, ...group }),
   ).sort((a, b) => a.siteName.localeCompare(b.siteName, "ko"));
-  const recentRecords = recent.data || [];
+  const recentRecords = (recent.data || []).filter(r=>r.workDate>=recentRange.from && r.workDate<=recentRange.to);
   const recentWeeks = groupRecentWorkByWeek(recentRecords);
   const visibleSchedules=(schedules.data??[]).filter(s=>s.startAt.slice(0,10)<=days[days.length-1] && s.endAt.slice(0,10)>=days[0]);
   const dayRecords = summaries.filter((r) => r.date === selected);
@@ -323,11 +336,6 @@ export default function OverviewPage() {
     } finally {
       setDeletingSchedule(null);
     }
-  }
-  // The overview's queries populate one screen; wait in one place instead of
-  // showing a spinner for each calendar source and summary card.
-  if (recordsLoading || schedules.isPending || planning.isPending || recent.isPending) {
-    return <PageLoader as="main" />;
   }
   return (
     <main className="work-page work-overview" aria-label="업무 현황">

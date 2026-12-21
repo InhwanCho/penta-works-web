@@ -1,7 +1,7 @@
 "use client";
 import AnimatedDetails from "@/components/common/animated-details";
 
-import { HospitalProfile, useHospitalProfile } from "@/components/workspace/hospital-profile";
+import { HospitalProfile } from "@/components/workspace/hospital-profile";
 import PressureRecovery from "./pressure-recovery";
 import HospitalSection from "./hospital-section";
 import PeriodDateTimePicker from "./period-date-time-picker";
@@ -10,14 +10,8 @@ import PullToRefresh from "@/components/common/pull-to-refresh";
 import HospitalDetailTabs from "./hospital-detail-tabs";
 import HospitalPlanning from "@/components/workspace/hospital-planning";
 import HospitalEquipmentPanel from "./hospital-equipment-panel";
-import HospitalWork, { useHospitalHistory } from "@/components/workspace/hospital-work";
+import HospitalWork from "@/components/workspace/hospital-work";
 
-import { useHospitalAssets } from "@/components/workspace/hospital-assets";
-import { usePlanning } from "@/components/workspace/workspace-data";
-import { useImportedHospitalAssetsQuery } from "@/hooks/use-imported-hospital-assets-query";
-import { useAuth } from "@/components/provider/auth-provider";
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch, type SiteAlertSettings } from "@/lib/api";
 import type { TimeSeriesPoint } from "@/components/charts/time-series-lines";
 import { ArrowBackIconMini } from "@/components/icons/arrow-back-icon";
 import CircleLoader from "@/components/icons/circle-loader";
@@ -107,23 +101,15 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     from,
     to,
   );
-  const { session } = useAuth();
   const detailSiteId = data?.site.siteDb ?? "";
-  const profile = useHospitalProfile(detailSiteId);
-  const assets = useHospitalAssets(detailSiteId);
-  const importedHospitalAssets = useImportedHospitalAssetsQuery(detailSiteId, !!session);
-  const planning = usePlanning();
-  const history = useHospitalHistory(detailSiteId);
-  const alertSettings = useQuery({queryKey:["alert-thresholds"], queryFn:()=>apiFetch<SiteAlertSettings[]>("/alerts/thresholds"), staleTime:60_000, enabled: !!session && !!data && data.monitoringConnected !== false});
-  const detailLoading = !!data && (profile.isPending || assets.isPending || importedHospitalAssets.isPending || planning.isPending || history.isPending || (data.monitoringConnected !== false && alertSettings.isPending));
   const openedSite = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (isLoading || detailLoading || !data || openedSite.current === slug) return;
+    if (isLoading || !data || openedSite.current === slug) return;
     openedSite.current = slug;
     // Next can preserve scroll while the loading placeholder is replaced by the page.
     // Reset only on entering a hospital, not on chart filters, refetches or anchor links.
     if (!window.location.hash) scrollPageToTop();
-  }, [slug, isLoading, detailLoading, data]);
+  }, [slug, isLoading, data]);
   const metrics = useMemo(() => companyMetrics(data?.metricConfig), [data?.metricConfig]);
   const [selected, setSelected] = useState<MetricKey[]>(["hepres"]);
   const [mode, setMode] = useState<ViewMode>("single");
@@ -206,7 +192,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
       openedMetric.current = null;
       return;
     }
-    if (!preferencesReady || isLoading || detailLoading || !data || data.monitoringConnected === false) return;
+    if (!preferencesReady || isLoading || !data || data.monitoringConnected === false) return;
     const metric = metrics.find((item) => item.key === requestedMetric);
     const target = `${slug}:${requestedMetric}`;
     if (!metric || openedMetric.current === target) return;
@@ -222,7 +208,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
       openedMetric.current = target;
     });
     return () => cancelAnimationFrame(frame);
-  }, [requestedMetric, slug, preferencesReady, isLoading, detailLoading, data, metrics, mode, currentFocus]);
+  }, [requestedMetric, slug, preferencesReady, isLoading, data, metrics, mode, currentFocus]);
 
   const toggleMetric = (key: MetricKey) => {
     if (selection.includes(key)) {
@@ -241,7 +227,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
 
 
 
-  if (isLoading || detailLoading) {
+  if (isLoading) {
     return (
       <PageLoader as="main" />
     );

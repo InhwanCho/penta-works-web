@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 
 function harness(hash = '') {
-  let active = 'measurements', mounted = false;
+  const states = [];
+  let cursor = 0, mounted = false;
   const effects = [], listeners = new Map(), refs = { current: [] }, exports = {};
   const window = { location: { hash }, addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener: key => listeners.delete(key) };
   const source = ts.transpileModule(fs.readFileSync(new URL('../src/components/site/hospital-detail-tabs.tsx', import.meta.url), 'utf8'), {
@@ -13,7 +14,11 @@ function harness(hash = '') {
   }).outputText;
   vm.runInNewContext(source, { exports, window, require(name) {
     if (name === 'react') return {
-      useState: () => [active, value => { active = value; }], useId: () => 'tabs', useRef: () => refs,
+      useState(initial) {
+        const index = cursor++;
+        if (index >= states.length) states.push(initial);
+        return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+      }, useId: () => 'tabs', useRef: () => refs,
       useLayoutEffect: fn => { if (!mounted) effects.push(fn); },
     };
     if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
@@ -22,6 +27,7 @@ function harness(hash = '') {
   return {
     refs, window, listeners,
     render(monitoringConnected = true) {
+      cursor = 0;
       const tree = exports.default({ monitoringConnected, management: 'hospital information', history: 'history', children: 'graphs' });
       effects.splice(0).forEach(fn => fn());
       mounted = true;
@@ -35,11 +41,14 @@ test('graphs are the default; selecting history preserves a single visible panel
   let tree = h.render();
   assert.equal(tree.props.children[1].props.hidden, false);
   assert.equal(tree.props.children[2].props.hidden, true);
+  assert.equal(tree.props.children[2].props.children, undefined);
+  assert.equal(tree.props.children[3].props.children, undefined);
   tree.props.children[0].props.children[1].props.onClick();
   tree = h.render();
   assert.equal(tree.props.children[1].props.hidden, true);
   assert.equal(tree.props.children[1].props.children, false);
   assert.equal(tree.props.children[2].props.hidden, false);
+  assert.equal(tree.props.children[2].props.children, "history");
   assert.equal(tree.props.children[0].props.children[1].props['aria-selected'], true);
 });
 

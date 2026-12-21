@@ -39,26 +39,33 @@ const short = (s: string) => s.slice(5).replace("-", "/");
 const day = 86400;
 type Props = { slug: string; site: string; until: string | null };
 export default function PressureRecovery(props: Props) {
+  return <PressurePanel key={JSON.stringify([props.slug,props.site,props.until])} {...props} />;
+}
+function PressurePanel(props: Props) {
+  const [days, setDays] = useState(30);
+  const [selected, setSelected] = useState<string | null>(null);
+
   return (
     <div className="mt-3 min-w-0">
       <HospitalSection
         title="He Pressure 추세"
         anchor="pressure-recovery"
+        lazy
         allScreens
       >
         <Trend
-          key={JSON.stringify([props.slug, props.site, props.until])}
+          days={days} setDays={setDays} selected={selected} setSelected={setSelected}
           {...props}
         />
       </HospitalSection>
     </div>
   );
 }
-function Trend({ slug, site, until }: Props) {
+function Trend({ slug, site, until, days, setDays, selected, setSelected }: Props & {
+  days:number; setDays:(days:number)=>void; selected:string|null; setSelected:(date:string|null)=>void;
+}) {
   const { session } = useAuth();
   const { isDark, isLargeText } = useTheme();
-  const [days, setDays] = useState(30);
-  const [selected, setSelected] = useState<string | null>(null);
   const policyQuery = useQuery({
     ...companyAlertPolicyQuery,
     enabled: !!session,

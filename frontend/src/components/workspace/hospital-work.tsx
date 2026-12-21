@@ -14,6 +14,7 @@ import { RecordList, ErrorState } from "./workspace-pages";
 export function useHospitalHistory(siteId: string, category: "all" | "general" | "coldhead" = "all") {
   const { session } = useAuth();
   return useInfiniteQuery({
+    staleTime: 30_000,
     queryKey: ["workspace-records", "hospital-history", session?.id, siteId, category],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>

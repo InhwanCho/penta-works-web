@@ -11,7 +11,13 @@ export default function HospitalDetailTabs({ monitoringConnected, management, hi
   history: ReactNode;
   children: ReactNode;
 }) {
-  const [active, setActive] = useState<Tab>("measurements");
+  const [active, select] = useState<Tab>("measurements");
+  // Defer hidden panels but preserve edits and pagination once opened.
+  const [visited, setVisited] = useState<Partial<Record<Tab,boolean>>>({});
+  function setActive(tab: Tab) {
+    select(tab);
+    setVisited(previous => previous[tab] ? previous : {...previous, [tab]:true});
+  }
   const id = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useLayoutEffect(() => {
@@ -44,10 +50,10 @@ export default function HospitalDetailTabs({ monitoringConnected, management, hi
       {active === "measurements" && children}
     </div>
     <div role="tabpanel" id={`${id}-history-panel`} aria-labelledby={`${id}-history-tab`} hidden={active !== "history"} tabIndex={0}>
-      {history}
+      {visited.history && history}
     </div>
     <div role="tabpanel" id={`${id}-management-panel`} aria-labelledby={`${id}-management-tab`} hidden={active !== "management"} tabIndex={0}>
-      {management}
+      {visited.management && management}
     </div>
   </>;
 }

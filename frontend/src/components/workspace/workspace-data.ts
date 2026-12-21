@@ -164,6 +164,7 @@ export function usePlanning() {
   const { session } = useAuth();
   return useQuery({
     queryKey: ["workspace-planning", session?.id],
+    staleTime: 30_000,
     queryFn: () =>
       apiFetch<{ plans: HospitalPlan[]; preparations: Preparation[] }>(
         "/workspace/planning",

@@ -1,5 +1,6 @@
 package com.pentaworks.monitoring.workspace;
 
+import com.pentaworks.monitoring.config.ApiPerformance;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pentaworks.monitoring.auth.CurrentUserService;
 import com.pentaworks.monitoring.common.BadRequestException;
@@ -30,7 +31,10 @@ public class WorkspaceHistoryController {
         Set<String> imported=new HashSet<>(db.queryForList("SELECT source_id FROM workspace_record WHERE company_id=? AND source_id LIKE 'office:%:maintenance:%'",String.class,company));
         Set<String> found=new HashSet<>();
         List<Map<String,Object>> result=new ArrayList<>();
-        for(var row:db.queryForList("SELECT site_id,response_json FROM workspace_office_snapshot WHERE company_id=?",company)) {
+        String snapshot="SELECT site_id,response_json FROM workspace_office_snapshot WHERE company_id=?";
+        var snapshots=allowed.size()==1 ? db.queryForList(snapshot+" AND site_id=?",company,allowed.iterator().next())
+            : db.queryForList(snapshot,company);
+        for(var row:snapshots) {
             String site=row.get("site_id").toString();if(!allowed.contains(site))continue;found.add(site);
             try {append(result,site,mapper.readValue(row.get("response_json").toString(),ImportedHospitalAssetsResponse.class),imported,from,to);}
             catch(Exception ex){failures.add(site);}
@@ -73,10 +77,13 @@ public class WorkspaceHistoryController {
         String filter=category.equals("all")?"":category.equals("coldhead")?" AND service_type='COLDHEAD'":" AND (service_type IS NULL OR service_type<>'COLDHEAD')";
         Long count=db.queryForObject("SELECT COUNT(*) FROM workspace_record WHERE company_id=? AND site_id=? AND deleted_at IS NULL"+filter,Long.class,u.companyId(),site);
         long total=(count==null?0:count)+items.size();
-        // Fetch only the prefix needed for this combined page; individual records retain normal authorization.
-        String sql=WorkspaceController.RECORDS.replace("WHERE w.company_id=?", "WHERE w.site_id=? AND w.company_id=?"+filter.replace("service_type","w.service_type"))+" LIMIT ?";
-        for(var record:db.queryForList(sql,site,u.companyId(),Math.min(total,offset+size))){var item=new LinkedHashMap<String,Object>();item.put("key","new-"+record.get("id"));item.put("date",record.get("workDate"));item.put("record",record);items.add(item);}
+        // At most items.size() legacy rows can precede the requested page.
+        long skip=Math.max(0,offset-items.size());
+        long limit=offset+size-skip;
+        String sql=WorkspaceController.SUMMARY+WorkspaceController.RECORD_FROM.replace("WHERE w.company_id=?", "WHERE w.site_id=? AND w.company_id=?"+filter.replace("service_type","w.service_type"))+" LIMIT ? OFFSET ?";
+        for(var record:ApiPerformance.read("hospital.history",()->db.queryForList(sql,site,u.companyId(),limit,skip))){var item=new LinkedHashMap<String,Object>();item.put("key","new-"+record.get("id"));item.put("date",record.get("workDate"));item.put("record",record);items.add(item);}
         items.sort(Comparator.<Map<String,Object>,String>comparing(r->Objects.toString(r.get("date"),"")).reversed().thenComparing(r->r.containsKey("record")?0:1).thenComparing(Comparator.<Map<String,Object>,Long>comparing(r->r.containsKey("record")?((Number)((Map<?,?>)r.get("record")).get("id")).longValue():0L).reversed()).thenComparing(r->r.get("key").toString()));
+        offset-=skip;
         int start=(int)Math.min(offset,items.size()),end=(int)Math.min(offset+size,items.size());
         return Map.of("items",items.subList(start,end),"total",total,"failedSites",failures);
     }

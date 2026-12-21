@@ -1,5 +1,6 @@
 package com.pentaworks.monitoring.alert;
 
+import com.pentaworks.monitoring.config.ApiPerformance;
 import com.pentaworks.monitoring.admin.AuditService;
 import com.pentaworks.monitoring.auth.CurrentUserService;
 import com.pentaworks.monitoring.auth.CurrentUserService.CurrentUser;
@@ -165,7 +166,7 @@ public class AlertEventService {
             args.toArray());
     }
 
-    public record EventPage(List<AlertEventSummary> events, long total, int page, int size) {}
+    public record EventPage(List<AlertEventSummary> events, long total, int page, int size, Map<String,Long> counts) {}
 
     public EventPage search(Set<String> allowedSiteIds, long actorId, int page, int size,
                             String keyword, String siteId, String status, String kind, Instant from, Instant to) {
@@ -181,6 +182,8 @@ public class AlertEventService {
             case "skipped" -> where.append(" AND e.delivery_status='SKIPPED'");
             default -> throw new BadRequestException("알림 상태를 확인해주세요.");
         }
+        String state=where.toString();
+        where.setLength(0);
         switch (kind) {
             case "all" -> {}
             case "site" -> where.append(" AND r.metric_key='__data__'");
@@ -197,16 +200,21 @@ public class AlertEventService {
             where.append(" AND LOCATE(LOWER(?), LOWER(CONCAT_WS(' ',s.name,e.site_id,e.message,r.metric_key)))>0");
             filters.add(keyword.trim());
         }
-        if (allowedSiteIds.isEmpty()) return new EventPage(List.of(), 0, page, size);
+        if (allowedSiteIds.isEmpty()) return new EventPage(List.of(), 0, page, size,Map.of("all",0L,"open",0L,"unacknowledged",0L));
         String placeholders = String.join(",", Collections.nCopies(allowedSiteIds.size(), "?"));
         List<Object> args = new ArrayList<>(); args.add(actorId); args.addAll(allowedSiteIds); args.add(actorId); args.addAll(filters);
-        Long total = jdbcTemplate.queryForObject("""
-            SELECT COUNT(*) FROM alert_event e JOIN alert_rule r ON r.id=e.rule_id
+        var counts = ApiPerformance.read("alerts.counts",()->jdbcTemplate.queryForObject("""
+            SELECT COUNT(*),COUNT(CASE WHEN e.recovered_at IS NULL THEN 1 END),
+                   COUNT(CASE WHEN ack.acknowledged_at IS NULL AND e.recovered_at IS NULL THEN 1 END),
+                   COUNT(CASE WHEN 1=1 %s THEN 1 END)
+            FROM alert_event e JOIN alert_rule r ON r.id=e.rule_id
             LEFT JOIN site s ON s.site=e.site_id
             LEFT JOIN alert_event_acknowledgement ack ON ack.event_id=e.id AND ack.user_id=? AND (e.recovered_at IS NOT NULL OR ack.repeat_until>CURRENT_TIMESTAMP(6))
             WHERE e.event_type<>'RECOVERY' AND e.site_id IN (%s) AND r.user_id=? %s
-            """.formatted(placeholders, where), Long.class, args.toArray());
-        return new EventPage(queryEvents(allowedSiteIds, size, actorId, null, where.toString(), filters, (page-1)*size), total == null ? 0 : total, page, size);
+            """.formatted(state,placeholders,where), (rs,n)->Map.of("all",rs.getLong(1),"open",rs.getLong(2),
+                "unacknowledged",rs.getLong(3),"filtered",rs.getLong(4)),args.toArray()));
+        var events=queryEvents(allowedSiteIds,size,actorId,null,where+state,filters,(page-1)*size);
+        return new EventPage(events,counts.get("filtered"),page,size,counts);
     }
 
     public void requireEventAccess(long eventId, Set<String> allowedSiteIds) {

@@ -1,5 +1,6 @@
 package com.pentaworks.monitoring.workspace;
 
+import com.pentaworks.monitoring.config.ApiPerformance;
 import com.pentaworks.monitoring.admin.AuditService;
 import com.pentaworks.monitoring.auth.CurrentUserService;
 import com.pentaworks.monitoring.auth.CurrentUserService.CurrentUser;
@@ -46,6 +47,12 @@ public class WorkspaceMeetings {
         return user;
     }
     @GetMapping("/access") public Map<String,Boolean> access(Authentication auth) {return Map.of("allowed",allowed(db,users.require(auth)));}
+    @GetMapping("/summaries")
+    public List<Map<String,Object>> summaries(Authentication auth) {
+        var user=require(auth);
+        return ApiPerformance.read("meetings.summaries",()->db.queryForList(SELECT.replace("content_markdown contentMarkdown","LEFT(content_markdown,600) contentMarkdown")
+                +" ORDER BY meeting_at DESC,id DESC",user.companyId()));
+    }
     @GetMapping public List<Map<String,Object>> list(Authentication auth) {
         var user=require(auth);return db.queryForList(SELECT+" ORDER BY meeting_at DESC,id DESC",user.companyId());
     }

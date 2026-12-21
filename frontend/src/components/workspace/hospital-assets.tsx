@@ -53,6 +53,7 @@ type AssetHistory = {
 export function useHospitalAssets(siteId: string) {
   const { session } = useAuth();
   return useQuery({
+    staleTime: 30_000,
     queryKey: ["workspace-assets", session?.id, siteId],
     queryFn: () =>
       apiFetch<{ assets: HospitalAsset[]; history: AssetHistory[] }>(

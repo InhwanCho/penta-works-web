@@ -28,14 +28,17 @@ function reportLabel(value:string) {
 export default function MeetingsPage() {
   const { session,isLoading,isAdmin }=useAuth();
   const access=useMeetingAccess();
-  const query=useQuery({queryKey:["workspace-meetings",session?.id],queryFn:()=>apiFetch<Meeting[]>("/workspace/meetings"),enabled:!!access.data?.allowed});
   const qc=useQueryClient();
   const [search,setSearch]=useState(""), [selected,setSelected]=useState<number|null>(null), [editing,setEditing]=useState<Meeting|"new"|null>(null), [error,setError]=useState("");
+  // Only full-text searches need the full collection.
+  const searching=!!search.trim();
+  const query=useQuery({queryKey:["workspace-meetings",session?.id,searching],queryFn:()=>apiFetch<Meeting[]>(searching?"/workspace/meetings":"/workspace/meetings/summaries"),enabled:!!access.data?.allowed,staleTime:30_000});
+  const full=useQuery({queryKey:["workspace-meetings",session?.id,"detail",selected],queryFn:()=>apiFetch<Meeting>(`/workspace/meetings/${selected}`),enabled:!!access.data?.allowed && selected!==null && !searching});
   const rows = useMemo(() => (query.data ?? []).map(row => {
-    const sections = splitMeeting(row.contentMarkdown);
+    const sections = splitMeeting(row.contentMarkdown.replace(/^<h2>지난주 진행 내용<\/h2>\s*/, ""));
     return {
       ...row,
-      preview: meetingText(sections[0]) || meetingText(sections[1]) || meetingText(sections[2]),
+      preview: (meetingText(sections[0]) || meetingText(sections[1]) || meetingText(sections[2])).slice(0,160),
       searchText: [row.title, row.authorName, meetingText(row.contentMarkdown)].join(" ").toLowerCase(),
     };
   }), [query.data]);
@@ -60,7 +63,7 @@ export default function MeetingsPage() {
     setError("");
     setSelected(id);
   }
-  const current=rows.find(row=>row.id===selected);
+  const current=searching ? rows.find(row=>row.id===selected) : full.data;
   const split = !!current && !mobile;
   useLayoutEffect(() => {
     const previous = previousSelection.current;
@@ -105,6 +108,8 @@ export default function MeetingsPage() {
       </div>
   );
   return <main className="work-page meetings-page hospital-index">
+    {selected!==null && !searching && full.isPending && <PageLoader />}
+    {selected!==null && !searching && full.error && <button className="work-secondary" onClick={()=>void full.refetch()}>회의록 상세 다시 시도</button>}
     <header className="directory-top">
       <h1>회의록</h1>
       <label className="directory-search">

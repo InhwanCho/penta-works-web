@@ -19,7 +19,7 @@ function formatThresholdRange(min: number | null, max: number | null, unit?: str
 }
 
 export default function SiteAlertSummary({siteId, names}: {siteId:string; names:Record<string,string>}) {
-  const settings = useQuery({queryKey:["alert-thresholds"], queryFn:()=>apiFetch<SiteAlertSettings[]>("/alerts/thresholds"), staleTime:60_000, refetchInterval:60_000});
+  const settings = useQuery({queryKey:["alert-thresholds"], queryFn:()=>apiFetch<SiteAlertSettings[]>("/alerts/thresholds"), staleTime:300_000});
   const site = settings.data?.find(item=>item.siteid===siteId);
   return <section aria-label="내 알림 기준" className="hospital-detail-card text-sm">
     <h2 className="font-bold">내 알림 기준</h2>

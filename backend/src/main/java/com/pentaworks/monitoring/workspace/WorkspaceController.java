@@ -1,5 +1,6 @@
 package com.pentaworks.monitoring.workspace;
 
+import com.pentaworks.monitoring.config.ApiPerformance;
 import com.pentaworks.monitoring.auth.CurrentUserService;
 import com.pentaworks.monitoring.auth.CurrentUserService.CurrentUser;
 import com.pentaworks.monitoring.common.BadRequestException;
@@ -93,6 +94,28 @@ public class WorkspaceController {
         return result;
     }
     public List<Map<String,Object>> records(Authentication auth){return records(null,null,null,auth);}
+    static final String SUMMARY = """
+        SELECT w.id,w.author_id authorId,u.name authorName,w.site_id siteId,COALESCE(h.name,s.name) siteName,
+               w.engineer_name engineerName,w.kind,w.service_type serviceType,w.title,
+               DATE_FORMAT(w.work_date,'%Y-%m-%d') workDate,w.status
+        """;
+    static final String RECORD_FROM = RECORDS.substring(RECORDS.indexOf("FROM workspace_record"));
+    @GetMapping("/records/calendar")
+    public List<Map<String,Object>> calendarRecords(
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate to, Authentication auth) {
+        var user=users.require(auth);
+        if(from.isAfter(to)||to.isAfter(from.plusDays(100)))throw new BadRequestException("조회 기간을 확인해주세요.");
+        var sites=users.allowedSiteIds(user);
+        var args=new java.util.ArrayList<Object>();
+        args.add(user.companyId()); args.add(from); args.add(to); args.addAll(sites);
+        String scope=sites.isEmpty()?"":" OR w.site_id IN ("+String.join(",",java.util.Collections.nCopies(sites.size(),"?"))+")";
+        String sql=SUMMARY+"""
+            ,w.counts_as_pm countsAsPm,COALESCE(w.acr_kind,NULLIF(JSON_UNQUOTE(JSON_EXTRACT(w.details_json,'$.acrKind')),'null')) acrKind,
+             EXISTS(SELECT 1 FROM workspace_asset_history a WHERE a.record_id=w.id AND a.change_kind IN ('REGISTER','UPDATE')) assetChange
+            """+RECORD_FROM.replace("ORDER BY w.work_date","AND w.work_date BETWEEN ? AND ? AND (w.site_id IS NULL"+scope+") ORDER BY w.work_date");
+        return ApiPerformance.read("calendar.records",()->db.queryForList(sql,args.toArray()));
+    }
     @GetMapping("/records")
     public List<Map<String,Object>> records(
         @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,

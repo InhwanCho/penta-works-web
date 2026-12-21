@@ -11,8 +11,7 @@ export default function BaselinesPageClient() {
   const query = useQuery({
     queryKey: ["alert-thresholds"],
     queryFn: () => apiFetch<SiteAlertSettings[]>("/alerts/thresholds"),
-    staleTime: 60_000,
-    refetchInterval: 60_000,
+    staleTime: 300_000,
   });
   const updateVisibility = useMutation({
     mutationFn: ({ siteId, visible }: { siteId: string; visible: boolean }) =>

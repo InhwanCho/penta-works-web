@@ -19,7 +19,7 @@ type Profile = { siteId: string; hospitalId: number | null; name: string; addres
 type Options = { members: { id: number; name: string; email: string }[]; monitoringSites: { siteId: string; name: string }[] };
 export function useHospitalProfile(siteId: string) {
   const { session } = useAuth();
-  return useQuery({ queryKey: ["hospital-profile",session?.id,siteId], queryFn: () => apiFetch<Profile>(`/workspace/hospitals/${encodeURIComponent(siteId)}`), enabled: !!session && !!siteId });
+  return useQuery({ staleTime:30_000, queryKey: ["hospital-profile",session?.id,siteId], queryFn: () => apiFetch<Profile>(`/workspace/hospitals/${encodeURIComponent(siteId)}`), enabled: !!session && !!siteId });
 }
 export function HospitalProfile({ siteId }: { siteId: string }) {
   const { isAdmin } = useAuth();

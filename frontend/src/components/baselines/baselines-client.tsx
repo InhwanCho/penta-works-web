@@ -19,7 +19,7 @@ import HelpButton from "@/components/common/context-help";
 import {useOperatingHours,nextMonitoringLabel} from "@/lib/site-operating-hours";
 import SiteCoolingControl from "./site-cooling-control";
 
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/provider/auth-provider";
 import type { AlertEventSummary, SiteAlertSettings } from "@/lib/api";
@@ -175,24 +175,18 @@ function AlertEventsPanel({ onSettings, onAcknowledge, onAcknowledgeMany, onRetr
   const params = new URLSearchParams({ page: String(page), size: "20", query: searchQuery, siteId, status: filter, kind });
   if (fromDate) params.set("from", new Date(`${fromDate}T00:00:00`).toISOString());
   if (toDate) params.set("to", new Date(`${toDate}T23:59:59.999`).toISOString());
-  const history = useQuery({ queryKey: ["alert-events", "search", session?.id, params.toString()], queryFn: () => apiFetch<{events: AlertEventSummary[]; total: number}>(`/alerts/events/search?${params}`), enabled: Boolean(session), refetchInterval: 60_000 });
+  const history = useQuery({ queryKey: ["alert-events", "search", session?.id, params.toString()], queryFn: () => apiFetch<{events: AlertEventSummary[]; counts: Record<string,number>; total: number}>(`/alerts/events/search?${params}`), enabled: Boolean(session), refetchInterval: 60_000 });
   const filtered = history.data?.events ?? [];
   const total = history.data?.total ?? 0;
   const failed = history.isError;
   const tabs = [["all","전체"], ["unacknowledged","확인 필요"], ["open","진행 중"]] as const;
-  const counts = useQueries({
-    queries: tabs.map(([status]) => {
-      const countParams = new URLSearchParams(params);
-      countParams.set("page", "1");
-      countParams.set("size", "1");
-      countParams.set("status", status);
-      return {
-        queryKey: ["alert-events", "count", session?.id, countParams.toString()],
-        queryFn: () => apiFetch<{total: number}>(`/alerts/events/search?${countParams}`),
-        enabled: !!session && status !== filter, staleTime: 30000, refetchInterval: 60000,
-      };
-    }),
-  });
+  const badgeClient = useQueryClient();
+  const unfiltered = !searchQuery && !siteId && !fromDate && !toDate && kind==="all";
+  useEffect(()=>{
+    const unread=history.data?.counts?.unacknowledged;
+    if (session && unfiltered && unread!=null)
+      badgeClient.setQueryData(["alert-events","unread-badge",session.id],{total:unread});
+  },[badgeClient,history.data,history.dataUpdatedAt,session,unfiltered]);
   const active = filtered.find(item => item.id === focusId);
   useEffect(() => { setSelected([]); }, [page, filter, searchQuery, siteId, fromDate, toDate, kind]);
   useEffect(() => {
@@ -263,10 +257,10 @@ function AlertEventsPanel({ onSettings, onAcknowledge, onAcknowledgeMany, onRetr
       </header>
       <div className="directory-tools">
         <div role="group" aria-label="알림 보기">
-          {tabs.map(([status,label], i) =>
+          {tabs.map(([status,label]) =>
             <button key={status} type="button" aria-pressed={filter === status}
               onClick={() => { setFilter(status); setExpanded(true); setSelecting(false); setSelected([]); }}>
-              {label} <span>{(filter === status ? history.data?.total : counts[i].data?.total) ?? "–"}</span>
+              {label} <span>{(filter === status ? history.data?.total : history.data?.counts?.[status]) ?? "–"}</span>
             </button>)}
         </div>
         <div className="event-options">{filters}{select}</div>
