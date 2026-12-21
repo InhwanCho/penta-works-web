@@ -89,9 +89,9 @@ export default function DashboardExcelView({
   onInspectMetric,
   onResetFilters,
   emptyMessage,
-  statusTabs,
+  statusLabel,
 }: {
-  statusTabs: ReactNode;
+  statusLabel: string;
   emptyMessage: string;
   onResetFilters: () => void;
   rows: SiteRow[];
@@ -183,9 +183,11 @@ export default function DashboardExcelView({
 
   return (
     <section className="relative flex min-h-0 flex-[0_1_auto] flex-col border-b border-slate-200/80 bg-white sm:rounded-2xl sm:border dark:border-white/8 dark:bg-background-dark-card">
-      <div className="dashboard-table-heading hidden shrink-0 items-start justify-between gap-2 border-b border-slate-200 px-5 lg:flex dark:border-white/10">
-        {statusTabs}
-        <details className="monitor-help">
+      <div className="dashboard-table-heading hidden shrink-0 items-center gap-3 border-b border-slate-200 px-5 lg:flex dark:border-white/10">
+        <h2 className="text-base font-bold">{statusLabel}</h2>
+        <span className="rounded-lg bg-blue-50 px-2 py-1 text-[13px] font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{rows.length}개 병원</span>
+        <span className="ml-auto hidden border-r border-slate-200 pr-4 text-[13px] text-[var(--work-muted)] xl:block dark:border-white/20">병원명 클릭 시 상세 보기　·　수치 우클릭 시 알림 설정</span>
+        <details className="monitor-help ml-auto xl:ml-0">
           <summary><span aria-hidden="true">?</span>표 사용법</summary>
           <p>병원명을 클릭하면 병원 상세가 열립니다. 측정값을 클릭하면 항목 상세를, 우클릭하면 알림 기준을 확인할 수 있습니다. 표를 좌우로 스크롤하면 다른 지표도 볼 수 있습니다.</p>
         </details>

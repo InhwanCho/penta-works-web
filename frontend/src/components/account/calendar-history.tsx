@@ -421,7 +421,7 @@ function HistoryTable({ userId }: { userId: number }) {
       >
         ‹ 캘린더 연동
       </Link>
-      <div className={styles.heading}>
+      <div className={styles.heading + " calendar-history-heading"}>
         <h1>캘린더 변경 이력·복구</h1>
         <div className={styles.tabs}>
           {[false, true].map((t) => (

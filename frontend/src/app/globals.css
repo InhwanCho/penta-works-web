@@ -229,9 +229,8 @@ html.dark .select-inset-arrow {
     padding: 8px 6px 2px;
     min-height: 0;
   }
-  .dashboard-table-heading .monitor-tabs button,
   .dashboard-table-heading .monitor-help summary { min-height:44px; }
-  .dashboard-layout > header { margin:0 0 8px; }
+  .dashboard-layout > header { margin-bottom:8px; }
 }
 
 .dashboard-sticky-columns {
@@ -4161,7 +4160,20 @@ label:has(input:is([type="checkbox"],[type="radio"]):focus-visible) {
 
 @media (min-width:1024px) {
   .work-overview > .work-heading { align-items:center; gap:14px; margin:0 0 16px; }
-  .work-overview > .work-heading h1 { margin:0; font-size:23px; line-height:32px; letter-spacing:-.6px; }
+  .workspace-frame .workspace-page-content :is(
+    .monitor-heading, .hospital-index .directory-top,
+    .mg-view .mg-top, .request-guide .pr-head, .work-overview > .work-heading, .calendar-history-heading
+  ) h1,
+  .workspace-frame .workspace-page-content .settings-page > h1 {
+    margin-block:0; font-size:23px; font-weight:750; line-height:32px; letter-spacing:-.6px;
+  }
+  .workspace-frame .workspace-page-content .settings-page > h1 { margin-bottom:18px; }
+  .workspace-page-content :is(.settings-page, .dashboard-layout, .management-page.mg-view) {
+    max-width:1240px; padding:32px 38px 60px;
+  }
+  .work-page.hospital-index .directory-top, .dashboard-layout .monitor-heading { align-items:flex-start; }
+  .directory-top > :is(.directory-search,.hospital-register) { margin-top:-6px; }
+  .monitor-heading .dashboard-header-actions { margin-top:-4px; }
   .work-overview > .work-heading p { margin:3px 0 0; font-size:13px; line-height:20px; }
   .overview-heading-actions { display:flex; align-items:center; gap:9px; flex:none; }
   .overview-heading-actions a { display:inline-flex; align-items:center; gap:7px; min-height:38px; padding:0 15px; border-radius:9px; font-size:13px; font-weight:600; white-space:nowrap; }
@@ -5665,19 +5677,12 @@ html dialog :is(.work-primary,.action-save):enabled:not(.action-cancel,.action-d
   .dark .monitor-row { --monitor-row-hover: #203c54; }
 }
 
-.monitor-tabs { display:flex; flex-wrap:wrap; gap:0 clamp(12px,1.6vw,26px); }
-.monitor-tabs button, .monitor-help summary {
+.monitor-help summary {
   display:flex; align-items:center; gap:7px; min-height:56px; padding:3px 3px 0;
   border-bottom:3px solid transparent; font-size:14px; font-weight:700;
   color:var(--work-muted); cursor:pointer; white-space:nowrap;
 }
-.monitor-tabs button:nth-child(2) span { color:#087858; }
-.monitor-tabs button:nth-child(3) span { color:#bd3042; }
-.dark .monitor-tabs button:nth-child(2) span { color:#6ee7b7; }
-.dark .monitor-tabs button:nth-child(3) span { color:#fda4af; }
-.monitor-tabs button[aria-pressed=true], .monitor-tabs button:hover,
 .monitor-help summary:hover, .monitor-help[open] summary { color:var(--control-active-text); border-color:currentColor; }
-.monitor-tabs button[aria-pressed=true] span { color:inherit; }
 .monitor-help { position:relative; }
 .monitor-help summary { font-size:13px; font-weight:600; list-style:none; }
 .monitor-help summary::-webkit-details-marker { display:none; }
@@ -5688,9 +5693,3 @@ html dialog :is(.work-primary,.action-save):enabled:not(.action-cancel,.action-d
   border-radius:12px; box-shadow:0 6px 20px #1226381a; font-size:14px; line-height:1.7;
 }
 .dashboard-header-actions .work-primary { display:inline-flex; align-items:center; gap:8px; }
-
-.monitor-tabs button[aria-pressed=true] {
-  background-color:transparent !important;
-  border-color:currentColor !important;
-}
-.monitor-tabs button[aria-pressed=true]:not(:focus-visible) { outline:none !important; }

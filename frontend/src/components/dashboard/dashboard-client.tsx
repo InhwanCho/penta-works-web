@@ -223,21 +223,17 @@ export default function DashboardClient() {
       topOffset={56}
     >
       <main className={`dashboard-layout mx-auto w-full max-w-7xl px-0 pt-0 pb-[2px] lg:px-6 lg:py-5 flex min-h-0 flex-col`}>
-        {profile.isSuccess && !/^01[016789][0-9]{7,8}$/.test((profile.data.phone ?? "").replace(/[-\s]/g, "")) && <Link href="/account" className="mb-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">휴대폰 번호를 등록해야 카카오톡·문자 알림을 받을 수 있습니다. 내 계정에서 등록하기 →</Link>}
-        {linkedSite && data.rows.some(row => (row.siteDb === linkedSite || row.siteSlug === String(Number(linkedSite))) && (hiddenSites.data ?? []).includes(row.siteDb)) && <p role="status" className="mb-2 p-2 text-sm text-amber-700">이 링크의 병원은 숨김·알림 중지 상태입니다. 아래 ‘숨긴 병원’에서 다시 표시할 수 있습니다.</p>}
-        <Suspense fallback={null}><DashboardScrollTo offset={80} ready={statusFilter === "all" && !isFetching && !hiddenSites.isFetching} layoutKey={`${sortedRows.map(row=>row.siteDb).join(",")}:${dashboardMetrics.map(metric=>metric.key).join(",")}`} onTargetRequested={resetStatusFilter} /></Suspense>
-
-        <header className="mb-4 mt-1 hidden shrink-0 flex-wrap items-center justify-between gap-3 lg:flex">
+        <header className="monitor-heading mb-4 hidden shrink-0 flex-wrap items-center justify-between gap-3 lg:flex">
           <div className="flex flex-wrap items-center gap-4">
-            <h1 className="text-text-major text-2xl font-extrabold tracking-tight dark:text-text-dark-primary">모니터링</h1>
-            <span className="text-text-secondary flex items-center gap-2 border-l border-slate-300 pl-4 text-sm font-medium tabular-nums dark:border-white/20 dark:text-slate-300" title={fmtYmdHms(meta.nowMs)}>
-              <span className={isError ? "size-2 rounded-full bg-amber-500" : "size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/10"} />
-              {fmtYmdHms(meta.nowMs).split(" ").pop()} 갱신
-            </span>
+            <h1>모니터링</h1>
             {data.stats.openAlerts > 0 && <span className="text-sm font-bold text-rose-700 dark:text-rose-300">진행 중 알림 {data.stats.openAlerts}건</span>}
             {isError && <p role="status" className="text-xs font-bold text-amber-800 dark:text-amber-300">연결 실패 · 마지막으로 받은 화면입니다.</p>}
           </div>
           <div className="dashboard-header-actions">
+            <span className="text-text-secondary flex items-center gap-2 mr-2 border-r border-slate-300 pr-4 text-sm font-medium tabular-nums dark:border-white/20 dark:text-slate-300" title={fmtYmdHms(meta.nowMs)}>
+              <span className={isError ? "size-2 rounded-full bg-amber-500" : "size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/10"} />
+              {fmtYmdHms(meta.nowMs).split(" ").pop()} 갱신
+            </span>
             <button type="button" disabled={isFetching} onClick={handleRefresh} className="work-secondary dashboard-refresh-button disabled:opacity-50" aria-label={isFetching ? "새로고침 중" : "새로고침"} aria-busy={isFetching}><span className={isFetching ? "invisible inline-flex items-center gap-2" : "inline-flex items-center gap-2"}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10a8.5 8.5 0 1 0 0 5 M20 4v6h-6"/></svg>새로고침</span>{isFetching && <span className="dashboard-refresh-spinner"><CircleLoader size="xs" inline /></span>}</button>
             <button type="button" className="work-primary" aria-expanded={showDesktopFilters} aria-controls="dashboard-desktop-filters" onClick={() => setShowDesktopFilters(open => !open)}>
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="17" r="2" fill="currentColor"/></svg>
@@ -245,8 +241,18 @@ export default function DashboardClient() {
             </button>
           </div>
         </header>
+        {profile.isSuccess && !/^01[016789][0-9]{7,8}$/.test((profile.data.phone ?? "").replace(/[-\s]/g, "")) && <Link href="/account" className="mb-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">휴대폰 번호를 등록해야 카카오톡·문자 알림을 받을 수 있습니다. 내 계정에서 등록하기 →</Link>}
+        {linkedSite && data.rows.some(row => (row.siteDb === linkedSite || row.siteSlug === String(Number(linkedSite))) && (hiddenSites.data ?? []).includes(row.siteDb)) && <p role="status" className="mb-2 p-2 text-sm text-amber-700">이 링크의 병원은 숨김·알림 중지 상태입니다. 아래 ‘숨긴 병원’에서 다시 표시할 수 있습니다.</p>}
+        <Suspense fallback={null}><DashboardScrollTo offset={80} ready={statusFilter === "all" && !isFetching && !hiddenSites.isFetching} layoutKey={`${sortedRows.map(row=>row.siteDb).join(",")}:${dashboardMetrics.map(metric=>metric.key).join(",")}`} onTargetRequested={resetStatusFilter} /></Suspense>
+
         <Collapsible open={showDesktopFilters}><section id="dashboard-desktop-filters" aria-label="모니터링 필터 설정" className="dashboard-expanded-filters dashboard-desktop-filter-panel mb-5 hidden shrink-0 lg:block">
-          <div className="dashboard-status-switch" role="group" aria-label="병원 상태 필터">{statusFilterButtons}</div>
+          <div className="dashboard-status-switch flex-wrap" role="group" aria-label="병원 상태 필터">
+            <StatusFilterButton active={statusFilter === "all"} onClick={() => changeStatusFilter("all")} label="전체 병원" value={displayStats.total} />
+            <StatusFilterButton active={statusFilter === "normal"} onClick={() => changeStatusFilter("normal")} label="정상" value={displayStats.normal} />
+            <StatusFilterButton active={statusFilter === "warning"} onClick={() => changeStatusFilter("warning")} label="기준 이탈" value={displayStats.warning} />
+            <StatusFilterButton active={statusFilter === "no-data"} onClick={() => changeStatusFilter("no-data")} label="수집 누락" value={displayStats.noData} />
+            <StatusFilterButton active={statusFilter === "issues"} onClick={() => changeStatusFilter("issues")} label="이상 병원" value={displayStats.warning + displayStats.noData} />
+          </div>
           {viewOptions}
         </section></Collapsible>
 
@@ -260,15 +266,7 @@ export default function DashboardClient() {
           </section>
         ) : (
           <DashboardExcelView
-            statusTabs={
-              <div className="monitor-tabs" role="group" aria-label="병원 상태별 보기">
-                <StatusFilterButton active={statusFilter === "all"} onClick={() => changeStatusFilter("all")} label="전체 병원" value={displayStats.total} />
-                <StatusFilterButton active={statusFilter === "normal"} onClick={() => changeStatusFilter("normal")} label="정상" value={displayStats.normal} />
-                <StatusFilterButton active={statusFilter === "warning"} onClick={() => changeStatusFilter("warning")} label="기준 이탈" value={displayStats.warning} />
-                <StatusFilterButton active={statusFilter === "no-data"} onClick={() => changeStatusFilter("no-data")} label="수집 누락" value={displayStats.noData} />
-                {statusFilter === "issues" && <StatusFilterButton active onClick={() => changeStatusFilter("all")} label="이상 병원" value={displayStats.warning + displayStats.noData} />}
-              </div>
-            }
+            statusLabel={statusFilter === "all" ? "전체 지표" : statusFilter === "no-data" ? "수집 누락" : STATUS_FILTER_LABEL[statusFilter]}
             selectedMetric={metricSelection}
             onInspectMetric={inspectMetric}
             onOpenAlertSettings={openAlertSettings}
