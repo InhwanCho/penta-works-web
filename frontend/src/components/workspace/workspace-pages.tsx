@@ -365,13 +365,14 @@ export function WorkPage({ onlyOpen = false }: { onlyOpen?: boolean }) {
     [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
   useEffect(() => {
-    const t = setTimeout(() => setQuery(search), 250);
+    if (search === query) return;
+    const t = setTimeout(() => { setPage(1); setQuery(search); }, 250);
     return () => clearTimeout(t);
-  }, [search]);
-  useEffect(() => setPage(1), [query, kind, openOnly]);
+  }, [search, query]);
   const params = new URLSearchParams({
     page: String(page),
     size: "20",
+    summary: "true",
     query,
     kind,
     openOnly: String(openOnly),
@@ -397,22 +398,23 @@ export function WorkPage({ onlyOpen = false }: { onlyOpen?: boolean }) {
           <button
             key={id}
             className={kind === id ? "selected" : ""}
-            onClick={() => setKind(id)}
+            aria-pressed={kind === id}
+            onClick={() => { setPage(1); setKind(id); }}
           >
             {label}
           </button>
         ))}
       </div>
       <Link href="/work/new" className="work-secondary hospital-register">＋ 작성</Link>
-      </div>
-      <label className="work-check mb-4">
+      <label className="work-check">
         <input
           type="checkbox"
           checked={openOnly}
-          onChange={(e) => setOpenOnly(e.target.checked)}
+          onChange={(e) => { setPage(1); setOpenOnly(e.target.checked); }}
         />
         미완료 작업만 보기
       </label>
+      </div>
       <input
         className="work-input work-search"
         value={search}

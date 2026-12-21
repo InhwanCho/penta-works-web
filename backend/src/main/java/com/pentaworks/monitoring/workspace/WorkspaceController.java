@@ -113,7 +113,7 @@ public class WorkspaceController {
         if(rows.isEmpty()||!visible(rows.get(0),users.allowedSiteIds(u)))throw new NotFoundException("업무기록을 찾을 수 없습니다.");return rows.get(0);
     }
     @GetMapping("/records/search")
-    public Map<String,Object> searchRecords(@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String query,@RequestParam(defaultValue="ALL") String kind,@RequestParam(defaultValue="false") boolean openOnly,Authentication auth) {
+    public Map<String,Object> searchRecords(@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String query,@RequestParam(defaultValue="ALL") String kind,@RequestParam(defaultValue="false") boolean openOnly,@RequestParam(defaultValue="false") boolean summary,Authentication auth) {
         var u=users.require(auth);var allowed=users.allowedSiteIds(u);size=Math.max(1,Math.min(size,100));page=Math.max(1,page);
         var args=new java.util.ArrayList<Object>();args.add(u.companyId());
         String where="WHERE w.company_id=? AND w.deleted_at IS NULL";
@@ -124,7 +124,10 @@ public class WorkspaceController {
         if(!query.isBlank()){if(query.length()>200)throw new BadRequestException("검색어는 200자 이내로 입력해주세요.");where+=" AND (LOCATE(?,w.title)>0 OR LOCATE(?,w.body)>0 OR LOCATE(?,COALESCE(h.name,s.name))>0)";for(int i=0;i<3;i++)args.add(query.trim());}
         String from=RECORDS.substring(RECORDS.indexOf("FROM workspace_record"),RECORDS.indexOf("WHERE w.company_id"));
         Long total=db.queryForObject("SELECT COUNT(*) "+from+where,Long.class,args.toArray());
-        String projection=RECORDS.substring(0,RECORDS.indexOf("FROM workspace_record"));
+        String projection=summary ? """
+            SELECT w.id,u.name authorName,COALESCE(h.name,s.name) siteName,w.engineer_name engineerName,
+                   w.kind,w.service_type serviceType,w.title,DATE_FORMAT(w.work_date,'%Y-%m-%d') workDate,w.status
+            """ : RECORDS.substring(0,RECORDS.indexOf("FROM workspace_record"));
         args.add(size);args.add((long)(page-1)*size);
         return Map.of("records",db.queryForList(projection+from+where+" ORDER BY w.work_date DESC,w.id DESC LIMIT ? OFFSET ?",args.toArray()),"total",total==null?0:total,"page",page);
     }

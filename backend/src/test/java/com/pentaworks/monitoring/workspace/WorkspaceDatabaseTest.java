@@ -109,9 +109,18 @@ class WorkspaceDatabaseTest {
  @Test void oldRecordsRemainAddressableAndPaginationFiltersBeforeLimiting(){
   for(int i=1;i<=520;i++)record(i,i>510?"002":null);
   assertEquals(510,controller.records(auth).size());assertEquals(1L,((Number)controller.record(1,auth).get("id")).longValue());
-  var page=controller.searchRecords(1,20,"","ALL",false,auth);assertEquals(510L,page.get("total"));var rows=(List<?>)page.get("records");assertEquals(20,rows.size());
+  var page=controller.searchRecords(1,20,"","ALL",false,false,auth);assertEquals(510L,page.get("total"));var rows=(List<?>)page.get("records");assertEquals(20,rows.size());
+  var summary=controller.searchRecords(1,20,"","ALL",false,true,auth);
+  assertEquals(page.get("total"),summary.get("total"));
+  var items=(List<?>)summary.get("records");
+  assertEquals(rows.size(),items.size());
+  for(int i=0;i<rows.size();i++){
+   var item=(java.util.Map<?,?>)items.get(i);
+   assertEquals(((java.util.Map<?,?>)rows.get(i)).get("id"),item.get("id"));
+   assertFalse(item.containsKey("detailsJson")||item.containsKey("body"));
+  }
   assertThrows(NotFoundException.class,()->controller.record(520,auth));
-  assertEquals(111L,controller.searchRecords(1,20,"기록1","ALL",false,auth).get("total"));
+  assertEquals(111L,controller.searchRecords(1,20,"기록1","ALL",false,false,auth).get("total"));
  }
  @Test void scheduleSearchPaginatesAcrossPastAndFutureAndRestrictsAccessBeforeCounting(){
   for(int i=0;i<15;i++)db.update("INSERT INTO workspace_schedule(company_id,author_id,site_id,title,body,start_at,end_at) VALUES(1,1,'001',?,'검사 메모','2030-01-01','2030-01-02')","점검"+i);
