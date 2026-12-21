@@ -588,7 +588,7 @@ function UserEditor({
       await apiFetch(`/admin/accounts/users/${user.id}`, {
         method: "DELETE",
         body: JSON.stringify({ confirmationEmail }),
-      });
+      }, "inlineError");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
         queryClient.invalidateQueries({ queryKey: ["admin-audits"] }),
@@ -1004,7 +1004,7 @@ function InvitationSection({
               <p
                 id="invite-email-error"
                 role="alert"
-                className="mt-1 text-xs text-rose-600"
+                className="mt-1 text-xs text-rose-800 dark:text-rose-200"
               >
                 {errors.email.message}
               </p>
@@ -1037,7 +1037,7 @@ function InvitationSection({
               <p
                 id="invite-name-error"
                 role="alert"
-                className="mt-1 text-xs text-rose-600"
+                className="mt-1 text-xs text-rose-800 dark:text-rose-200"
               >
                 {errors.name.message}
               </p>
@@ -1077,7 +1077,7 @@ function InvitationSection({
               <p
                 id="invite-phone-error"
                 role="alert"
-                className="mt-1 text-xs text-rose-600"
+                className="mt-1 text-xs text-rose-800 dark:text-rose-200"
               >
                 {errors.phone.message}
               </p>

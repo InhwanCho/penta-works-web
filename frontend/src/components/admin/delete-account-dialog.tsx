@@ -18,7 +18,7 @@ export default function DeleteAccountDialog({ email, name, onClose, onConfirm }:
   const [confirmationEmail, setConfirmationEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const matches = confirmationEmail.trim().toLowerCase() === email.toLowerCase();
+  const matches = !!email.trim() && confirmationEmail.trim().toLowerCase() === email.toLowerCase();
 
   useEffect(() => {
     const element = dialog.current;
@@ -46,7 +46,7 @@ export default function DeleteAccountDialog({ email, name, onClose, onConfirm }:
   return createPortal(<dialog ref={dialog} aria-labelledby="delete-account-title" aria-describedby="delete-account-description"
     onClick={event => { if (!saving) closeOnDialogBackdrop(event, onClose); }}
     onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}
-    className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 text-text-major shadow-xl backdrop:bg-slate-950/55 dark:border-white/10 dark:bg-background-dark-card dark:text-text-dark-primary">
+    className="account-delete-dialog fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 text-text-major shadow-xl backdrop:bg-slate-950/55 dark:border-white/10 dark:bg-background-dark-card dark:text-text-dark-primary">
     <form onSubmit={submit}>
       <h2 id="delete-account-title" className="text-xl font-extrabold">계정 삭제 확인</h2>
       <p id="delete-account-description" className="mt-3 text-sm leading-6"><strong>{name}</strong>님의 계정을 삭제합니다. 이 계정은 로그인할 수 없게 되며, 병원 접근 권한과 알림 수신처 등록이 해제됩니다.</p>
@@ -56,8 +56,8 @@ export default function DeleteAccountDialog({ email, name, onClose, onConfirm }:
           value={confirmationEmail} onChange={event => { setConfirmationEmail(event.target.value); setError(null); }}
           className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-transparent px-3 font-normal dark:border-white/20" />
       </label>
-      <p className="mt-2 text-xs text-text-secondary">위 이메일을 직접 입력하면 삭제 버튼이 활성화됩니다.</p>
-      {error && <p role="alert" className="mt-3 text-sm text-rose-600 dark:text-rose-300">{error}</p>}
+      <p className="mt-2 text-xs text-text-secondary dark:text-slate-300">위 이메일을 직접 입력하면 삭제 버튼이 활성화됩니다.</p>
+      {error && <p role="alert" className="mt-3 text-sm text-rose-800 dark:text-rose-200">{error}</p>}
       <div className="mt-6 grid grid-cols-2 gap-3">
         <button type="button" disabled={saving} onClick={onClose} className="action-cancel min-h-12 rounded-xl border border-slate-200 font-bold dark:border-white/15">취소</button>
         <button type="submit" disabled={!matches || saving} className="min-h-12 rounded-xl bg-rose-600 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{saving ? <CircleLoader size="xs" inline /> : "계정 삭제"}</button>

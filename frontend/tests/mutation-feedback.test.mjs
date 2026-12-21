@@ -61,3 +61,10 @@ test('read requests remain silent', async () => {
   await apiFetch('/alerts/thresholds');
   assert.deepEqual(notifications, []);
 });
+test('inline errors preserve the server message without duplicating it in a toast', async () => {
+  for (const mode of ['inlineError', 'inline']) {
+    const { apiFetch, notifications } = api(async () => new Response('{"message":"처리 실패"}', {status:400}));
+    await assert.rejects(apiFetch('/admin/accounts/users/22', {method:'DELETE'}, mode), /처리 실패/);
+    assert.deepEqual(notifications, []);
+  }
+});

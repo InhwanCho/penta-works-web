@@ -5639,3 +5639,36 @@ html dialog :is(.work-primary,.action-save):enabled:not(.action-cancel,.action-d
   border-color:#6195c9 !important;
   color:white !important;
 }
+
+/* Destructive confirmation and transient feedback can render outside the workspace. */
+.account-delete-dialog button[type=submit] { background:#b42332; color:white; }
+.account-delete-dialog button:enabled { cursor:pointer; }
+@media (hover:hover) {
+  .account-delete-dialog button[type=submit]:enabled:hover { background:#971b2a; }
+  [popover] [role=alert] .x-icon-button:hover { background:color-mix(in srgb,currentColor 10%,transparent); }
+}
+.account-delete-dialog button[type=submit]:enabled:active { background:#771522; }
+.account-delete-dialog button.action-cancel:enabled:active { background:var(--button-hover-paper) !important; border-color:var(--button-hover-line) !important; }
+[popover] [role=alert] .x-icon-button:active { background:color-mix(in srgb,currentColor 20%,transparent); }
+.dark .work-error { color:#ffc4c8; border-color:#9a505a; }
+:is(.management-notice,.work-error)[role=alert] button { border-radius:6px; padding-inline:8px; cursor:pointer; }
+@media(hover:hover) {
+  :is(.management-notice,.work-error)[role=alert] button:enabled:hover,
+  .metric-sheet button.metric-empty:enabled:hover {
+    color:var(--work-ink);
+    background:var(--button-hover-paper);
+    box-shadow:inset 0 0 0 1px var(--button-hover-line);
+  }
+}
+:is(.management-notice,.work-error)[role=alert] button:enabled:active,
+.metric-sheet button.metric-empty:enabled:active,
+.pr-empty[role=alert] button.work-secondary:enabled:active {
+  color:var(--work-ink) !important;
+  background:var(--work-soft) !important;
+  border-color:var(--work-muted) !important;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .monitor-row { --monitor-row-hover: #e6f1fc; }
+  .dark .monitor-row { --monitor-row-hover: #203c54; }
+}

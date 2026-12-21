@@ -267,7 +267,9 @@ async function sessionForRequest(
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
+  feedbackMode: "toast" | "inline" | "inlineError" = "toast",
 ): Promise<T> {
+  if (feedbackMode === "inline") return requestApi<T>(path, options);
   const feedback = mutationSuccessMessage(path, options, undefined);
   try {
     const result = await requestApi<T>(path, options);
@@ -275,7 +277,7 @@ export async function apiFetch<T>(
     if (message) showToast(message);
     return result;
   } catch (error) {
-    if (feedback && !(error instanceof Error && error.name === "AbortError")) {
+    if (feedbackMode !== "inlineError" && feedback && !(error instanceof Error && error.name === "AbortError")) {
       showToast(
         error instanceof Error
           ? error.message
