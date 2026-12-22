@@ -633,3 +633,71 @@
 .hours-sheet .workspace-drawer-content {
   scroll-padding-bottom: 130px;
 }
+.hours-policy {
+  padding: 8px 0 12px;
+  border-bottom: 1px solid var(--work-line);
+}
+.hours-policy .hours-between {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.hours-policy button,
+.hours-policy label {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  gap: 7px;
+  min-height: 44px;
+}
+.hours-policy button {
+  cursor: pointer;
+}
+.hours-policy button span {
+  width: 38px;
+  background: #8394a5;
+  border-radius: 20px;
+  padding: 3px;
+}
+.hours-policy button span:before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+}
+.hours-policy button[aria-checked="true"] span {
+  background: #2469ae;
+}
+.hours-policy button[aria-checked="true"] span:before {
+  margin-left: auto;
+}
+.hours-policy button[aria-checked="true"] small {
+  color: var(--control-active-text);
+}
+.hours-policy input {
+  width: 78px;
+  padding: 6px;
+  border: 1px solid var(--work-line);
+  border-radius: 8px;
+  background: var(--work-paper);
+  text-align: center;
+}
+.hours-policy > small {
+  display: block;
+  margin-top: 6px;
+}
+@media (max-width: 420px) {
+  .hours-policy input {
+    width: 60px;
+    font-size: 16px;
+  }
+  .hours-policy button,
+  .hours-policy label {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .hours-policy > small {
+    font-size: 12px;
+  }
+}

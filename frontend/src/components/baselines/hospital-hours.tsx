@@ -22,7 +22,7 @@ export function leaveHours() {
   if (form?.dataset.saving === "true") return false;
   return (
     form?.dataset.dirty !== "true" ||
-    window.confirm("저장하지 않은 감시 시간 변경을 취소할까요?")
+    window.confirm("저장하지 않은 설정 변경을 취소할까요?")
   );
 }
 function summary(h: OperatingHours | undefined) {

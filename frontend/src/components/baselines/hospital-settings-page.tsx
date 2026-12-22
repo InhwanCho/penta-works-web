@@ -8,9 +8,12 @@ import PageLoader from "@/components/common/page-loader";
 import HelpButton from "@/components/common/context-help";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import CompanyAlertSettings from "./company-alert-settings";
+import {
+  companyAlertPolicyQuery,
+  type PolicyView,
+} from "./company-alert-settings";
 import { windowLabel } from "./hours-label";
-import { apiFetch, type SiteAlertSettings } from "@/lib/api";
+import { ApiError, apiFetch, type SiteAlertSettings } from "@/lib/api";
 import { useAuth } from "@/components/provider/auth-provider";
 import {
   WEEKDAYS,
@@ -96,6 +99,31 @@ export default function HospitalSettingsPage({
   const { session } = useAuth();
   const hours = useOperatingHours(),
     client = useQueryClient();
+  const policyQuery = useQuery(companyAlertPolicyQuery);
+  const [edit, setEdit] = useState<{
+    source: PolicyView;
+    enabled: boolean;
+    interval: string;
+  } | null>(null);
+  const source = edit?.source ?? policyQuery.data;
+  const hospital = source?.hospitals.find((h) => h.siteId === siteId);
+  const original = source?.policy.hospitals[siteId] ?? hospital?.settings;
+  const alertDraft =
+    edit ??
+    (original && source
+      ? {
+          source,
+          enabled: original.enabled,
+          interval: String(original.intervalMinutes),
+        }
+      : null);
+  const minutes = Number(alertDraft?.interval);
+  const validInterval =
+    Number.isInteger(minutes) && minutes >= 5 && minutes <= 1440;
+  const policyDirty =
+    !!edit &&
+    !!original &&
+    (edit.enabled !== original.enabled || minutes !== original.intervalMinutes);
   const [split, setSplit] = useState(false);
   const [base, setBase] = useState<OperatingHours | null>(null);
   const [changing, setChanging] = useState(false);
@@ -113,6 +141,7 @@ export default function HospitalSettingsPage({
     [error, setError] = useState(""),
     [saved, setSaved] = useState(false),
     [date, setDate] = useState("");
+  const hoursDirty = JSON.stringify(draft) !== JSON.stringify(base);
   const entry = hours.data?.[siteId];
   const canEdit = ["PLATFORM_ADMIN", "SUPER_ADMIN", "ADMIN"].includes(
     session?.role || "",
@@ -130,31 +159,66 @@ export default function HospitalSettingsPage({
     setSaving(true);
     setError("");
     setSaved(false);
+    let policySaved = false;
     try {
-      if (JSON.stringify(base) !== JSON.stringify(entry?.settings))
+      if (
+        hoursDirty &&
+        JSON.stringify(base) !== JSON.stringify(entry?.settings)
+      )
         throw new Error(
           "운영 시간이 변경되었습니다. 취소 후 최신 설정을 확인해주세요.",
         );
-      const result = await apiFetch<HoursView>(
-        "/alerts/operating-hours/" + encodeURIComponent(siteId),
-        { method: "PATCH", body: JSON.stringify(draft) },
-      );
-      client.setQueryData<Record<string, HoursView>>(
-        ["site-operating-hours", session?.id],
-        (old) => ({ ...old, [siteId]: result }),
-      );
-      setBase(result.settings);
-      setDraft(result.settings);
+      if (policyDirty && edit) {
+        if (!validInterval || !edit.source.canEdit)
+          throw new Error("수집 주기는 5~1440분 사이의 정수로 입력해주세요.");
+        const { policy, revision } = edit.source;
+        const response = await apiFetch<PolicyView>("/alerts/company-policy", {
+          method: "PATCH",
+          body: JSON.stringify({
+            revision,
+            policy: {
+              ...policy,
+              hospitals: {
+                ...policy.hospitals,
+                [siteId]: { enabled: edit.enabled, intervalMinutes: minutes },
+              },
+            },
+          }),
+        });
+        client.setQueryData(companyAlertPolicyQuery.queryKey, response);
+        setEdit(null);
+        policySaved = true;
+      }
+      if (hoursDirty) {
+        const result = await apiFetch<HoursView>(
+          "/alerts/operating-hours/" + encodeURIComponent(siteId),
+          { method: "PATCH", body: JSON.stringify(draft) },
+        );
+        client.setQueryData<Record<string, HoursView>>(
+          ["site-operating-hours", session?.id],
+          (old) => ({ ...old, [siteId]: result }),
+        );
+        setBase(result.settings);
+        setDraft(result.settings);
+      }
       setSaved(true);
-      await Promise.all(
-        ["site-operating-hours", "dashboard", "alert-events"].map((key) =>
-          client.invalidateQueries({ queryKey: [key] }),
-        ),
-      );
       onClose?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      if (e instanceof ApiError && e.status === 409)
+        await policyQuery.refetch();
+      setError(
+        (policySaved
+          ? "알림과 수집 주기는 저장됐지만 감시 시간은 저장되지 않았습니다. "
+          : "") + (e instanceof Error ? e.message : "저장하지 못했습니다."),
+      );
     } finally {
+      const keys = policySaved
+        ? ["alert-thresholds", "dashboard", "siteDetail", "alert-events"]
+        : ["dashboard", "alert-events"];
+      if (hoursDirty) keys.push("site-operating-hours");
+      await Promise.all(
+        keys.map((key) => client.invalidateQueries({ queryKey: [key] })),
+      );
       setSaving(false);
     }
   }
@@ -207,28 +271,32 @@ export default function HospitalSettingsPage({
                 ],
           )
         : [];
-  const dirty = JSON.stringify(draft) !== JSON.stringify(base);
-  const enabled = site.dashboardVisible && site.alertsEnabled;
+  const dirty = hoursDirty || policyDirty;
+  if (policyDirty && edit && original) {
+    if (edit.enabled !== original.enabled)
+      changes.push(
+        edit.enabled
+          ? "병원 알림 켜기"
+          : "병원 알림 끄기 · 모든 담당자에게 적용",
+      );
+    if (validInterval && minutes !== original.intervalMinutes)
+      changes.push(
+        "수집 주기 " + original.intervalMinutes + "분 → " + minutes + "분",
+      );
+  }
   return (
     <section className="hours-card hours-editor">
       <div className="hours-between">
         {!onClose && <h2>{name}</h2>}
-        <span className={"hours-tag " + (enabled ? "on" : "")}>
-          {!site.dashboardVisible
-            ? "회사 숨김"
-            : enabled
-              ? "알림 켜짐"
-              : "알림 꺼짐"}
-        </span>
         <HelpButton
           title="운영시간과 알림"
           message="운영 시간 밖에는 새 알림과 알림톡 발송을 중지합니다. 개인 수신 시간도 함께 적용됩니다."
         />
+        <small>
+          병원 공통 · 모든 담당자에게 적용 · 한국 시간
+          {!canEdit ? " · 읽기 전용" : ""}
+        </small>
       </div>
-      <small>
-        병원 공통 설정 · 모든 담당자에게 적용 · 한국 시간
-        {!canEdit ? " · 관리자만 변경" : ""}
-      </small>
       <form
         id="hours-form"
         data-dirty={dirty}
@@ -241,6 +309,75 @@ export default function HospitalSettingsPage({
         onChange={() => setSaved(false)}
         onSubmit={save}
       >
+        {alertDraft && source ? (
+          <fieldset
+            className="hours-policy"
+            disabled={disabled || !source.canEdit}
+          >
+            <div className="hours-between">
+              <button
+                type="button"
+                role="switch"
+                aria-label="병원 알림"
+                aria-checked={alertDraft.enabled}
+                onClick={() => {
+                  setSaved(false);
+                  setEdit({ ...alertDraft, enabled: !alertDraft.enabled });
+                }}
+              >
+                병원 알림 <span aria-hidden="true" />
+                <small>{alertDraft.enabled ? "켜짐" : "꺼짐"}</small>
+              </button>
+              <label>
+                수집 주기
+                <input
+                  aria-label="수집 주기 (분)"
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={1440}
+                  step={1}
+                  required
+                  value={alertDraft.interval}
+                  onChange={(e) =>
+                    setEdit({ ...alertDraft, interval: e.target.value })
+                  }
+                />
+                분
+              </label>
+            </div>
+            <small aria-live="polite">
+              {!validInterval
+                ? "5~1440분 사이의 정수를 입력하세요."
+                : !site.dashboardVisible
+                  ? "회사에서 숨긴 병원은 알림을 발송하지 않습니다."
+                  : !alertDraft.enabled
+                    ? "모든 담당자의 병원 알림이 중지됩니다."
+                    : "수집 중단 시 " +
+                      minutes * source.policy.collectionWarning +
+                      "분 후 주의 · " +
+                      minutes * source.policy.collectionCritical +
+                      "분 후 카톡"}
+            </small>
+            {hospital?.coldHeadReplacedAt && (
+              <small>
+                콜드헤드 교체 {hospital.coldHeadReplacedAt}
+                {hospital.quietUntil &&
+                  " · 압력 카톡 중지 " + hospital.quietUntil + " 00시까지"}
+              </small>
+            )}
+          </fieldset>
+        ) : policyQuery.isPending ? (
+          <CircleLoader size="xs" />
+        ) : (
+          <button
+            type="button"
+            className="hours-link"
+            onClick={() => policyQuery.refetch()}
+          >
+            알림 설정 다시 불러오기
+          </button>
+        )}
         <fieldset
           className="hours-mode"
           disabled={disabled}
@@ -503,54 +640,47 @@ export default function HospitalSettingsPage({
             : ""}
         </small>
       )}
-      <details>
-        <summary>
-          알림 켜기·끄기 및 수집 주기 · {site.collectionIntervalMinutes}분 ·{" "}
-          {enabled
-            ? "수집 중단 " + site.noDataMinutes + "분 후 카톡"
-            : "알림 꺼짐"}
-        </summary>
-        <p className="hours-note">아래 설정은 감시 시간과 별도로 저장됩니다.</p>
-        <CompanyAlertSettings
-          hospitalOnly
-          siteId={siteId}
-        />
-        <SiteCoolingControl
-          siteId={siteId}
-          name={name}
-        />
-        {visibility && (
-          <button
-            className="hours-link"
-            disabled={changing}
-            onClick={async () => {
-              if (
-                !confirm(
-                  name +
-                    (site.dashboardVisible
-                      ? "을(를) 회사 전체에서 숨기고 알림을 중단할까요?"
-                      : "을(를) 회사 전체에 표시할까요?"),
+      {(visibility || session?.role === "PLATFORM_ADMIN") && (
+        <details>
+          <summary>냉각 방식 및 회사 표시 설정</summary>
+          <p className="hours-note">아래 설정은 변경 즉시 저장됩니다.</p>
+          <SiteCoolingControl
+            siteId={siteId}
+            name={name}
+          />
+          {visibility && (
+            <button
+              className="hours-link"
+              disabled={changing}
+              onClick={async () => {
+                if (
+                  !confirm(
+                    name +
+                      (site.dashboardVisible
+                        ? "을(를) 회사 전체에서 숨기고 알림을 중단할까요?"
+                        : "을(를) 회사 전체에 표시할까요?"),
+                  )
                 )
-              )
-                return;
-              setChanging(true);
-              setVisibilityError("");
-              try {
-                await visibility(siteId, !site.dashboardVisible);
-              } catch {
-                setVisibilityError("회사 표시 설정을 저장하지 못했습니다.");
-              } finally {
-                setChanging(false);
-              }
-            }}
-          >
-            {site.dashboardVisible
-              ? "회사 전체에서 숨기기"
-              : "회사 전체에 표시하기"}
-          </button>
-        )}
-        {visibilityError && <p role="alert">{visibilityError}</p>}
-      </details>
+                  return;
+                setChanging(true);
+                setVisibilityError("");
+                try {
+                  await visibility(siteId, !site.dashboardVisible);
+                } catch {
+                  setVisibilityError("회사 표시 설정을 저장하지 못했습니다.");
+                } finally {
+                  setChanging(false);
+                }
+              }}
+            >
+              {site.dashboardVisible
+                ? "회사 전체에서 숨기기"
+                : "회사 전체에 표시하기"}
+            </button>
+          )}
+          {visibilityError && <p role="alert">{visibilityError}</p>}
+        </details>
+      )}
       <div className="hours-foot">
         {changes.length > 0 && (
           <div
@@ -564,7 +694,7 @@ export default function HospitalSettingsPage({
         )}
 
         {error && <p role="alert">{error}</p>}
-        {saved && !dirty && <p role="status">감시 시간을 저장했습니다.</p>}
+        {saved && !dirty && <p role="status">변경사항을 저장했습니다.</p>}
         {canEdit && (
           <div className="flex justify-end gap-2">
             <button
@@ -572,6 +702,7 @@ export default function HospitalSettingsPage({
               className="work-secondary"
               disabled={saving}
               onClick={() => {
+                setEdit(null);
                 setDraft(entry?.settings || base);
                 setBase(entry?.settings || base);
                 setError("");

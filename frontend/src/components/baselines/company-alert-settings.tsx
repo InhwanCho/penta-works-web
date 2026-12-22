@@ -15,7 +15,7 @@ type Policy = {
   missingWarning: number; missingCritical: number; collectionWarning: number; collectionCritical: number;
   coldChillerEnabled: boolean; hospitals: Record<string, Hospital>;
 };
-type PolicyView = {
+export type PolicyView = {
   revision: number; canEdit: boolean; policy: Policy;
   hospitals: {siteId: string; name: string; settings: Hospital; coldHeadReplacedAt: string | null; quietUntil: string | null}[];
 };
@@ -113,7 +113,7 @@ export const companyAlertPolicyQuery = {
   staleTime: 30_000,
 };
 
-export default function CompanyAlertSettings({ siteId, metricKey, siteIds, criteriaOnly=false, hospitalOnly=false, inline = false }: { criteriaOnly?:boolean; hospitalOnly?:boolean; inline?: boolean; siteId?: string; metricKey?: string; siteIds?: string[] }) {
+export default function CompanyAlertSettings({ siteId, metricKey, siteIds, criteriaOnly=false, inline = false }: { criteriaOnly?:boolean; inline?: boolean; siteId?: string; metricKey?: string; siteIds?: string[] }) {
   const client = useQueryClient();
   const query = useQuery(companyAlertPolicyQuery);
   const [editor, setEditor] = useState<{section: string; revision: number; policy: Policy} | null>(null);
@@ -183,7 +183,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
   const selectedHospital = siteId ? view.hospitals.find(hospital => hospital.siteId === siteId)?.name : undefined;
   return <div className={`alert-policy space-y-3 text-sm leading-relaxed ${inline ? "inline-policy" : ""}`}>
     {process.env.NEXT_PUBLIC_DEPLOY_ENV === "development" && <p className="rounded-lg bg-slate-100 p-4 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">개발용 화면 · 실제 카톡은 발송되지 않습니다.</p>}
-    {!hospitalOnly && <>{!inline && <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+    {!inline && <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
       <div className="min-w-0">
         <h2 className="text-base font-bold">{metricKey ? "선택 항목 알림 기준" : "우리 회사 알림 기준"}</h2>
         {selectedHospital && <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{selectedHospital}</p>}
@@ -263,7 +263,6 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
       </>)}
     />}
     </div>
-    </>}
     {!criteriaOnly && <section className="hospital-policy-list">
         {!siteId && <h2 className="font-semibold">병원별 알림 설정</h2>}
         {!siteId && <label className="block max-w-sm font-semibold">병원 찾기
