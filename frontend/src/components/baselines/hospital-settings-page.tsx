@@ -503,16 +503,9 @@ export default function HospitalSettingsPage({
             : ""}
         </small>
       )}
-      {changes.length > 0 && (
-        <div className="hours-note">
-          {changes.map((text) => (
-            <div key={text}>{text}</div>
-          ))}
-        </div>
-      )}
       <details>
         <summary>
-          수집 주기 {site.collectionIntervalMinutes}분 ·{" "}
+          알림 켜기·끄기 및 수집 주기 · {site.collectionIntervalMinutes}분 ·{" "}
           {enabled
             ? "수집 중단 " + site.noDataMinutes + "분 후 카톡"
             : "알림 꺼짐"}
@@ -559,6 +552,17 @@ export default function HospitalSettingsPage({
         {visibilityError && <p role="alert">{visibilityError}</p>}
       </details>
       <div className="hours-foot">
+        {changes.length > 0 && (
+          <div
+            className="hours-note hours-preview"
+            aria-live="polite"
+          >
+            {changes.map((text) => (
+              <div key={text}>{text}</div>
+            ))}
+          </div>
+        )}
+
         {error && <p role="alert">{error}</p>}
         {saved && !dirty && <p role="status">감시 시간을 저장했습니다.</p>}
         {canEdit && (

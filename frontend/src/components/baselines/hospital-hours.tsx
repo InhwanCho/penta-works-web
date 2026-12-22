@@ -41,14 +41,14 @@ function summary(h: OperatingHours | undefined) {
     )
     .join(" · ");
 }
-function Personal({ sites }: { sites: SiteAlertSettings[] }) {
+function usePersonalVisibility(personal: boolean) {
   const { session } = useAuth(),
     client = useQueryClient();
   const queryKey = ["dashboard-hidden-sites", session?.id];
   const hidden = useQuery({
     queryKey,
     queryFn: () => apiFetch<string[]>("/dashboard/hidden-sites"),
-    enabled: !!session,
+    enabled: personal && !!session,
   });
   const update = useMutation({
     mutationFn: ({ id, hide }: { id: string; hide: boolean }) =>
@@ -67,45 +67,7 @@ function Personal({ sites }: { sites: SiteAlertSettings[] }) {
       ]);
     },
   });
-  if (hidden.isPending) return <CircleLoader size="xs" />;
-  if (hidden.isError)
-    return (
-      <button onClick={() => hidden.refetch()}>표시 설정 다시 불러오기</button>
-    );
-  return (
-    <>
-      <p className="hours-note">
-        숨긴 병원은 내 모니터링 목록에서 사라지고 내 알림 수신도 중지됩니다.
-        다른 담당자에게는 영향을 주지 않습니다.
-      </p>
-      {update.isError && <p role="alert">표시 설정을 저장하지 못했습니다.</p>}
-      {sites.map((s) => {
-        const off = hidden.data.includes(s.siteid);
-        return (
-          <div
-            key={s.siteid}
-            className="hours-line"
-          >
-            <b>{s.name || s.siteid}</b>
-            {s.dashboardVisible ? (
-              <button
-                role="switch"
-                aria-label={s.name || s.siteid}
-                aria-checked={!off}
-                className="hours-link"
-                disabled={update.isPending}
-                onClick={() => update.mutate({ id: s.siteid, hide: !off })}
-              >
-                {off ? "숨김" : "표시 중"} <i />
-              </button>
-            ) : (
-              <small>회사에서 숨김</small>
-            )}
-          </div>
-        );
-      })}
-    </>
-  );
+  return { hidden, update };
 }
 export default function HospitalHours({
   entries,
@@ -127,21 +89,10 @@ export default function HospitalHours({
   );
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState("전체");
-  const visible = entries.filter((s) => {
-    const h = hours.data?.[s.siteid]?.settings;
-    return (
-      ((s.name || "") + s.siteid)
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()) &&
-      (filter === "전체" ||
-        (filter === "알림 꺼짐"
-          ? !s.alertsEnabled || !s.dashboardVisible
-          : h?.enabled === (filter === "시간 지정")))
-    );
-  });
-  const current =
-    visible.find((s) => s.siteid === selected) ??
-    (!mobile ? visible[0] : undefined);
+  const { hidden, update } = usePersonalVisibility(personal);
+  const current = personal
+    ? undefined
+    : entries.find((s) => s.siteid === selected);
   function choose(id: string | null) {
     select(id);
     const url = new URL(location.href);
@@ -149,132 +100,231 @@ export default function HospitalHours({
     else url.searchParams.delete("site");
     window.history.replaceState(window.history.state, "", url);
   }
-  const editor = current && (
-    <HospitalSettingsPage
-      key={current.siteid}
-      siteId={current.siteid}
-      site={current}
-      visibility={visibility}
-      onClose={mobile ? () => choose(null) : undefined}
-    />
-  );
   if (failed) return <p role="alert">병원 목록을 불러오지 못했습니다.</p>;
+  if (personal && hidden.isError)
+    return (
+      <button onClick={() => hidden.refetch()}>표시 설정 다시 불러오기</button>
+    );
   if (!personal && hours.isError)
     return (
       <button onClick={() => hours.refetch()}>운영 시간 다시 불러오기</button>
     );
-  if (!personal && hours.isPending) return <CircleLoader size="xs" />;
-  return (
-    <div className={personal ? "" : "hours-layout"}>
-      <section className="hours-card">
-        <div className="hours-tools">
-          <div className="hours-between">
-            <h2>
-              {personal
-                ? "내 병원 표시"
-                : mobile
-                  ? "병원별 감시 설정"
-                  : "병원 목록"}
-            </h2>
-            <small>{visible.length}개 병원</small>
-          </div>
-          <label className="hours-search">
-            <Search />
-            <input
-              type="search"
-              placeholder="병원명 검색"
-              aria-label="병원명 검색"
-              value={search}
-              onChange={(e) => {
-                if (!leaveHours()) return;
-                setSearch(e.target.value);
-                if (selected) choose(null);
-              }}
+  if ((personal && hidden.isPending) || (!personal && hours.isPending))
+    return <CircleLoader size="xs" />;
+  const off = new Set(hidden.data);
+  const groups = personal
+    ? ["내가 숨긴 병원", "표시 중", "회사에서 숨김"]
+    : ["시간 지정", "알림 꺼짐", "24시간 감시"];
+  const keyword = search.trim().toLowerCase();
+  const matches = entries.filter((s) =>
+    ((s.name || "") + s.siteid).toLowerCase().includes(keyword),
+  );
+  function group(s: SiteAlertSettings) {
+    if (personal)
+      return !s.dashboardVisible
+        ? groups[2]
+        : off.has(s.siteid)
+          ? groups[0]
+          : groups[1];
+    return !s.dashboardVisible || !s.alertsEnabled
+      ? groups[1]
+      : hours.data?.[s.siteid]?.settings.enabled
+        ? groups[0]
+        : groups[2];
+  }
+  const active = mobile ? "전체" : filter;
+  const results =
+    active === "전체" ? matches : matches.filter((s) => group(s) === active);
+  function row(s: SiteAlertSettings) {
+    const name = s.name || s.siteid;
+    const enabled = s.dashboardVisible && s.alertsEnabled;
+    const visible = s.dashboardVisible && !off.has(s.siteid);
+    const times = summary(hours.data?.[s.siteid]?.settings);
+    const status = !s.dashboardVisible
+      ? "회사에서 숨김"
+      : personal && !visible
+        ? "내 알림 중지"
+        : !enabled
+          ? personal
+            ? "회사 알림 꺼짐"
+            : "알림 꺼짐"
+          : personal
+            ? "내 알림 수신 가능"
+            : "알림 켜짐";
+    const badge = (
+      <span
+        className={
+          "hours-status " + (enabled && (!personal || visible) ? "on" : "")
+        }
+      >
+        {status}
+      </span>
+    );
+    const schedule = (
+      <span className="hours-summary">
+        {!mobile && (
+          <svg
+            width="16"
+            height="16"
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="9"
             />
-          </label>
-          {!personal && (
-            <div className="hours-filters">
-              {["전체", "24시간", "시간 지정", "알림 꺼짐"].map((v) => (
-                <button
-                  key={v}
-                  aria-pressed={filter === v}
-                  onClick={() => {
-                    if (!leaveHours()) return;
-                    setFilter(v);
-                    if (selected) choose(null);
-                  }}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-          )}
+            <path d="M12 7v5l3 2" />
+          </svg>
+        )}
+        {times}
+      </span>
+    );
+    if (personal)
+      return (
+        <div
+          className="hours-line"
+          key={s.siteid}
+        >
+          <div className="hours-between">
+            <b>{name}</b>
+            {s.dashboardVisible && (
+              <button
+                role="switch"
+                aria-label={name + " 내 화면 표시"}
+                aria-checked={visible}
+                className="hours-link"
+                disabled={update.isPending}
+                onClick={() => update.mutate({ id: s.siteid, hide: visible })}
+              >
+                <i />
+              </button>
+            )}
+          </div>
+          {!mobile && schedule}
+          <div className="hours-meta">
+            {badge}
+            {!mobile && s.dashboardVisible && (
+              <small>{visible ? "표시 중" : "숨김"}</small>
+            )}
+          </div>
         </div>
-        {personal ? (
-          <Personal sites={visible} />
-        ) : (
-          <div className="hours-rows">
-            {visible.map((s) => {
-              const enabled = s.alertsEnabled && s.dashboardVisible;
+      );
+    return (
+      <button
+        key={s.siteid}
+        className="hours-row"
+        aria-haspopup="dialog"
+        onClick={() => choose(s.siteid)}
+      >
+        <span className="hours-between">
+          <b>{name}</b>
+          {mobile ? <Chevron /> : badge}
+        </span>
+        {schedule}
+        {!mobile && (
+          <span className="hours-meta">
+            <small>
+              수집 {s.collectionIntervalMinutes}분
+              {enabled ? " · " + s.noDataMinutes + "분 미수신 시 카톡" : ""}
+            </small>
+            <span className="hours-link">
+              변경 <Chevron />
+            </span>
+          </span>
+        )}
+      </button>
+    );
+  }
+  return (
+    <section className="hours-directory">
+      <p className="hours-guide">
+        {personal
+          ? "숨기면 내 모니터링 목록에서 사라지고 내 알림 수신도 중지됩니다."
+          : "감시 시간을 변경하면 모든 담당자에게 적용됩니다."}
+      </p>
+      <div className="hours-tools">
+        {!mobile && (
+          <div className="hours-filters">
+            {["전체", ...groups].map((v) => {
+              const count =
+                v === "전체"
+                  ? matches.length
+                  : matches.filter((s) => group(s) === v).length;
+              if (v === "회사에서 숨김" && !count && active !== v) return null;
               return (
                 <button
-                  key={s.siteid}
-                  className="hours-row"
-                  aria-pressed={current === s}
-                  onClick={() => {
-                    if (current === s || leaveHours()) choose(s.siteid);
-                  }}
+                  key={v}
+                  aria-pressed={active === v}
+                  onClick={() => setFilter(v)}
                 >
-                  <span className="hours-between">
-                    <b>{s.name || s.siteid}</b>
-                    {(mobile || !enabled) && (
-                      <span className={"hours-tag " + (enabled ? "on" : "")}>
-                        {!s.dashboardVisible
-                          ? "회사 숨김"
-                          : enabled
-                            ? "알림 켜짐"
-                            : "알림 꺼짐"}
-                      </span>
-                    )}
-                    {!mobile && <Chevron />}
-                  </span>
-                  <span className="hours-summary">
-                    {summary(hours.data?.[s.siteid]?.settings)}
-                  </span>
-                  {mobile && (
-                    <span className="hours-between">
-                      <small>
-                        {s.collectionIntervalMinutes}분 주기
-                        {enabled &&
-                          " · 수집 중단 " + s.noDataMinutes + "분 후 카톡"}
-                      </small>
-                      <span className="hours-link">
-                        설정 <Chevron />
-                      </span>
-                    </span>
-                  )}
+                  {v === "내가 숨긴 병원" ? "숨김" : v}　{count}
                 </button>
               );
             })}
           </div>
         )}
-        {!visible.length && <p className="p-5">해당 병원이 없습니다.</p>}
-      </section>
-      {!personal &&
-        current &&
-        (mobile ? (
-          <WorkspaceDrawer
-            title={current.name || current.siteid}
-            className="hours-sheet"
-            onClose={() => {
-              if (leaveHours()) choose(null);
-            }}
-          >
-            {editor}
-          </WorkspaceDrawer>
-        ) : (
-          editor
-        ))}
-    </div>
+        <label className="hours-search">
+          <Search />
+          <input
+            type="search"
+            placeholder="병원명 검색"
+            aria-label="병원명 검색"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+      </div>
+      {update.isError && <p role="alert">표시 설정을 저장하지 못했습니다.</p>}
+      {update.isSuccess && (
+        <span
+          role="status"
+          className="sr-only"
+        >
+          {entries.find((s) => s.siteid === update.variables.id)?.name}{" "}
+          {update.variables.hide ? "숨김 · 내 알림 중지" : "표시 중"}
+        </span>
+      )}
+      {!results.length ? (
+        <p className="hours-card p-6">해당 병원이 없습니다.</p>
+      ) : (
+        <div className="hours-rows">
+          {mobile
+            ? groups.map((title) => {
+                const items = results.filter((s) => group(s) === title);
+                return items.length ? (
+                  <section key={title}>
+                    <h2 className="hours-between">
+                      {title}
+                      <small>{items.length}개 병원</small>
+                    </h2>
+                    {items.map(row)}
+                  </section>
+                ) : null;
+              })
+            : results.map(row)}
+        </div>
+      )}
+      {current && (
+        <WorkspaceDrawer
+          title={current.name || current.siteid}
+          className="hours-sheet"
+          onClose={() => {
+            if (leaveHours()) choose(null);
+          }}
+        >
+          <HospitalSettingsPage
+            key={current.siteid}
+            siteId={current.siteid}
+            site={current}
+            visibility={visibility}
+            onClose={() => choose(null)}
+          />
+        </WorkspaceDrawer>
+      )}
+    </section>
   );
 }
