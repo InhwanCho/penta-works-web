@@ -1,0 +1,476 @@
+.hours-tabs,
+.hours-filters,
+.hours-between,
+.hours-line,
+.hours-search,
+.hours-mode,
+.hours-link,
+.hours-tag,
+.hours-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hours-tabs {
+  gap: clamp(10px, 3vw, 28px);
+  border-bottom: 1px solid var(--work-line);
+  margin-top: 10px;
+}
+.hours-tabs button,
+.hours-filters button,
+.hours-mode button,
+.hours-link,
+.hours-note button {
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--work-muted);
+  font-weight: 650;
+  cursor: pointer;
+}
+.hours-tabs button {
+  border-bottom: 3px solid transparent;
+  padding: 8px 1px;
+}
+.hours-tabs button[aria-current],
+.hours-tabs button:hover {
+  color: var(--control-active-text);
+  border-color: currentColor;
+}
+.hours-layout {
+  display: grid;
+  grid-template-columns: minmax(310px, 34%) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.hours-card {
+  border: 1px solid var(--work-line);
+  background: var(--work-paper);
+  border-radius: 14px;
+  min-width: 0;
+  color: var(--work-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.hours-card :is(h2, h3) {
+  font-weight: 750;
+  font-size: 17px;
+}
+.hours-card small,
+.hours-summary {
+  font-size: 13px;
+  color: var(--work-muted);
+}
+.hours-tools,
+.hours-editor {
+  padding: 18px 21px;
+}
+.hours-between,
+.hours-line {
+  justify-content: space-between;
+}
+.hours-search {
+  border: 1px solid var(--work-line);
+  border-radius: 9px;
+  padding: 0 12px;
+  color: var(--work-muted);
+  margin-top: 12px;
+  max-width: 420px;
+}
+.hours-search:focus-within {
+  outline: 2px solid var(--control-active-text);
+}
+.hours-search input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  outline: none;
+  background: none;
+  color: var(--work-ink);
+}
+.hours-filters {
+  margin-top: 10px;
+  justify-content: space-between;
+  gap: 1px;
+}
+.hours-filters button {
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 0 6px;
+}
+.hours-row,
+.hours-line {
+  border-top: 1px solid var(--work-line);
+  padding: 16px 20px;
+  text-align: left;
+  width: 100%;
+}
+.hours-row {
+  display: grid;
+  gap: 6px;
+  cursor: pointer;
+}
+.hours-row b {
+  font-size: 15px;
+}
+.hours-rows {
+  max-height: calc(100dvh - 330px);
+  overflow-y: auto;
+  border-radius: 0 0 13px 13px;
+  min-height: 140px;
+}
+.hours-row[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--control-active-text);
+}
+.hours-row[aria-pressed="true"],
+.hours-filters button[aria-pressed="true"],
+.hours-note {
+  background: var(--work-soft);
+  color: var(--control-active-text);
+}
+.hours-note {
+  border-radius: 10px;
+  padding: 11px 13px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.hours-line .hours-link i {
+  border-radius: 20px;
+  background: #879bac;
+  width: 36px;
+  padding: 3px;
+}
+.hours-line .hours-link i:before {
+  content: "";
+  display: block;
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  background: white;
+}
+.hours-line .hours-link[aria-checked="true"] i {
+  background: #2369ac;
+}
+.hours-line .hours-link[aria-checked="true"] i:before {
+  margin-left: auto;
+}
+.hours-mode {
+  background: var(--work-soft);
+  padding: 4px;
+  border-radius: 10px;
+  margin: 16px 0;
+}
+.hours-mode button {
+  flex: 1;
+  border-radius: 7px;
+}
+.hours-mode button[aria-pressed="true"] {
+  background: var(--work-paper);
+  box-shadow: 0 1px 4px #1232;
+  color: var(--control-active-text);
+}
+.hours-tag {
+  display: inline-flex;
+  background: var(--work-soft);
+  border-radius: 24px;
+  color: var(--work-muted);
+  font-weight: 650;
+  font-size: 12px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.hours-tag.on {
+  background: #e5f7ef;
+  color: #13765b;
+}
+.dark .hours-tag.on {
+  background: #134539;
+  color: #a6f4d2;
+}
+.hours-tag:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.hours-editor .hours-between h2 {
+  margin-right: auto;
+}
+.hours-editor .hours-between .hours-tag {
+  margin-left: auto;
+}
+.hours-editor .hours-between .hours-tag:first-child {
+  margin-left: 0;
+}
+.hours-window {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--work-line);
+  min-width: 0;
+  min-height: 62px;
+  padding: 10px 0;
+  gap: 6px;
+}
+.hours-window label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.hours-window select,
+.hours-link,
+.hours-note button {
+  color: var(--control-active-text);
+  font-weight: 650;
+  font-size: 13px;
+}
+.hours-window select {
+  background: transparent;
+  padding: 6px 0;
+}
+.hours-window option {
+  background: var(--work-paper);
+}
+.hours-times {
+  gap: 12px;
+  min-width: 0;
+}
+.hours-times input {
+  width: 136px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 4px 9px;
+  font-weight: 600;
+  border: 1px solid var(--work-line);
+  border-radius: 9px;
+  background: var(--work-paper);
+}
+.hours-editor details {
+  border-top: 1px solid var(--work-line);
+  margin-top: 8px;
+}
+.hours-editor summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 14px 0;
+}
+.hours-editor details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hours-editor details > summary:after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
+  margin: 0 5px;
+}
+.hours-editor details[open] > summary:after {
+  transform: rotate(135deg);
+}
+.hours-foot {
+  margin-top: 14px;
+  background: var(--work-paper);
+  padding: 10px 0;
+}
+.hours-foot p {
+  margin-bottom: 6px;
+  color: var(--control-active-text);
+}
+.hours-editor [role="alert"] {
+  color: #cc4940;
+}
+.hours-card button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (hover: hover) {
+  .hours-row:hover,
+  .hours-filters button:hover,
+  .hours-editor summary:hover,
+  .hours-mode button:hover {
+    background: var(--work-soft);
+    color: var(--control-active-text);
+  }
+  .hours-link:hover,
+  .hours-note button:hover {
+    text-decoration: underline;
+  }
+}
+@media (max-width: 1023px) {
+  .hours-layout {
+    display: block;
+  }
+  .hours-rows {
+    max-height: none;
+  }
+  .hours-sheet .workspace-drawer-content {
+    padding: 0;
+    background: var(--work-paper);
+  }
+  .hours-editor {
+    border: none;
+    border-radius: 0;
+    padding: 4px 16px 0;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .hours-editor .hours-foot {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    margin-top: auto;
+    padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--work-line);
+  }
+  .hours-foot button {
+    flex: 1;
+    min-height: 45px;
+  }
+  .hours-foot button[type="submit"] {
+    flex: 2;
+  }
+  .hours-mode {
+    margin: 10px 0;
+  }
+  .hours-note.hours-between {
+    margin: 6px 0;
+    padding: 3px 10px;
+  }
+  .hours-tools,
+  .hours-row {
+    padding: 13px 16px;
+  }
+  .hours-row .hours-summary {
+    font-size: 14px;
+    color: var(--work-ink);
+  }
+  .hours-filters {
+    max-width: 380px;
+  }
+  .hours-row .hours-link {
+    min-height: 26px;
+  }
+  .hours-row small {
+    font-size: 12px;
+  }
+  .hours-card h3 {
+    font-size: 15px;
+  }
+  .hours-window {
+    padding: 6px 0;
+  }
+  .hours-editor details {
+    margin-top: 0;
+  }
+}
+@media (max-width: 580px) {
+  .hours-tabs {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .hours-tabs button {
+    font-size: clamp(11px, 3.4vw, 14px);
+  }
+  .hours-window label {
+    flex-direction: column;
+    gap: 0;
+    align-items: flex-start;
+    min-width: 74px;
+  }
+  .hours-window select {
+    font-size: 12px;
+    padding: 2px 0;
+  }
+  .hours-times {
+    gap: 5px;
+    flex: 1;
+    justify-content: end;
+  }
+  .hours-times input {
+    width: calc(50% - 3px);
+    max-width: 128px;
+    padding: 2px 3px;
+    font-size: 13px;
+  }
+  .hours-window,
+  .hours-note.hours-between {
+    flex-wrap: wrap;
+  }
+  .hours-note.hours-between {
+    gap: 3px;
+  }
+  .hours-note.hours-between button {
+    font-size: 12px;
+  }
+}
+.hours-card .hours-search input[type="search"] {
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+.hours-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  border-top: 1px solid var(--work-line);
+}
+.hours-foot button {
+  min-height: 42px;
+}
+.hours-card .hours-window label select {
+  height: 30px !important;
+  min-height: 30px !important;
+}
+.hours-times:before {
+  content: "–";
+  order: 1;
+  color: var(--work-muted);
+}
+.hours-times input:last-child {
+  order: 2;
+}
+.hours-times input {
+  flex-shrink: 1;
+}
+.hours-row:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 580px) {
+  .hours-times {
+    gap: 3px;
+  }
+  .hours-times input {
+    padding-inline: 2px;
+  }
+  .hours-editor .hours-between .hours-tag:first-child {
+    margin: 0;
+  }
+  .hours-editor .hours-window select {
+    height: 28px !important;
+    min-height: 28px !important;
+  }
+  .hours-card .hours-window {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 365px) {
+  .hours-card .hours-window {
+    flex-wrap: wrap;
+  }
+  .hours-times {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .hours-times input {
+    max-width: none;
+  }
+}

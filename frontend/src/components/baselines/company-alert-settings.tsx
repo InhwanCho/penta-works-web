@@ -24,14 +24,14 @@ const card = "work-panel p-3 sm:p-4";
 
 const muted = "text-sm leading-6 text-(--work-muted)";
 
-export function NotificationSettingsLink() {
+export function NotificationSettingsLink({compact=false}:{compact?:boolean}) {
   return (
     <Link href="/notification-settings?from=baselines" className="alert-notification-link work-secondary">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
       </svg>
-      <span>내 카톡 수신 시간 설정</span>
+      <span>{compact?"내 수신 시간":"내 카톡 수신 시간 설정"}</span>
       <ChevronRightIcon />
     </Link>
   );
@@ -113,7 +113,7 @@ export const companyAlertPolicyQuery = {
   staleTime: 30_000,
 };
 
-export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inline = false }: { inline?: boolean; siteId?: string; metricKey?: string; siteIds?: string[] }) {
+export default function CompanyAlertSettings({ siteId, metricKey, siteIds, criteriaOnly=false, hospitalOnly=false, inline = false }: { criteriaOnly?:boolean; hospitalOnly?:boolean; inline?: boolean; siteId?: string; metricKey?: string; siteIds?: string[] }) {
   const client = useQueryClient();
   const query = useQuery(companyAlertPolicyQuery);
   const [editor, setEditor] = useState<{section: string; revision: number; policy: Policy} | null>(null);
@@ -183,7 +183,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
   const selectedHospital = siteId ? view.hospitals.find(hospital => hospital.siteId === siteId)?.name : undefined;
   return <div className={`alert-policy space-y-3 text-sm leading-relaxed ${inline ? "inline-policy" : ""}`}>
     {process.env.NEXT_PUBLIC_DEPLOY_ENV === "development" && <p className="rounded-lg bg-slate-100 p-4 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">개발용 화면 · 실제 카톡은 발송되지 않습니다.</p>}
-    {!inline && <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+    {!hospitalOnly && <>{!inline && <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
       <div className="min-w-0">
         <h2 className="text-base font-bold">{metricKey ? "선택 항목 알림 기준" : "우리 회사 알림 기준"}</h2>
         {selectedHospital && <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{selectedHospital}</p>}
@@ -253,7 +253,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
     {(!metricKey || metricKey === "__data__") && <AlertCriterion inline={inline}
       title="병원 전체 데이터 수집 지연"
       summary={`카톡 · 수집 주기의 ${p.collectionCritical}배 지연`}
-      description="마지막 데이터가 들어온 시점부터 계산합니다. 병원별 수집 주기는 아래에서 확인할 수 있습니다."
+      description="마지막 데이터가 들어온 시점부터 계산합니다. 병원별 수집 주기는 병원별 감시 설정에서 확인할 수 있습니다."
       warning={<>수집 주기의 <strong>{p.collectionWarning}배</strong> 동안 미수신</>}
       kakao={<>수집 주기의 <strong>{p.collectionCritical}배</strong> 동안 미수신</>}
       note="수집 이력이 있는 병원에 운영시간을 기준으로 적용합니다. 전체 수집이 중단된 동안에는 측정항목 누락 카톡을 함께 보내지 않습니다."
@@ -263,7 +263,8 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
       </>)}
     />}
     </div>
-    <section className="hospital-policy-list">
+    </>}
+    {!criteriaOnly && <section className="hospital-policy-list">
         {!siteId && <h2 className="font-semibold">병원별 알림 설정</h2>}
         {!siteId && <label className="block max-w-sm font-semibold">병원 찾기
           <input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="병원 이름 입력" className={field}/>
@@ -301,6 +302,6 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, inlin
           })}
           {hospitals.length === 0 && <p className="p-3 text-text-secondary">해당 병원이 없습니다.</p>}
         </div>
-    </section>
+    </section>}
   </div>;
 }

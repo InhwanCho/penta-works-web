@@ -26,19 +26,6 @@ export default function BaselinesPageClient() {
       queryClient.invalidateQueries({ queryKey: ["alert-events"] }),
     ]),
   });
-  const updatePolicy = useMutation({
-    mutationFn: ({ siteId, enabled }: { siteId: string; enabled: boolean }) =>
-      apiFetch<SiteAlertSettings>(`/alerts/policy/${encodeURIComponent(siteId)}`, {
-        method: "PATCH", body: JSON.stringify({ enabled }),
-      }),
-    onSuccess: (saved) => {
-      queryClient.setQueryData<SiteAlertSettings[]>(["alert-thresholds"], (current = []) =>
-        current.map((entry) => entry.siteid === saved.siteid ? saved : entry));
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["alert-events"] });
-      queryClient.invalidateQueries({ queryKey: ["alert-snoozes"] });
-    },
-  });
   const acknowledge = useMutation({
     mutationFn: (eventId: number) => apiFetch<AlertEventSummary>(`/alerts/events/${eventId}/acknowledge`, { method: "PATCH" }),
     onSuccess: () => {
@@ -67,10 +54,8 @@ export default function BaselinesPageClient() {
     <BaselinesClient
       entries={query.data ?? []}
       loadFailed={query.isError}
-      canEdit={true}
       canEditCompany={role === "PLATFORM_ADMIN" || role === "SUPER_ADMIN"}
       onToggleVisibility={(siteId, visible) => updateVisibility.mutateAsync({ siteId, visible }).then(() => undefined)}
-      onToggleAlerts={(siteId, enabled) => updatePolicy.mutateAsync({ siteId, enabled }).then(() => undefined)}
       onAcknowledge={(eventId) => acknowledge.mutateAsync(eventId)}
       onAcknowledgeMany={(eventIds) => acknowledgeMany.mutateAsync(eventIds)}
       onRetryDelivery={(eventId) => retryDelivery.mutateAsync(eventId)}

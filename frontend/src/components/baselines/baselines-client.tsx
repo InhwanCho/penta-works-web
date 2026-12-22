@@ -15,17 +15,14 @@ import CircleLoader from "@/components/icons/circle-loader";
 import AlertSnooze from "./alert-snooze";
 
 import { DEFAULT_ALERT_EVENT_FILTER, needsAcknowledgement, type AlertEventFilter } from "@/lib/alert-event-state";
-import HelpButton from "@/components/common/context-help";
-import {useOperatingHours,nextMonitoringLabel} from "@/lib/site-operating-hours";
-import SiteCoolingControl from "./site-cooling-control";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/provider/auth-provider";
 import type { AlertEventSummary, SiteAlertSettings } from "@/lib/api";
 import { formatMetricMeasurement, METRICS } from "@/lib/metrics";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import HospitalHours, {leaveHours} from "./hospital-hours";
+import { useEffect, useState } from "react";
 
 
 function metricName(key: string, label?: string | null) {
@@ -38,106 +35,58 @@ function metricName(key: string, label?: string | null) {
 export default function BaselinesClient({
   entries,
   loadFailed = false,
-  canEdit = false,
   canEditCompany = false,
   onToggleVisibility,
-  onToggleAlerts,
   onAcknowledge,
   onAcknowledgeMany,
   onRetryDelivery,
 }: {
   entries: SiteAlertSettings[];
   loadFailed?: boolean;
-  canEdit?: boolean;
   canEditCompany?: boolean;
   onToggleVisibility: (siteId: string, visible: boolean) => Promise<void>;
-  onToggleAlerts: (siteId: string, enabled: boolean) => Promise<void>;
   onAcknowledge: (eventId: number) => Promise<AlertEventSummary>;
   onAcknowledgeMany: (eventIds: number[]) => Promise<{ ok: boolean; count: number }>;
   onRetryDelivery: (eventId: number) => Promise<{ ok: boolean; eventId: number }>;
 
 }) {
-  type View = "sites" | "thresholds" | "events" | "settings";
+  type View = "personal" | "sites" | "thresholds" | "events" | "settings";
   const [view, setView] = useState<View>("events");
   useEffect(() => {
     const sync = () => {
       const requested = new URLSearchParams(window.location.search).get("view");
-      setView(requested === "thresholds" || requested === "sites" || requested === "settings" ? requested : "events");
+      setView(requested === "thresholds" || requested === "personal" || requested === "sites" || requested === "settings" ? requested : "events");
     };
     sync(); window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
   function navigateView(next: View) {
+    if (view === next || (view === "sites" && !leaveHours())) return;
     const url = new URL(window.location.href);
     url.searchParams.set("view", next);
+    url.searchParams.delete("site");
     window.history.pushState(null, "", url);
     setView(next);
   }
-  const hours=useOperatingHours();
-  const router=useRouter();
-  const [busySite, setBusySite] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const filtered = useMemo(() => {
-    const keyword = query.trim().toLowerCase();
-    if (!keyword) return entries;
-    return entries.filter((entry) =>
-      entry.siteid.toLowerCase().includes(keyword) || (entry.name ?? "").toLowerCase().includes(keyword),
-    );
-  }, [entries, query]);
-  async function toggleVisibility(entry: SiteAlertSettings) {
-    setBusySite(entry.siteid); setActionError(null);
-    try { await onToggleVisibility(entry.siteid, !entry.dashboardVisible); }
-    catch (error) { setActionError(error instanceof Error ? error.message : "표시 설정을 변경하지 못했습니다."); }
-    finally { setBusySite(null); }
-  }
-
-  async function toggleAlerts(entry: SiteAlertSettings) {
-    setBusySite(entry.siteid); setActionError(null);
-    try { await onToggleAlerts(entry.siteid, !entry.alertsEnabled); }
-    catch (error) { setActionError(error instanceof Error ? error.message : "알림 설정을 변경하지 못했습니다."); }
-    finally { setBusySite(null); }
-  }
-
-  if (["settings", "thresholds"].includes(view)) return <main className="mx-auto w-full max-w-4xl px-3 py-4 sm:px-6">
+  if (view !== "events") return <main className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6">
     <header className="mb-4">
       <button type="button" onClick={() => navigateView("events")} className="alert-settings-back work-back">
         <span aria-hidden="true"><ArrowBackIconMini /></span> 알림 목록
       </button>
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-x-4">
+      <div className="flex items-center justify-between gap-2">
         <h1 className="alert-settings-page-title">알림 설정</h1>
-        <NotificationSettingsLink />
+        <NotificationSettingsLink compact />
       </div>
+      <nav className="hours-tabs" aria-label="알림 설정 메뉴">
+        {([["settings","회사 알림 기준"],["sites","병원별 감시 설정"],["personal","내 병원 표시"]] as const).map(([key,label])=>
+          <button key={key} aria-current={(view==="thresholds"?"settings":view)===key?"page":undefined} onClick={()=>navigateView(key)}>{label}</button>)}
+      </nav>
     </header>
-    <CompanyAlertSettings />
+    {view==="sites" || view==="personal" ? <HospitalHours key={view} personal={view==="personal"} entries={entries} failed={loadFailed} visibility={canEditCompany?onToggleVisibility:undefined}/> : <CompanyAlertSettings criteriaOnly />}
   </main>;
   return (
-    <main className={view === "events" ? "work-page hospital-index" : "mx-auto w-full max-w-6xl px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5"}>
-      {view === "sites" && <div className="mb-5">
-        <button type="button" onClick={() => navigateView("settings")} className="mb-2 inline-flex min-h-12 items-center rounded-lg px-2 text-base font-bold text-sky-800 hover:bg-sky-50 dark:text-sky-200 dark:hover:bg-sky-950/30">← 알림 설정 메뉴</button>
-        <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-extrabold">{view === "sites" ? "병원 운영시간·표시" : "병원별 알림 기준"}</h2><span className="lg:hidden"><HelpButton title={view === "sites" ? "병원 운영시간·표시" : "병원별 알림 기준"} message={view === "sites" ? "병원을 찾은 뒤 원하는 항목을 바꾸세요. 운영시간과 냉각 방식은 모든 담당자에게 적용됩니다." : "병원을 검색하고 변경할 기준값을 누르세요. 변경한 알림 기준은 내 계정에만 적용됩니다."}/></span></div>
-        <p className="mt-2 hidden text-base leading-7 text-text-secondary lg:block">{view === "sites" ? "설정할 병원을 찾은 뒤 원하는 항목을 바꾸세요." : "병원을 찾은 뒤 바꾸려는 항목의 기준값을 눌러주세요. 내 계정에만 적용됩니다."}</p>
-      </div>}
-
-      {view === "sites" ? <section className="space-y-3">
-        <div className="rounded-xl border border-sky-100 bg-sky-50/70 p-4 text-sm text-sky-900 dark:border-sky-900/40 dark:bg-background-dark-secondary dark:text-sky-100">
-          <div className="flex items-center justify-between"><p className="font-bold">병원 표시 · 알림 켜기/끄기</p><HelpButton title="병원 표시와 운영시간" message="표시를 끄면 대시보드에서 사라지고 이 병원의 알림 발송도 중지됩니다. 운영시간은 모든 담당자에게 공통 적용됩니다."/></div>
-          <p className="mt-1 hidden text-sm opacity-75 lg:block">표시를 끄면 대시보드에서 사라지고 이 병원의 알림 발송도 중지됩니다. 상세 설정에서 정한 운영 시간은 모든 담당자에게 공통 적용됩니다.</p>
-        </div>
-        {actionError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{actionError}</p>}
-        {loadFailed && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">병원 설정을 불러오지 못했습니다.</p>}
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="병원 이름 또는 코드 검색" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-sky-400 dark:border-white/10 dark:bg-background-dark-card" />
-        <div className="space-y-2">{filtered.map((entry) => <article key={entry.siteid} className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(22,58,82,0.035)] lg:flex-row lg:flex-wrap lg:items-center dark:border-white/8 dark:bg-background-dark-card">
-          <div className="min-w-0 lg:flex-[1_1_14rem]"><h2 className="font-bold">{entry.name ?? "이름 없는 병원"}</h2><p className="text-text-secondary mt-0.5 text-sm">{entry.siteid} · {entry.dashboardVisible ? (entry.alertsEnabled ? "대시보드 표시 · 알림 켜짐" : "대시보드 표시 · 알림 꺼짐") : "대시보드 숨김 · 알림 불가"}</p>{hours.data?.[entry.siteid]?.status.enabled && <p className="mt-1 text-xs text-sky-800 dark:text-sky-200">공통 운영 시간 · {hours.data[entry.siteid].status.label}{hours.data[entry.siteid].status.nextMonitoringAt?` · 다음 감시 ${nextMonitoringLabel(hours.data[entry.siteid].status.nextMonitoringAt)}`:""}</p>}</div>
-          <SiteCoolingControl siteId={entry.siteid} name={entry.name ?? entry.siteid}/>
-          <div className="grid w-full grid-cols-2 gap-2 lg:flex-[1_1_18rem]">
-            {canEditCompany && <button type="button" disabled={busySite === entry.siteid} onClick={() => toggleVisibility(entry)} className={`min-h-11 cursor-pointer whitespace-nowrap rounded-lg px-2 text-sm font-bold transition disabled:opacity-50 ${entry.dashboardVisible ? "bg-sky-100 text-sky-800 hover:bg-sky-200 dark:bg-sky-950/50 dark:text-sky-200" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/7 dark:text-white/70"}`} aria-label={`${entry.name ?? entry.siteid} 대시보드 ${entry.dashboardVisible ? "숨기기" : "표시하기"}`}><span>화면에 </span>{entry.dashboardVisible ? "표시 중" : "숨김"}</button>}
-            {canEdit && <button type="button" disabled={busySite === entry.siteid || !entry.dashboardVisible} onClick={() => toggleAlerts(entry)} className={`min-h-11 cursor-pointer whitespace-nowrap rounded-lg px-2 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${entry.alertsEnabled && entry.dashboardVisible ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/7 dark:text-white/70"}`}>{entry.alertsEnabled && entry.dashboardVisible ? "알림 켜짐" : "알림 꺼짐"}</button>}
-            <button type="button" onClick={() => router.push(`/hospital-settings/${encodeURIComponent(entry.siteid)}`)} className="col-span-2 min-h-12 cursor-pointer rounded-lg border border-slate-200 px-3 text-base font-bold text-sky-700 transition hover:bg-sky-50 dark:border-white/10 dark:text-sky-200 dark:hover:bg-white/10">병원 운영시간 변경 →</button>
-          </div>
-        </article>)}</div>
-        {filtered.length === 0 && <EmptyState />}
-      </section> : <AlertEventsPanel onSettings={() => navigateView("settings")} availableSites={entries} onAcknowledge={onAcknowledge} onAcknowledgeMany={onAcknowledgeMany} onRetryDelivery={onRetryDelivery} />}
+    <main className="work-page hospital-index">
+      <AlertEventsPanel onSettings={() => navigateView("settings")} availableSites={entries} onAcknowledge={onAcknowledge} onAcknowledgeMany={onAcknowledgeMany} onRetryDelivery={onRetryDelivery} />
 
     </main>
   );
@@ -569,7 +518,6 @@ function AlertEventDetail({ event, disabled, acknowledging, retrying, onAcknowle
 function formatValue(value: number | null, unit?: string | null) { return value == null ? "-" : `${Number(value.toFixed(2))}${unit ? ` ${unit}` : ""}`; }
 function deliveryLabel(status: AlertEventSummary["deliveryStatus"]) { return ({ PENDING: "대기", SENDING: "전송 중", SENT: "접수 완료", PARTIAL: "일부 접수 실패", FAILED: "접수 실패", SKIPPED: "미발송", UNKNOWN: "결과 확인 필요" } as const)[status] ?? status; }
 
-function EmptyState() { return <div className="text-text-secondary rounded-xl border border-dashed border-slate-300 py-12 text-center text-sm dark:border-white/10">검색 결과가 없습니다.</div>; }
 
 function describeEvent(event: AlertEventSummary) {
   const recovered = event.eventType === "RECOVERY" || !!event.recoveredAt;
