@@ -3,23 +3,20 @@ import Collapsible from "@/components/common/collapsible";
 
 import Select from "@/components/common/select";
 import CircleLoader from "@/components/icons/circle-loader";
-import PageLoader from "@/components/common/page-loader";
-import { ArrowBackIconMini } from "@/components/icons/arrow-back-icon";
 import HelpButton from "@/components/common/context-help";
 import { ALERT_HELP } from "@/lib/alert-help";
-import Link from "@/components/common/app-link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
 
 export type NotificationPreferences = {repeatMinutes:number; quietStart:string|null; quietEnd:string|null; suppressWeekends:boolean; holidayDates:string[]};
-type PreferenceView = {preferences:NotificationPreferences|null; needsSelection:boolean; previousSettings:{siteId:string;name:string|null;preferences:NotificationPreferences}[]};
+export type PreferenceView = {preferences:NotificationPreferences|null; needsSelection:boolean; previousSettings:{siteId:string;name:string|null;preferences:NotificationPreferences}[]};
 const key = ["notification-preferences"];
 const defaults:NotificationPreferences = {repeatMinutes:0,quietStart:null,quietEnd:null,suppressWeekends:false,holidayDates:[]};
 const panel = "work-panel mb-0! p-3 sm:p-4";
 const fieldLabel = "grid min-w-0 gap-2 text-sm font-semibold";
 const muted = "break-keep text-sm leading-6 text-text-secondary";
-function usePreferences() {
+export function usePreferences() {
   return useQuery({queryKey:key,queryFn:()=>apiFetch<PreferenceView>("/alerts/notification-preferences"),staleTime:60_000});
 }
 function preferenceSummary(p: NotificationPreferences) {
@@ -30,40 +27,7 @@ function preferenceSummary(p: NotificationPreferences) {
   ].filter(Boolean).join(" · ");
 }
 
-export default function NotificationPreferencesPage() {
-  const query = usePreferences();
-  const [fromDashboard, setFromDashboard] = useState(false);
-  useEffect(() => {
-    setFromDashboard(new URLSearchParams(window.location.search).get("from") === "dashboard");
-  }, []);
-  return (
-    <main className="mx-auto w-full max-w-4xl px-3 py-4 sm:px-6">
-      <header className="mb-4">
-        <Link href={fromDashboard ? "/?view=alerts" : "/baselines?view=settings"} className="alert-settings-back work-back">
-          <span aria-hidden="true"><ArrowBackIconMini /></span>
-          {fromDashboard ? "대시보드 알림값" : "알림 설정"}
-        </Link>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="alert-settings-page-title">내 카톡 수신 시간 설정</h1>
-            <p className={`mt-1 ${muted}`}>내가 받는 모든 병원의 알림에 적용됩니다.</p>
-          </div>
-          <HelpButton
-            title="내 알림 수신 설정"
-            message="내 계정에 한 번 설정하면 현재와 앞으로 추가되는 모든 병원에 적용됩니다. 다른 담당자의 설정에는 영향을 주지 않습니다. 쉬는 시간에도 앱 안의 이상 표시와 기록은 남고, 카톡·문자 발송만 쉽니다."
-          />
-        </div>
-      </header>
-      {query.isPending ? <PageLoader /> : query.isError ? (
-        <div role="alert" className={`${panel} flex flex-wrap items-center justify-between gap-3`}>
-          <p className={muted}>수신 설정을 불러오지 못했습니다.</p>
-          <button type="button" className="work-secondary" onClick={() => void query.refetch()}>다시 시도</button>
-        </div>
-      ) : query.data && <PreferenceEditor view={query.data} />}
-    </main>
-  );
-}
-function PreferenceEditor({view}:{view:PreferenceView}) {
+export function PreferenceEditor({view}:{view:PreferenceView}) {
   const client=useQueryClient();
   const [value,setValue]=useState(view.preferences??defaults);
   const [quiet,setQuiet]=useState(!!view.preferences?.quietStart);

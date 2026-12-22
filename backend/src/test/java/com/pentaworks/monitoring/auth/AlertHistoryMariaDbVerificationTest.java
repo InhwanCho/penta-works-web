@@ -46,20 +46,21 @@ class AlertHistoryMariaDbVerificationTest {
   assertEquals(1,page.total()); assertEquals(622,page.events().get(0).id());
   assertEquals(0,service.search(Set.of("001"),7,1,20,"%","","all","all",null,null).total());
  }
- @Test void confirmationPausesFor24HoursAndCanBeChangedOrResumed() {
+ @Test void readingDoesNotPauseTheRuleAndExplicitPauseDoesNotUndoReadStatus() {
   var actor=new CurrentUserService.CurrentUser(7,1,"test@example.com","담당자","USER","ACTIVE");
   service.acknowledge(actor,619);
-  var until=jdbc.queryForObject("SELECT until_at FROM alert_snooze WHERE rule_id=1 AND event_type='HIGH'",java.sql.Timestamp.class).toInstant();
-  assertTrue(java.time.Duration.between(Instant.now(),until).toSeconds()>86390);
-  assertTrue(java.time.Duration.between(Instant.now(),until).toSeconds()<=86400);
+  assertFalse(service.isSnoozed(619));
+  assertFalse(service.isSnoozed(618));
+  assertEquals(618,service.search(Set.of("001"),7,1,20,"","","unacknowledged","all",null,null).total());
   service.snooze(actor,619,Instant.now().plusSeconds(3600));
-  assertTrue(jdbc.queryForObject("SELECT TIMESTAMPDIFF(SECOND,CURRENT_TIMESTAMP(6),repeat_until) FROM alert_event_acknowledgement WHERE event_id=619 AND user_id=7",Long.class)<=3600);
+  assertTrue(service.isSnoozed(619));
+  assertTrue(service.isSnoozed(618));
   service.snooze(actor,619,null);
-  assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM alert_snooze",Integer.class));
-  assertEquals(620,service.search(Set.of("001"),7,1,20,"","","unacknowledged","all",null,null).total());
+  assertFalse(service.isSnoozed(618));
+  assertEquals(618,service.search(Set.of("001"),7,1,20,"","","unacknowledged","all",null,null).total());
  }
- @Test void expiredConfirmationBecomesUnacknowledgedAgain() {
+ @Test void expiredLegacyPauseDoesNotUndoConfirmation() {
   jdbc.update("UPDATE alert_event_acknowledgement SET repeat_until=DATE_SUB(CURRENT_TIMESTAMP(6),INTERVAL 1 SECOND)");
-  assertEquals(620,service.search(Set.of("001"),7,1,20,"","","unacknowledged","all",null,null).total());
+  assertEquals(619,service.search(Set.of("001"),7,1,20,"","","unacknowledged","all",null,null).total());
  }
 }

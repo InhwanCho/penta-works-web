@@ -5,7 +5,7 @@ import Link from "next/link";
 import Collapsible from "@/components/common/collapsible";
 import AnimatedDetails from "@/components/common/animated-details";
 
-import CompanyAlertSettings, { companyAlertPolicyQuery, NotificationSettingsLink } from "./company-alert-settings";
+import CompanyAlertSettings, { companyAlertPolicyQuery } from "./company-alert-settings";
 import { ArrowBackIconMini } from "@/components/icons/arrow-back-icon";
 import Select from "@/components/common/select";
 import Pagination from "@/components/common/pagination";
@@ -21,6 +21,7 @@ import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/provider/auth-provider";
 import type { AlertEventSummary, SiteAlertSettings } from "@/lib/api";
 import { formatMetricMeasurement, METRICS } from "@/lib/metrics";
+import AlertHub from "./alert-hub";
 import HospitalHours, {leaveHours} from "./hospital-hours";
 import { useEffect, useState } from "react";
 
@@ -75,14 +76,14 @@ export default function BaselinesClient({
       </button>
       <div className="flex items-center justify-between gap-2">
         <h1 className="alert-settings-page-title">알림 설정</h1>
-        <NotificationSettingsLink compact />
+
       </div>
-      <nav className="hours-tabs" aria-label="알림 설정 메뉴">
-        {([["settings","회사 알림 기준"],["sites","병원별 감시 설정"],["personal","내 병원 표시"]] as const).map(([key,label])=>
-          <button key={key} aria-current={(view==="thresholds"?"settings":view)===key?"page":undefined} onClick={()=>navigateView(key)}>{label}</button>)}
+      <nav className="hours-tabs hub-tabs" aria-label="알림 설정 메뉴">
+        {([["settings","회사 알림 기준"],["sites","병원별 감시"],["personal","내 알림"]] as const).map(([key,label])=>
+          <button key={key} aria-current={(view==="thresholds"?"settings":view)===key?"page":undefined} onClick={()=>navigateView(key)}>{key==="settings"?<><span className="lg:hidden">{label}</span><span className="hidden lg:inline">전체 설정</span></>:label}</button>)}
       </nav>
     </header>
-    {view==="sites" || view==="personal" ? <HospitalHours key={view} personal={view==="personal"} entries={entries} failed={loadFailed} visibility={canEditCompany?onToggleVisibility:undefined}/> : <CompanyAlertSettings criteriaOnly />}
+    {view==="sites" ? <HospitalHours key={view} personal={false} entries={entries} failed={loadFailed} visibility={canEditCompany?onToggleVisibility:undefined}/> : <AlertHub key={view} mine={view==="personal"} entries={entries} failed={loadFailed} sites={()=>navigateView("sites")} />}
   </main>;
   return (
     <main className="work-page hospital-index">

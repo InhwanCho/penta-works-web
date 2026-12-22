@@ -53,7 +53,7 @@ class AlertDeliveryServiceTest {
         when(event.getString(2)).thenReturn("original-batch");
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(10L)))
             .thenAnswer(invocation -> ((ResultSetExtractor<?>) invocation.getArgument(1)).extractData(event));
-        when(jdbc.query(anyString(), any(RowMapper.class), eq(10L), eq("original-batch")))
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(10L), eq("original-batch"), eq("KAKAO_ALIMTALK")))
             .thenReturn(List.of(tokens.hash(delivered), tokens.hash(removed)));
 
         AlertDeliveryService.Batch batch = service(jdbc).begin(10L, List.of(delivered, added), true);
@@ -63,7 +63,7 @@ class AlertDeliveryServiceTest {
             eq(10L), eq("original-batch"), eq(tokens.hash(added)), eq("휴대폰 · ••••6666"), eq("KAKAO_ALIMTALK"));
         verify(jdbc, never()).update(org.mockito.ArgumentMatchers.contains("INSERT INTO alert_delivery_result"),
             eq(10L), anyString(), eq(tokens.hash(delivered)), anyString(), anyString());
-        verify(jdbc).update(org.mockito.ArgumentMatchers.contains("AND status='FAILED'"), eq(10L), eq("original-batch"));
+        verify(jdbc).update(org.mockito.ArgumentMatchers.contains("AND status='FAILED'"), eq(10L), eq("original-batch"), eq("KAKAO_ALIMTALK"));
     }
 
     @Test
@@ -80,11 +80,11 @@ class AlertDeliveryServiceTest {
         when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1, 1, 1, 1, 0);
         AlertDeliveryService service = service(jdbc);
 
-        AlertDeliveryService.Batch batch = service.begin(10L, List.of("hook-a", "hook-b"), false);
+        AlertDeliveryService.Batch batch = service.begin(10L, List.of("ANDROID_PUSH:hook-a", "ANDROID_PUSH:hook-b"), false);
 
         assertTrue(batch != null);
-        assertTrue(service.claim(batch, "hook-a"));
-        assertFalse(service.claim(batch, "hook-a"));
+        assertTrue(service.claim(batch, "ANDROID_PUSH:hook-a"));
+        assertFalse(service.claim(batch, "ANDROID_PUSH:hook-a"));
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         verify(jdbc, times(5)).update(sql.capture(), any(Object[].class));
         assertTrue(sql.getAllValues().stream().filter(value -> value.contains("INSERT INTO alert_delivery_result")).count() == 2);

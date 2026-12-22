@@ -127,7 +127,7 @@ public class AlertRecipientService {
         List<String> candidates = activePhones(siteId, now);
         List<String> suppressed = jdbcTemplate.query("""
             SELECT r.destination FROM site_alert_recipient r
-              JOIN alert_event_acknowledgement a ON a.user_id=r.user_id AND a.event_id=? AND a.repeat_until>CURRENT_TIMESTAMP(6)
+              JOIN alert_event_acknowledgement a ON a.user_id=r.user_id AND a.event_id=?
              WHERE r.site_id=? AND r.channel=\'KAKAO_ALIMTALK\'
             """, (rs, row) -> rs.getString(1), eventId, siteId);
         return candidates.stream().filter(phone -> !suppressed.contains(phone)).toList();
@@ -155,6 +155,10 @@ public class AlertRecipientService {
         return List.copyOf(result);
     }
 
+    static boolean validPhone(String phone) {
+        return phone != null && phone.replaceAll("[-\\s]", "").matches("01[016789][0-9]{7,8}");
+    }
+
     public List<String> personalPhones(String siteId,long userId,Long eventId) {
         return jdbcTemplate.query("""
             SELECT DISTINCT u.phone FROM app_user u
@@ -162,8 +166,9 @@ public class AlertRecipientService {
             JOIN company_site cs ON cs.company_id=u.company_id AND cs.is_dashboard_visible=TRUE
             WHERE cs.site_id=? AND u.id=? AND u.status='ACTIVE'
               AND (u.role IN ('PLATFORM_ADMIN','SUPER_ADMIN','ADMIN') OR EXISTS(SELECT 1 FROM user_site us WHERE us.user_id=u.id AND us.site_id=cs.site_id))
-              AND NOT EXISTS(SELECT 1 FROM user_dashboard_hidden_site h WHERE h.user_id=u.id AND h.site_id=cs.site_id)
-              AND NOT EXISTS(SELECT 1 FROM alert_event_acknowledgement a WHERE a.user_id=u.id AND a.event_id=? AND a.repeat_until>CURRENT_TIMESTAMP(6))
+              AND NOT EXISTS(SELECT 1 FROM user_alert_channel c WHERE c.user_id=u.id AND c.channel='KAKAO_ALIMTALK' AND c.enabled=FALSE)
+              AND NOT EXISTS(SELECT 1 FROM user_alert_excluded_site h WHERE h.user_id=u.id AND h.site_id=CONVERT(cs.site_id USING utf8mb4) COLLATE utf8mb4_unicode_ci)
+              AND NOT EXISTS(SELECT 1 FROM alert_event_acknowledgement a WHERE a.user_id=u.id AND a.event_id=?)
             """,(rs,n)->rs.getString(1),siteId,userId,eventId==null?-1:eventId).stream()
             .filter(java.util.Objects::nonNull)
             .map(phone -> phone.replaceAll("[-\\s]", ""))

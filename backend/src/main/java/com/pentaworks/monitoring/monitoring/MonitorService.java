@@ -23,7 +23,8 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClientResponseException;
+import com.pentaworks.monitoring.alert.NotificationDispatcher;
+import com.pentaworks.monitoring.alert.KakaoChannel;
 
 @Service
 public class MonitorService {
@@ -31,9 +32,7 @@ public class MonitorService {
     private final DashboardService dashboardService;
     private final AlertService alertService;
     private final AlertEventService alertEvents;
-    private final AlertRecipientService recipients;
-    private final AlertDeliveryService deliveries;
-    private final BaroKakaoService kakao;
+    private final NotificationDispatcher dispatcher;
     private final com.pentaworks.monitoring.alert.PersonalAlertService personal;
     private final com.pentaworks.monitoring.alert.RollingAverageService averages;
 
@@ -41,13 +40,20 @@ public class MonitorService {
                           AlertEventService alertEvents, AlertRecipientService recipients,
                           AlertDeliveryService deliveries, BaroKakaoService kakao,
                           com.pentaworks.monitoring.alert.PersonalAlertService personal, com.pentaworks.monitoring.alert.RollingAverageService averages) {
+        this(dashboardService, alertService, alertEvents,
+            new NotificationDispatcher(alertEvents, deliveries, new KakaoChannel(recipients,kakao)),personal,averages);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public MonitorService(DashboardService dashboardService, AlertService alertService, AlertEventService alertEvents,
+                          NotificationDispatcher dispatcher, com.pentaworks.monitoring.alert.PersonalAlertService personal,
+                          com.pentaworks.monitoring.alert.RollingAverageService averages) {
+        this.dispatcher=dispatcher;
         this.personal=personal;this.averages=averages;
         this.dashboardService = dashboardService;
         this.alertService = alertService;
         this.alertEvents = alertEvents;
-        this.recipients = recipients;
-        this.deliveries = deliveries;
-        this.kakao = kakao;
+
     }
 
     private com.pentaworks.monitoring.alert.SiteOperatingHoursService operatingHours;
@@ -152,53 +158,7 @@ public class MonitorService {
                 alertEvents.markDelivery(eventIds, "SKIPPED", "알림 제외 시간", 0);
                 continue;
             }
-            List<String> phones = recipients.personalPhones(entry.getKey(), userId, null);
-            List<String> destinations = new ArrayList<>();
-            phones.forEach(phone -> destinations.add("KAKAO_ALIMTALK:" + phone));
-            if (destinations.isEmpty()) {
-                String reason = "내 계정의 휴대폰 번호와 병원 표시 설정을 확인해주세요. 숨긴 병원은 알림이 중지됩니다.";
-                if (manual) throw new BadRequestException(reason);
-                alertEvents.markDelivery(eventIds, "SKIPPED", reason, 0);
-                continue;
-            }
-            Map<Long, AlertDeliveryService.Batch> batches = new LinkedHashMap<>();
-            Map<Long, List<String>> eligible = new LinkedHashMap<>();
-            for (Transition alert : siteAlerts) {
-                List<String> eventPhones = recipients.personalPhones(entry.getKey(), userId, alert.eventId());
-                eligible.put(alert.eventId(), eventPhones);
-                if (eventPhones.isEmpty()) continue;
-                var batch = deliveries.begin(alert.eventId(), eventPhones.stream().map(phone -> "KAKAO_ALIMTALK:" + phone).toList(), manual);
-                if (batch != null) batches.put(alert.eventId(), batch);
-            }
-            if (manual && batches.size() != siteAlerts.size()) {
-                throw new BadRequestException("이미 처리 중이거나 현재 재시도할 수 없는 알림입니다.");
-            }
-            for (String phone : phones) {
-                String destination = "KAKAO_ALIMTALK:" + phone;
-                List<Transition> claimed = new ArrayList<>();
-                for (Transition alert : siteAlerts) {
-                    var batch = batches.get(alert.eventId());
-                    if (!eligible.getOrDefault(alert.eventId(), List.of()).contains(phone)) continue;
-                    if (batch != null && deliveries.claim(batch, destination)) claimed.add(alert);
-                }
-                if (claimed.isEmpty()) continue;
-                try {
-                    var displayed = alertEvents.notificationTransitions(userId, claimed);
-                    if (displayed == null || displayed.isEmpty()) displayed = claimed;
-                    String receipt = displayed.size() == 1 ? kakao.send(phone, displayed.get(0)) : kakao.sendBundle(phone, displayed);
-                    for (Transition alert : claimed) deliveries.accepted(batches.get(alert.eventId()), destination, receipt);
-                } catch (IllegalStateException error) {
-                    for (Transition alert : claimed) deliveries.complete(batches.get(alert.eventId()), destination, "FAILED", error.getMessage());
-                } catch (RestClientResponseException error) {
-                    for (Transition alert : claimed) deliveries.complete(batches.get(alert.eventId()), destination, "FAILED",
-                        "바로빌 접수 거부 (HTTP " + error.getStatusCode().value() + ")");
-                } catch (RuntimeException error) {
-                    for (Transition alert : claimed) deliveries.complete(batches.get(alert.eventId()), destination, "UNKNOWN",
-                        "바로빌 응답을 확인할 수 없습니다. 중복 발송 방지를 위해 도착 여부를 확인해주세요.");
-                    log.warn("Kakao delivery response unavailable for site {}", entry.getKey());
-                }
-            }
-            batches.values().forEach(deliveries::finish);
+            dispatcher.dispatch(entry.getKey(),userId,siteAlerts,manual);
         }
     }
 

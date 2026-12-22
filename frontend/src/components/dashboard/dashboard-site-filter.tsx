@@ -14,7 +14,7 @@ export default function DashboardSiteFilter({ rows, hiddenSites, disabled, onCha
   const matches = rows.filter(row => `${row.name ?? ""} ${row.siteDb}`.toLowerCase().includes(search.trim().toLowerCase()));
   return <AnimatedDetails className="dashboard-filter-section rounded-xl border border-slate-300 bg-slate-50 p-3 text-slate-800 dark:border-slate-600 dark:bg-background-dark-secondary dark:text-text-dark-primary">
     <summary className="cursor-pointer font-bold"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V4h16v17M2 21h20M10 21v-5h4v5M9 9h6m-3-3v6"/></svg>표시할 병원 <span>{rows.length - hiddenCount} / {rows.length}</span></summary>
-    <p className="filter-help">숨기면 이 병원의 알림도 중지됩니다. 다시 표시하면 기존 알림 설정으로 수신을 재개합니다. 검색·상태 필터는 알림에 영향을 주지 않습니다.</p>
+    <p className="filter-help">숨겨도 알림은 유지됩니다. 수신 병원은 알림 설정의 내 알림에서 변경하세요.</p>
     <input type="search" aria-label="표시할 병원 검색" placeholder="병원 검색" value={search} onChange={event => setSearch(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-900 placeholder:text-slate-500 dark:border-slate-500 dark:bg-background-dark-primary dark:text-text-dark-primary" />
     <fieldset disabled={disabled} className="mt-2 max-h-52 overflow-y-auto overscroll-contain disabled:opacity-60">
       <legend className="sr-only">내 대시보드에 표시할 병원</legend>

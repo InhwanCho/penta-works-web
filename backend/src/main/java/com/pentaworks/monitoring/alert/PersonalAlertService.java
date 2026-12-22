@@ -85,6 +85,38 @@ public class PersonalAlertService {
         return companyPolicies == null ? personal : companyPolicies.apply(actor,personal);
     }
 
+    public record DeliveryOptions(boolean kakao, boolean daily, List<String> excluded, boolean phoneReady) {}
+    public record DeliveryChange(Boolean kakao, Boolean daily, String siteId, Boolean excluded) {}
+
+    public DeliveryOptions deliveryOptions(CurrentUser actor) {
+        var allowed = users.allowedSiteIds(actor);
+        var excluded = jdbc.queryForList("SELECT site_id FROM user_alert_excluded_site WHERE user_id=?",
+            String.class, actor.id()).stream().filter(allowed::contains).toList();
+        return jdbc.queryForObject("""
+            SELECT COALESCE(c.enabled, TRUE), COALESCE(c.daily_reminder,FALSE), u.phone
+            FROM app_user u LEFT JOIN user_alert_channel c ON c.user_id=u.id AND c.channel='KAKAO_ALIMTALK'
+            WHERE u.id=?
+            """, (rs,n) -> new DeliveryOptions(rs.getBoolean(1), rs.getBoolean(2), excluded,
+                AlertRecipientService.validPhone(rs.getString(3))), actor.id());
+    }
+
+    @Transactional
+    public DeliveryOptions changeDelivery(CurrentUser actor, DeliveryChange change) {
+        if (change.siteId()!=null && change.excluded()!=null && change.daily()==null && change.kakao()==null) {
+            users.requireSiteAccess(actor, change.siteId());
+            jdbc.update(change.excluded() ? "INSERT IGNORE INTO user_alert_excluded_site(user_id,site_id) VALUES(?,?)"
+                : "DELETE FROM user_alert_excluded_site WHERE user_id=? AND site_id=?", actor.id(), change.siteId());
+        } else if (change.siteId()==null && change.excluded()==null && (change.kakao()!=null ^ change.daily()!=null)) {
+            jdbc.update("""
+                INSERT INTO user_alert_channel(user_id,channel,enabled,daily_reminder)
+                VALUES(?,'KAKAO_ALIMTALK',COALESCE(?,TRUE),COALESCE(?,FALSE))
+                ON DUPLICATE KEY UPDATE enabled=COALESCE(?,enabled), daily_reminder=COALESCE(?,daily_reminder)
+                """, actor.id(), change.kakao(),change.daily(),change.kakao(),change.daily());
+        } else throw new BadRequestException("변경할 수신 설정을 하나 선택해주세요.");
+        audit.record(actor,"ALERT_DELIVERY_PREFERENCE","USER",Long.toString(actor.id()),Map.of("change",change));
+        return deliveryOptions(actor);
+    }
+
     public record PreferenceChoice(String siteId, String name, NotificationPreferences preferences) {}
     public record PreferenceView(NotificationPreferences preferences, boolean needsSelection, List<PreferenceChoice> previousSettings) {}
 
@@ -272,7 +304,7 @@ public class PersonalAlertService {
         jdbc.query("""
             SELECT e.id,e.site_id,r.metric_key,e.event_type,e.message,e.occurred_at,a.acknowledged_at
             FROM alert_event e JOIN alert_rule r ON r.id=e.rule_id
-            LEFT JOIN alert_event_acknowledgement a ON a.event_id=e.id AND a.user_id=? AND a.repeat_until>CURRENT_TIMESTAMP(6)
+            LEFT JOIN alert_event_acknowledgement a ON a.event_id=e.id AND a.user_id=?
             WHERE r.user_id=? AND e.recovered_at IS NULL AND e.event_type IN ('LOW','HIGH','NO_DATA','METRIC_MISSING')
             ORDER BY e.occurred_at DESC,e.id DESC
             """,(org.springframework.jdbc.core.RowCallbackHandler) rs->bySite.computeIfAbsent(rs.getString(2),ignored->new ArrayList<>()).add(new com.pentaworks.monitoring.dashboard.DashboardResponse.AlertIssue(rs.getLong(1),rs.getString(3),rs.getString(4),rs.getString(5),rs.getTimestamp(6).toInstant().toString(),rs.getTimestamp(7)!=null)),actor.id(),actor.id());

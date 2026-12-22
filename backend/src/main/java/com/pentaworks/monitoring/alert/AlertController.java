@@ -62,6 +62,17 @@ public class AlertController {
     }
     public record CoolingType(boolean airCooled) {}
 
+    @GetMapping("/delivery-options")
+    public PersonalAlertService.DeliveryOptions options(Authentication auth) {
+        return personal.deliveryOptions(currentUsers.require(auth));
+    }
+
+    @PatchMapping("/delivery-options")
+    public PersonalAlertService.DeliveryOptions saveOptions(Authentication auth,
+            @RequestBody PersonalAlertService.DeliveryChange change) {
+        return personal.changeDelivery(currentUsers.require(auth), change);
+    }
+
     @GetMapping("/notification-preferences")
     public PersonalAlertService.PreferenceView notificationPreferences(Authentication authentication) {
         return personal.notificationPreferences(currentUsers.require(authentication));

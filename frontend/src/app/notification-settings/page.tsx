@@ -1,2 +1,5 @@
-import NotificationPreferencesPage from "@/components/baselines/notification-preferences";
-export default function Page() { return <NotificationPreferencesPage />; }
+import { redirect } from "next/navigation";
+
+export default function Page() {
+  redirect("/baselines?view=personal");
+}

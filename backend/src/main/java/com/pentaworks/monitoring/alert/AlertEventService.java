@@ -66,12 +66,6 @@ public class AlertEventService {
                 ON DUPLICATE KEY UPDATE until_at=VALUES(until_at)
                 """,Timestamp.from(until),eventId);
         }
-        jdbcTemplate.update("""
-            UPDATE alert_event_acknowledgement a
-            JOIN alert_event e ON e.id=a.event_id
-            JOIN alert_event chosen ON chosen.rule_id=e.rule_id AND chosen.event_type=e.event_type
-            SET a.repeat_until=? WHERE chosen.id=? AND a.user_id=?
-            """, Timestamp.from(until == null ? Instant.now() : until), eventId, actor.id());
         audit.record(actor,"ALERT_SNOOZE_UPDATED","ALERT_EVENT",Long.toString(eventId),Map.of("until",until==null?"RESUMED":until.toString()));
     }
 
@@ -152,7 +146,7 @@ public class AlertEventService {
               FROM alert_event e
               JOIN alert_rule r ON r.id=e.rule_id
               LEFT JOIN site s ON s.site=e.site_id
-              LEFT JOIN alert_event_acknowledgement ack ON ack.event_id=e.id AND ack.user_id=? AND (e.recovered_at IS NOT NULL OR ack.repeat_until>CURRENT_TIMESTAMP(6))
+              LEFT JOIN alert_event_acknowledgement ack ON ack.event_id=e.id AND ack.user_id=?
              WHERE e.event_type<>'RECOVERY' AND e.site_id IN (%s) AND r.user_id=?
                %s
              ORDER BY e.occurred_at DESC,e.id DESC LIMIT ? OFFSET ?
@@ -209,7 +203,7 @@ public class AlertEventService {
                    COUNT(CASE WHEN 1=1 %s THEN 1 END)
             FROM alert_event e JOIN alert_rule r ON r.id=e.rule_id
             LEFT JOIN site s ON s.site=e.site_id
-            LEFT JOIN alert_event_acknowledgement ack ON ack.event_id=e.id AND ack.user_id=? AND (e.recovered_at IS NOT NULL OR ack.repeat_until>CURRENT_TIMESTAMP(6))
+            LEFT JOIN alert_event_acknowledgement ack ON ack.event_id=e.id AND ack.user_id=?
             WHERE e.event_type<>'RECOVERY' AND e.site_id IN (%s) AND r.user_id=? %s
             """.formatted(state,placeholders,where), (rs,n)->Map.of("all",rs.getLong(1),"open",rs.getLong(2),
                 "unacknowledged",rs.getLong(3),"filtered",rs.getLong(4)),args.toArray()));
@@ -422,7 +416,15 @@ public class AlertEventService {
             eventId = insertEvent(ruleId,site.siteid(),signal.type(),signal.value(),message,Instant.now(),null);
         } else {
             jdbcTemplate.update("UPDATE alert_event SET measured_value=?,threshold_max=?,message=? WHERE id=?",signal.value(),signal.limit(),message,open.id());
-            if (!repeatDue(open,0)) return null;
+            if (!repeatDue(open,0)) {
+                if (!"SENT".equals(open.deliveryStatus()) || !repeatDue(open,1440)
+                    || !Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                        SELECT EXISTS (SELECT 1 FROM user_alert_channel c
+                          WHERE c.user_id=? AND c.channel='KAKAO_ALIMTALK' AND c.enabled AND c.daily_reminder
+                          AND NOT EXISTS (SELECT 1 FROM alert_event_acknowledgement a WHERE a.user_id=c.user_id AND a.event_id=?)
+                          AND NOT EXISTS (SELECT 1 FROM user_alert_excluded_site x WHERE x.user_id=c.user_id AND x.site_id=?))
+                        """, Boolean.class,userId,open.id(),site.siteid()))) return null;
+            }
             eventId = open.id();
         }
         return new Transition(eventId,site.siteid(),site.name(),signal.key(),signal.label(),signal.unit(),signal.type(),signal.value(),null,signal.limit(),message);
@@ -448,8 +450,8 @@ public class AlertEventService {
                        delivery_batch_id=NULL,delivery_started_at=NULL,
                        last_notified_at=CASE WHEN ?='SKIPPED' THEN last_notified_at ELSE CURRENT_TIMESTAMP(6) END,
                        notification_count=notification_count+CASE WHEN ?='SKIPPED' THEN 0 ELSE 1 END
-                 WHERE id=? AND delivery_status NOT IN ('SENDING','UNKNOWN')
-                """, status, error, snapshot, status, status, eventId);
+                 WHERE id=? AND delivery_status NOT IN ('SENDING','UNKNOWN') AND (last_notified_at IS NULL OR ?<>'SKIPPED')
+                """, status, error, snapshot, status, status, eventId,status);
         }
     }
 
@@ -461,10 +463,9 @@ public class AlertEventService {
         if (siteId == null) throw new NotFoundException("알림 이력을 찾을 수 없습니다.");
         currentUsers.requireSiteAccess(actor, siteId);
         jdbcTemplate.update("""
-            INSERT INTO alert_event_acknowledgement (user_id,event_id,repeat_until) VALUES (?,?,DATE_ADD(CURRENT_TIMESTAMP(6), INTERVAL 24 HOUR))
+            INSERT INTO alert_event_acknowledgement (user_id,event_id,repeat_until) VALUES (?,?,NULL)
             ON DUPLICATE KEY UPDATE acknowledged_at=CURRENT_TIMESTAMP(6),repeat_until=VALUES(repeat_until)
             """, actor.id(), eventId);
-        snooze(actor, eventId, Instant.now().plus(Duration.ofHours(24)));
         audit.record(actor, "ALERT_ACKNOWLEDGED", "ALERT_EVENT", Long.toString(eventId),
             java.util.Map.of("siteId", siteId));
         return events(Set.of(siteId), 1, actor.id(), eventId).stream()

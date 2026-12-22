@@ -21,23 +21,36 @@ public class AlertDeliveryService {
 
     @Transactional
     public Batch begin(long eventId, List<String> destinations, boolean retry) {
+        if (destinations.isEmpty()) return null;
+        var channel = NotificationChannel.Kind.valueOf(destinations.get(0).split(":",2)[0]);
+        if (destinations.stream().anyMatch(key -> !key.startsWith(channel.name()+":")))
+            throw new IllegalArgumentException("Mixed delivery channels");
         Event event = jdbc.query("SELECT delivery_status,delivery_batch_id,last_notified_at FROM alert_event WHERE id=? AND recovered_at IS NULL AND NOT EXISTS (SELECT 1 FROM alert_snooze z WHERE z.rule_id=alert_event.rule_id AND z.event_type=alert_event.event_type AND z.until_at>CURRENT_TIMESTAMP(6)) FOR UPDATE",
             rs -> rs.next() ? new Event(rs.getString(1), rs.getString(2), rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant()) : null, eventId);
         if (event == null || "SENDING".equals(event.status()) || "UNKNOWN".equals(event.status())) return null;
-        if (!retry && event.lastNotifiedAt() != null) return null;
+        if (!retry && event.lastNotifiedAt() != null) {
+            // The same event lock serializes reminder workers. Never replay an uncertain delivery.
+            if (!"SENT".equals(event.status()) || !Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM alert_event e JOIN alert_rule r ON r.id=e.rule_id
+                    JOIN user_alert_channel c ON c.user_id=r.user_id AND c.channel=?
+                    WHERE e.id=? AND c.enabled AND c.daily_reminder
+                    AND e.last_notified_at <= CURRENT_TIMESTAMP(6) - INTERVAL 1 DAY
+                    AND NOT EXISTS(SELECT 1 FROM alert_event_acknowledgement a WHERE a.user_id=r.user_id AND a.event_id=e.id))
+                """,Boolean.class,channel.name(),eventId))) return null;
+        }
         if (retry && !List.of("FAILED", "PARTIAL", "SKIPPED").contains(event.status())) return null;
         List<String> priorKeys = retry && event.batchId() != null ? jdbc.query("""
             SELECT recipient_key FROM alert_delivery_result
-             WHERE event_id=? AND batch_id=? AND channel='KAKAO_ALIMTALK'
-            """, (rs, row) -> rs.getString(1), eventId, event.batchId()) : null;
+             WHERE event_id=? AND batch_id=? AND channel=?
+            """, (rs, row) -> rs.getString(1), eventId, event.batchId(),channel.name()) : null;
         boolean reuse = priorKeys != null && !priorKeys.isEmpty();
         String batchId = reuse ? event.batchId() : UUID.randomUUID().toString();
         if (reuse) {
             // Successful destinations stay SENT; only known failures are eligible again.
             jdbc.update("""
                 UPDATE alert_delivery_result SET status='PENDING',error_message=NULL
-                 WHERE event_id=? AND batch_id=? AND channel='KAKAO_ALIMTALK' AND status='FAILED'
-                """, eventId, batchId);
+                 WHERE event_id=? AND batch_id=? AND channel=? AND status='FAILED'
+                """, eventId, batchId,channel.name());
         }
         Set<String> existingKeys = reuse ? Set.copyOf(priorKeys) : Set.of();
         for (int i = 0; i < destinations.size(); i++) {
@@ -47,7 +60,7 @@ public class AlertDeliveryService {
                     (event_id,batch_id,recipient_key,recipient_label,channel,status)
                 VALUES (?,?,?,?,?,'PENDING')
                 """, eventId, batchId, tokens.hash(destinations.get(i)),
-                "휴대폰 · " + maskedDestination(destinations.get(i)), "KAKAO_ALIMTALK");
+                channel==NotificationChannel.Kind.KAKAO_ALIMTALK ? "휴대폰 · " + maskedDestination(destinations.get(i)) : "등록 기기 " + (i+1), channel.name());
         }
         jdbc.update("""
             UPDATE alert_event SET delivery_status='SENDING',delivery_error=NULL,
@@ -88,7 +101,7 @@ public class AlertDeliveryService {
     public List<ProviderReceipt> pendingProviderReceipts() {
         return jdbc.query("""
             SELECT id,provider_receipt FROM alert_delivery_result
-             WHERE provider_receipt IS NOT NULL AND provider_final_at IS NULL
+             WHERE channel='KAKAO_ALIMTALK' AND provider_receipt IS NOT NULL AND provider_final_at IS NULL
                AND started_at>CURRENT_TIMESTAMP(6)-INTERVAL 2 DAY
                AND (provider_checked_at IS NULL OR provider_checked_at<CURRENT_TIMESTAMP(6)-INTERVAL 1 MINUTE)
              ORDER BY provider_checked_at ASC LIMIT 50
@@ -123,8 +136,9 @@ public class AlertDeliveryService {
     }
 
     private void summarize(Batch batch, boolean attempted) {
-        List<String> states = jdbc.query("SELECT status FROM alert_delivery_result WHERE event_id=? AND batch_id=?",
-            (rs, row) -> rs.getString(1), batch.eventId(), batch.id());
+        var channels = new java.util.HashSet<String>();
+        List<String> states = jdbc.query("SELECT status, channel FROM alert_delivery_result WHERE event_id=? AND batch_id=?",
+            (rs, row) -> { channels.add(rs.getString(2)); return rs.getString(1); }, batch.eventId(), batch.id());
         long sent = states.stream().filter("SENT"::equals).count();
         String status = states.contains("UNKNOWN") ? "UNKNOWN" : sent == states.size() && sent > 0 ? "SENT"
             : sent > 0 ? "PARTIAL" : "FAILED";
@@ -137,7 +151,7 @@ public class AlertDeliveryService {
                 notification_count=notification_count+?,recipient_snapshot=?
              WHERE id=? AND delivery_batch_id=? AND delivery_status IN ('SENDING','UNKNOWN')
             """, status, error, attempted, attempted ? 1 : 0,
-            "{\"channel\":\"KAKAO_ALIMTALK\",\"count\":" + states.size() + ",\"sent\":" + sent + "}",
+            "{\"channel\":\"" + String.join(",",channels) + "\",\"count\":" + states.size() + ",\"sent\":" + sent + "}",
             batch.eventId(), batch.id());
     }
 
@@ -163,9 +177,9 @@ public class AlertDeliveryService {
         return jdbc.query("""
             SELECT d.id,d.recipient_label,d.channel,d.status,d.attempt_count,d.error_message,d.started_at,d.finished_at,
                    d.provider_send_status,d.provider_result_code,d.provider_result_message,d.sms_send_state,d.provider_checked_at,
-                   d.batch_id=e.delivery_batch_id AS current_batch
+                   d.batch_id=BINARY e.delivery_batch_id AS current_batch
               FROM alert_delivery_result d JOIN alert_event e ON e.id=d.event_id
-             WHERE d.event_id=? AND d.channel='KAKAO_ALIMTALK' ORDER BY d.id DESC LIMIT 100
+             WHERE d.event_id=? ORDER BY d.id DESC LIMIT 100
             """, (rs, row) -> new Result(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
                 rs.getInt(5), rs.getString(6), rs.getTimestamp(7) == null ? null : rs.getTimestamp(7).toInstant(),
                 rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(),
@@ -178,14 +192,14 @@ public class AlertDeliveryService {
     @Transactional
     public void recoverInterruptedDeliveries() {
         jdbc.update("""
-            UPDATE alert_delivery_result d JOIN alert_event e ON e.id=d.event_id AND e.delivery_batch_id=d.batch_id
+            UPDATE alert_delivery_result d JOIN alert_event e ON e.id=d.event_id AND d.batch_id=BINARY e.delivery_batch_id
                SET d.status='FAILED',d.error_message='발송을 시작하기 전에 서버 처리가 중단되었습니다.',
                    d.finished_at=CURRENT_TIMESTAMP(6)
              WHERE e.delivery_status='SENDING' AND e.delivery_started_at<CURRENT_TIMESTAMP(6)-INTERVAL 5 MINUTE
                AND d.status='PENDING'
             """);
         jdbc.update("""
-            UPDATE alert_delivery_result d JOIN alert_event e ON e.id=d.event_id AND e.delivery_batch_id=d.batch_id
+            UPDATE alert_delivery_result d JOIN alert_event e ON e.id=d.event_id AND d.batch_id=BINARY e.delivery_batch_id
                SET d.status='UNKNOWN',d.error_message='처리 중 서버 연결이 종료되어 결과를 확인할 수 없습니다.',
                    d.finished_at=CURRENT_TIMESTAMP(6)
              WHERE e.delivery_status='SENDING' AND e.delivery_started_at<CURRENT_TIMESTAMP(6)-INTERVAL 5 MINUTE
@@ -195,11 +209,11 @@ public class AlertDeliveryService {
             UPDATE alert_event e SET
                 e.delivery_status=CASE WHEN EXISTS (
                     SELECT 1 FROM alert_delivery_result d
-                     WHERE d.event_id=e.id AND d.batch_id=e.delivery_batch_id AND d.status='UNKNOWN'
+                     WHERE d.event_id=e.id AND d.batch_id=BINARY e.delivery_batch_id AND d.status='UNKNOWN'
                 ) THEN 'UNKNOWN' ELSE 'FAILED' END,
                 e.delivery_error=CASE WHEN EXISTS (
                     SELECT 1 FROM alert_delivery_result d
-                     WHERE d.event_id=e.id AND d.batch_id=e.delivery_batch_id AND d.status='UNKNOWN'
+                     WHERE d.event_id=e.id AND d.batch_id=BINARY e.delivery_batch_id AND d.status='UNKNOWN'
                 ) THEN '전송이 중단되었습니다. 수신 여부를 확인해주세요.'
                   ELSE '발송 전에 서버 처리가 중단되었습니다. 다시 시도해주세요.' END
              WHERE delivery_status='SENDING' AND delivery_started_at<CURRENT_TIMESTAMP(6)-INTERVAL 5 MINUTE

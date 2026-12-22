@@ -35,15 +35,23 @@ class PersonalAlertDatabaseTest {
         jdbc=new JdbcTemplate(ds);
         transaction=new org.springframework.transaction.support.TransactionTemplate(new org.springframework.jdbc.datasource.DataSourceTransactionManager(ds));
         jdbc.execute("SET FOREIGN_KEY_CHECKS=0");
-        for(String table:List.of("user_notification_preferences","user_dashboard_hidden_site","mrtb","alert_pattern_share","user_site_alert_settings","alert_event_acknowledgement","alert_pending_state","alert_event","alert_rule","site_alert_recipient","user_site","company_site","site","app_user","company"))jdbc.execute("DROP TABLE IF EXISTS "+table);
+        for(String table:List.of("user_alert_excluded_site","user_alert_channel","alert_delivery_result","site_cooling_config","alert_snooze","user_notification_preferences","user_dashboard_hidden_site","mrtb","alert_pattern_share","user_site_alert_settings","alert_event_acknowledgement","alert_pending_state","alert_event","alert_rule","site_alert_recipient","user_site","company_site","site","app_user","company"))jdbc.execute("DROP TABLE IF EXISTS "+table);
         jdbc.execute("SET FOREIGN_KEY_CHECKS=1");
         try(var connection=ds.getConnection()) {
             ScriptUtils.executeSqlScript(connection,new ClassPathResource("personal-alert-test-schema.sql"));
             ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V30__personal_alert_patterns.sql"));
             ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V35__user_notification_preferences.sql"));
+            ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V36__site_cooling_type.sql"));
+            ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V42__alert_snooze.sql"));
+            ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V54__acknowledgement_pause_expiry.sql"));
         }
+        var keys=List.of("recosi","coldtp","recoru","hepres","heleve","actemp","achumi","gctemp","gcflow","cctemp","ccflow");
+        jdbc.execute("CREATE TABLE mrtb (`index` BIGINT PRIMARY KEY,siteid VARCHAR(20),date DATETIME,"+keys.stream().map(k->k+"_value VARCHAR(50)").collect(java.util.stream.Collectors.joining(","))+")");
         jdbc.execute("ALTER TABLE app_user ADD COLUMN phone VARCHAR(30)");
         jdbc.execute("CREATE TABLE user_dashboard_hidden_site(user_id BIGINT UNSIGNED,site_id VARCHAR(32),PRIMARY KEY(user_id,site_id))");
+        try(var connection=ds.getConnection()) {
+            ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V71__delivery_preferences.sql"));
+        }
         jdbc.update("UPDATE app_user SET phone=CASE id WHEN 1 THEN '01011112222' WHEN 2 THEN '01033334444' ELSE '01055556666' END");
         var users=new CurrentUserService(jdbc);
         var audit=mock(AuditService.class);
@@ -94,9 +102,13 @@ class PersonalAlertDatabaseTest {
         jdbc.update("UPDATE app_user SET phone='010-9999-8888' WHERE id=1");
         assertEquals(List.of("01099998888"),recipients.personalPhones("001",1,null));
         jdbc.update("INSERT INTO user_dashboard_hidden_site VALUES(1,'001')");
+        assertEquals(List.of("01099998888"),recipients.personalPhones("001",1,null));
+        personal.changeDelivery(a,new PersonalAlertService.DeliveryChange(null,null,"001",true));
         assertTrue(recipients.personalPhones("001",1,null).isEmpty());
         assertEquals(List.of("01033334444"),recipients.personalPhones("001",2,null));
         jdbc.update("DELETE FROM user_dashboard_hidden_site WHERE user_id=1");
+        assertTrue(recipients.personalPhones("001",1,null).isEmpty());
+        personal.changeDelivery(a,new PersonalAlertService.DeliveryChange(null,null,"001",false));
         assertEquals(List.of("01099998888"),recipients.personalPhones("001",1,null));
         jdbc.update("DELETE FROM user_site WHERE user_id=1");
         assertTrue(recipients.personalPhones("001",1,null).isEmpty());
@@ -120,9 +132,15 @@ class PersonalAlertDatabaseTest {
     private SiteAlertSettings save(CurrentUser actor,double max,LocalTime start,LocalTime end) {
         return personal.save(actor,"001",new AlertController.UpdateAlertThresholdsRequest(List.of(new AlertController.ThresholdUpdateRequest("hepres",0.5,max,true,false,40.0)),20,false,true,0,30,start,end,true,List.of(LocalDate.of(2026,12,25)),false,10,2));
     }
+    private void seedConsecutiveHighPressureReadings() {
+        jdbc.update("""
+            INSERT INTO mrtb (`index`,siteid,date,hepres_value) VALUES
+            (1,'001','2026-10-07 02:40:00','3.0'),
+            (2,'001','2026-10-07 02:50:00','3.0')
+            """);
+    }
+
     @Test void recentMetricQueryReadsLatestRealRowsAndNormalizesMissingValues() {
-        var keys=List.of("recosi","coldtp","recoru","hepres","heleve","actemp","achumi","gctemp","gcflow","cctemp","ccflow");
-        jdbc.execute("CREATE TABLE mrtb (`index` BIGINT PRIMARY KEY,siteid VARCHAR(20),date DATETIME,"+keys.stream().map(k->k+"_value VARCHAR(50)").collect(java.util.stream.Collectors.joining(","))+")");
         jdbc.update("INSERT INTO mrtb (`index`,siteid,date,hepres_value,heleve_value) VALUES(1,'001','2026-10-07 02:40:00','1.2','80'),(2,'001','2026-10-07 02:50:00','0.001','80'),(3,'001','2026-10-07 03:00:00',NULL,'80'),(4,'002','2026-10-07 03:00:00','3','90')");
         var samples=new com.pentaworks.monitoring.dashboard.DashboardService(jdbc,mock(RollingAverageService.class)).recentMetricSamples("001",3);
         assertEquals(3,samples.size());assertNull(samples.get(0).metrics().get("hepres"));assertNull(samples.get(1).metrics().get("hepres"));
@@ -151,6 +169,7 @@ class PersonalAlertDatabaseTest {
         });
     }
     @Test void mysqlMigrationAndPersonalEventsAreIsolatedForEngineersAndAdministrators() {
+        seedConsecutiveHighPressureReadings();
         transaction.executeWithoutResult(status->{
         var first=save(a,4.0,null,null);
         var second=personal.settings(b,"001");
@@ -165,10 +184,13 @@ class PersonalAlertDatabaseTest {
         assertEquals(List.of("01033334444"),recipients.personalPhones("001",b.id(),event.eventId()));
         assertNotNull(events.acknowledge(b,event.eventId()).acknowledgedAt());
         assertEquals(List.of(),recipients.personalPhones("001",b.id(),event.eventId()));
+        assertFalse(events.isSnoozed(event.eventId()));
+        assertFalse(recipients.personalPhones("001",b.id(),null).isEmpty());
         assertEquals(4.0,personal.settings(a,"001").thresholds().get(0).max());
         });
     }
     @Test void historyKeepsOwnEventsWithoutRecipientsAndExcludesOtherOwners() {
+        seedConsecutiveHighPressureReadings();
         transaction.executeWithoutResult(status->{
             var first=personal.settings(a,"001");
             var second=personal.settings(b,"001");
@@ -214,6 +236,7 @@ class PersonalAlertDatabaseTest {
     }
 
     @Test void changingQuietHoursKeepsIncidentWhileDisablingPersonalAlertClosesOnlyThatOwner() {
+        seedConsecutiveHighPressureReadings();
         transaction.executeWithoutResult(status->{
         var first=personal.settings(a,"001");var second=personal.settings(b,"001");
         var ea=events.evaluate(a.id(),first,first.thresholds().get(0),3.0);
@@ -224,6 +247,69 @@ class PersonalAlertDatabaseTest {
         assertNotNull(events.events(Set.of("001"),500,a.id()).get(0).recoveredAt());
         assertNull(events.events(Set.of("001"),500,b.id()).get(0).recoveredAt());
         assertNull(events.events(Set.of("001"),500,a.id()).get(0).acknowledgedAt());
+        });
+    }
+
+    @Test void channelSettingsAreOptInAndIsolated() {
+        assertTrue(personal.deliveryOptions(a).kakao());
+        assertFalse(personal.deliveryOptions(a).daily());
+        personal.changeDelivery(a,new PersonalAlertService.DeliveryChange(false,null,null,null));
+        assertTrue(recipients.personalPhones("001",1,null).isEmpty());
+        assertFalse(recipients.personalPhones("001",2,null).isEmpty());
+        var changed=personal.changeDelivery(a,new PersonalAlertService.DeliveryChange(null,true,null,null));
+        assertFalse(changed.kakao());
+        assertTrue(changed.daily());
+        assertFalse(personal.deliveryOptions(b).daily());
+    }
+
+    @Test void dailyRemindersRequireOptInAndANewIncidentRearmsAfterAcknowledgement() throws Exception {
+        var script=new ClassPathResource("db/migration/V16__alert_delivery_results.sql").getContentAsString(StandardCharsets.UTF_8);
+        jdbc.execute(script.substring(script.indexOf("CREATE TABLE alert_delivery_result")));
+        try(var connection=jdbc.getDataSource().getConnection()) {
+            ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V18__baro_delivery_receipts.sql"));
+        }
+        var delivery=new AlertDeliveryService(jdbc,new com.pentaworks.monitoring.auth.SecureTokens(),mock(AuditService.class));
+        var signal=new CompanyAlertEvaluation.Signal("hepres","압력","HIGH","psi",4.0,3.3,true,false);
+        var target="KAKAO_ALIMTALK:01011112222";
+        transaction.executeWithoutResult(tx -> {
+            var first=events.evaluateCompanyIncident(a.id(),base,signal);
+            var id=first.eventId();
+            var batch=delivery.begin(id,List.of(target),false);
+            assertTrue(delivery.claim(batch,target));
+            assertFalse(delivery.claim(batch,target));
+            delivery.accepted(batch,target,"test");
+            delivery.finish(batch);
+            jdbc.update("UPDATE alert_event SET last_notified_at=CURRENT_TIMESTAMP(6)-INTERVAL 25 HOUR WHERE id=?",id);
+            assertNull(events.evaluateCompanyIncident(a.id(),base,signal));
+            assertNull(delivery.begin(id,List.of(target),false));
+            personal.changeDelivery(a,new PersonalAlertService.DeliveryChange(null,true,null,null));
+            assertNotNull(events.evaluateCompanyIncident(a.id(),base,signal));
+            var reminder=delivery.begin(id,List.of(target),false);
+            assertTrue(delivery.claim(reminder,target));
+            delivery.accepted(reminder,target,"test2");
+            delivery.finish(reminder);
+            assertNull(delivery.begin(id,List.of(target),false));
+            assertEquals(2,delivery.results(id).size());
+            events.acknowledge(a,id);
+            jdbc.update("UPDATE alert_event SET last_notified_at=CURRENT_TIMESTAMP(6)-INTERVAL 25 HOUR WHERE id=?",id);
+            assertNull(events.evaluateCompanyIncident(a.id(),base,signal));
+            events.evaluateCompanyIncident(a.id(),base,new CompanyAlertEvaluation.Signal("hepres","압력","HIGH","psi",2.0,3.3,false,true));
+            var next=events.evaluateCompanyIncident(a.id(),base,signal);
+            assertNotEquals(id,next.eventId());
+            assertFalse(events.isSnoozed(next.eventId()));
+            assertFalse(recipients.personalPhones("001",a.id(),next.eventId()).isEmpty());
+            var push = new NotificationChannel() {
+                public Kind kind(){return Kind.ANDROID_PUSH;}
+                public List<String> targets(String siteId,long userId,Long eventId){return List.of("device-1","device-2");}
+                public String send(String target,List<AlertEventService.Transition> messages){return "test-push";}
+            };
+            var dispatch=new NotificationDispatcher(events,delivery,push);
+            dispatch.dispatch("001",a.id(),List.of(next),false);
+            dispatch.dispatch("001",a.id(),List.of(next),false);
+            assertEquals(2,delivery.results(next.eventId()).size());
+            assertTrue(delivery.results(next.eventId()).stream().allMatch(r ->
+                "ANDROID_PUSH".equals(r.channel()) && "SENT".equals(r.status()) && !r.recipientLabel().contains("device-")));
+            assertTrue(delivery.pendingProviderReceipts().stream().noneMatch(r -> "test-push".equals(r.value())));
         });
     }
 }

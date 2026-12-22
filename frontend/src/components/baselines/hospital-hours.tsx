@@ -132,7 +132,7 @@ export default function HospitalHours({
         ? groups[0]
         : groups[2];
   }
-  const active = mobile ? "전체" : filter;
+  const active = mobile && personal ? "전체" : filter;
   const results =
     active === "전체" ? matches : matches.filter((s) => group(s) === active);
   function row(s: SiteAlertSettings) {
@@ -143,13 +143,13 @@ export default function HospitalHours({
     const status = !s.dashboardVisible
       ? "회사에서 숨김"
       : personal && !visible
-        ? "내 알림 중지"
+        ? "내 화면에서 숨김"
         : !enabled
           ? personal
             ? "회사 알림 꺼짐"
             : "알림 꺼짐"
           : personal
-            ? "내 알림 수신 가능"
+            ? "표시 중"
             : "알림 켜짐";
     const badge = (
       <span
@@ -183,6 +183,14 @@ export default function HospitalHours({
         {times}
       </span>
     );
+    if (mobile && !personal) {
+      const category = group(s);
+      return <button key={s.siteid} className="hours-row hub-hospital" aria-haspopup="dialog" onClick={()=>choose(s.siteid)}>
+        <span><b>{name}</b><small>{category===groups[0]?times:"수집 간격 "+s.collectionIntervalMinutes+"분"}</small></span>
+        <span className={"hub-flag type-"+groups.indexOf(category)}>{!s.dashboardVisible?"회사 숨김":category===groups[2]?"24시간":category}</span>
+        <Chevron />
+      </button>;
+    }
     if (personal)
       return (
         <div
@@ -243,13 +251,13 @@ export default function HospitalHours({
     <section className="hours-directory">
       <p className="hours-guide">
         {personal
-          ? "숨기면 내 모니터링 목록에서 사라지고 내 알림 수신도 중지됩니다."
+          ? "병원 표시는 내 모니터링 화면에만 적용됩니다."
           : "감시 시간을 변경하면 모든 담당자에게 적용됩니다."}
       </p>
       <div className="hours-tools">
-        {!mobile && (
+        {(!mobile || !personal) && (
           <div className="hours-filters">
-            {["전체", ...groups].map((v) => {
+            {(mobile ? ["전체",groups[0],groups[2],groups[1]] : ["전체", ...groups]).map((v) => {
               const count =
                 v === "전체"
                   ? matches.length
@@ -261,7 +269,7 @@ export default function HospitalHours({
                   aria-pressed={active === v}
                   onClick={() => setFilter(v)}
                 >
-                  {v === "내가 숨긴 병원" ? "숨김" : v}　{count}
+                  {mobile && v==="24시간 감시" ? "24시간" : v === "내가 숨긴 병원" ? "숨김" : v} <span>{count}</span>
                 </button>
               );
             })}
@@ -285,14 +293,14 @@ export default function HospitalHours({
           className="sr-only"
         >
           {entries.find((s) => s.siteid === update.variables.id)?.name}{" "}
-          {update.variables.hide ? "숨김 · 내 알림 중지" : "표시 중"}
+          {update.variables.hide ? "숨김 · 내 화면에서 숨김" : "표시 중"}
         </span>
       )}
       {!results.length ? (
         <p className="hours-card p-6">해당 병원이 없습니다.</p>
       ) : (
         <div className="hours-rows">
-          {mobile
+          {mobile && personal
             ? groups.map((title) => {
                 const items = results.filter((s) => group(s) === title);
                 return items.length ? (

@@ -26,7 +26,7 @@ const muted = "text-sm leading-6 text-(--work-muted)";
 
 export function NotificationSettingsLink({compact=false}:{compact?:boolean}) {
   return (
-    <Link href="/notification-settings?from=baselines" className="alert-notification-link work-secondary">
+    <Link href="/baselines?view=personal" className="alert-notification-link work-secondary">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
@@ -57,7 +57,8 @@ function SettingsSection({ title, summary, children, open }: {
   );
 }
 
-function AlertCriterion({ inline, title, summary, description, warning, kakao, note, editor }: {
+function AlertCriterion({ focused, inline, title, summary, description, warning, kakao, note, editor }: {
+  focused?: boolean;
   inline?: boolean;
   title: string;
   summary: string;
@@ -67,6 +68,14 @@ function AlertCriterion({ inline, title, summary, description, warning, kakao, n
   note?: ReactNode;
   editor?: ReactNode;
 }) {
+  if (focused) return <section className="hub-criterion">
+    <h2>{title}</h2>
+    <p>회사 공통 · 모든 담당자에게 적용됩니다.</p>
+    {editor}
+    <div className="hub-note">{kakao ? <>현재 발송 기준 · {kakao}</> : "카카오톡 발송 없이 화면에만 표시합니다."}</div>
+    {warning && <AnimatedDetails><summary>화면 주의 기준 보기</summary>{warning}</AnimatedDetails>}
+    {note}
+  </section>;
   return (
     <SettingsSection title={title} summary={summary} open={inline || undefined}>
       {description && <p className={muted}>{description}</p>}
@@ -113,10 +122,10 @@ export const companyAlertPolicyQuery = {
   staleTime: 30_000,
 };
 
-export default function CompanyAlertSettings({ siteId, metricKey, siteIds, criteriaOnly=false, inline = false }: { criteriaOnly?:boolean; inline?: boolean; siteId?: string; metricKey?: string; siteIds?: string[] }) {
+export default function CompanyAlertSettings({ section, onDone, siteId, metricKey, siteIds, criteriaOnly=false, inline = false }: { section?:string; onDone?:()=>void; criteriaOnly?:boolean; inline?: boolean; siteId?: string; metricKey?: string; siteIds?: string[] }) {
   const client = useQueryClient();
   const query = useQuery(companyAlertPolicyQuery);
-  const [editor, setEditor] = useState<{section: string; revision: number; policy: Policy} | null>(null);
+  const [editor, setEditor] = useState<{section: string; revision: number; policy: Policy} | null>(()=>section && query.data?.canEdit ? {section,revision:query.data.revision,policy:query.data.policy}:null);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -142,10 +151,11 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
       });
       client.setQueryData(["company-alert-policy"], saved);
       setEditor(null);
+      onDone?.();
       await Promise.all(["alert-thresholds", "dashboard", "siteDetail", "alert-events"].map(key=>client.invalidateQueries({queryKey:[key]})));
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장하지 못했습니다.");
-      if (e instanceof ApiError && e.status === 409) await query.refetch();
+      if (e instanceof ApiError && e.status === 409) { await query.refetch(); setEditor(null); }
     } finally {
       setSaving(false);
     }
@@ -168,7 +178,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
         </fieldset>
         {error && <p role="alert" className="text-sm font-semibold text-rose-800 dark:text-rose-300">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={saving} onClick={() => setEditor(null)} className="action-cancel disabled:opacity-50">취소</button>
+          <button type="button" disabled={saving} onClick={() => onDone ? onDone() : setEditor(null)} className="action-cancel disabled:opacity-50">취소</button>
           <button type="submit" disabled={saving} className="action-save disabled:opacity-50">{saving ? "저장 중…" : "저장"}</button>
         </div>
       </form>
@@ -183,7 +193,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
   const selectedHospital = siteId ? view.hospitals.find(hospital => hospital.siteId === siteId)?.name : undefined;
   return <div className={`alert-policy space-y-3 text-sm leading-relaxed ${inline ? "inline-policy" : ""}`}>
     {process.env.NEXT_PUBLIC_DEPLOY_ENV === "development" && <p className="rounded-lg bg-slate-100 p-4 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">개발용 화면 · 실제 카톡은 발송되지 않습니다.</p>}
-    {!inline && <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+    {!inline && !section && <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
       <div className="min-w-0">
         <h2 className="text-base font-bold">{metricKey ? "선택 항목 알림 기준" : "우리 회사 알림 기준"}</h2>
         {selectedHospital && <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{selectedHospital}</p>}
@@ -192,7 +202,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
       {(siteId || siteIds) && <NotificationSettingsLink />}
     </section>}
     <div className="work-panel divide-y divide-(--work-line)">
-    {(!metricKey || metricKey === "hepres") && <AlertCriterion inline={inline}
+    {(!section || section==="pressure") && (!metricKey || metricKey === "hepres") && <AlertCriterion focused={!!section && view.canEdit} inline={inline || !!section}
       title="헬륨 압력"
       summary={`카톡 · ${p.pressureCritical} psi 초과 2회`}
       description={inline ? undefined : "7일 평균 · 고정 압력 기준"}
@@ -205,11 +215,11 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
       kakao={<><strong>{p.pressureCritical} psi 초과</strong>가 <strong>2회 연속</strong></>}
       note={<PressureNote />}
       editor={sectionEditor("pressure", policy => <>
-        {number(policy, "노란색 시작 압력", "pressureWarning", "psi", 0.01, 100, 0.01)}
-        {number(policy, "카톡을 보내는 초과 기준", "pressureCritical", "psi", 0.01, 100, 0.01)}
+        {number(policy, "화면 주의 시작 압력", "pressureWarning", "psi", 0.01, 100, 0.01)}
+        {number(policy, "알림 발송 상한", "pressureCritical", "psi", 0.01, 100, 0.01)}
       </>)}
     />}
-    {(!metricKey || (inline ? metricKey === "missing" : metricKey === "hepres")) && <AlertCriterion inline={inline}
+    {(!section || section==="missing") && (!metricKey || (inline ? metricKey === "missing" : metricKey === "hepres")) && <AlertCriterion focused={!!section && view.canEdit} inline={inline || !!section}
       title="헬륨 압력 측정 누락"
       summary={`카톡 · ${p.missingCritical}회 연속 누락부터`}
       description={inline ? undefined : "압력값만 누락된 경우"}
@@ -217,11 +227,11 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
       kakao={<><strong>{p.missingCritical}회</strong> 연속 누락부터</>}
       note="유효한 압력값이 들어오면 화면의 누락 횟수는 0으로 돌아갑니다."
       editor={sectionEditor("missing", policy => <>
-        {number(policy, "노란색으로 표시할 연속 누락", "missingWarning", "회", 1, 287)}
+        {number(policy, "화면 주의 시작 횟수", "missingWarning", "회", 1, 287)}
         {number(policy, "카톡을 보낼 연속 누락", "missingCritical", "회", 2, 288)}
       </>)}
     />}
-    {(!averageKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(averageKey)) && <AlertCriterion inline={inline}
+    {(!section || section==="average") && (!averageKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(averageKey)) && <AlertCriterion focused={!!section && view.canEdit} inline={inline || !!section}
       title={averageKey ? ({heleve:"헬륨 잔량",gctemp:"그래디언트칠러", "cc-in":"실드쿨러 IN","cc-out":"실드쿨러 OUT",actemp:"항온항습 온도",achumi:"항온항습 습도"}[averageKey] ?? "평균 비교") : "온도·습도·헬륨 잔량"}
       description="24시간 평균 기준"
       summary={averageKey === "heleve" ? `화면 주의 · 평균 대비 ±${p.tolerancePercent}% 초과` :
@@ -233,24 +243,24 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
       note="헬륨 압력의 7일 평균에도 같은 비율을 적용합니다. 미측정 값은 평균에서 제외합니다."
       editor={sectionEditor("average", policy => number(policy, "평균에서 벗어나는 비율", "tolerancePercent", "%", 0.1, 100, 0.1))}
     />}
-    {(!metricKey || metricKey === "gctemp") && <AlertCriterion inline={inline}
+    {(!section || section==="gradient") && (!metricKey || metricKey === "gctemp") && <AlertCriterion focused={!!section && view.canEdit} inline={inline || !!section}
       title="그래디언트칠러 고온"
       summary={`카톡 · ${p.gradientCritical}°C 초과 2회`}
       warning={<><strong>{p.gradientCritical}°C</strong>를 처음 초과</>}
       kakao={<><strong>{p.gradientCritical}°C 초과</strong>가 <strong>2회 연속</strong></>}
       editor={sectionEditor("gradient", policy => number(policy, "카톡을 보내는 초과 온도", "gradientCritical", "°C", 0.1, 100, 0.1))}
     />}
-    {(!metricKey || ["cc-in", "cc-out"].includes(averageKey ?? "")) && <AlertCriterion inline={inline}
+    {(!section || section==="chiller") && (!metricKey || ["cc-in", "cc-out"].includes(averageKey ?? "")) && <AlertCriterion focused={!!section && view.canEdit} inline={inline || !!section}
       title="콜드칠러 정지 의심"
       summary={p.coldChillerEnabled ? "카톡 · 온도 차이 0.1°C 이하" : "알림 꺼짐"}
       description={p.coldChillerEnabled ? "알림 켜짐 · 공냉식 병원은 제외됩니다." : "알림 꺼짐"}
-      kakao={p.coldChillerEnabled && <>IN·OUT 온도 차이가 <strong>0.1°C 이하</strong></>}
+      kakao={p.coldChillerEnabled ? <>IN·OUT 온도 차이가 <strong>0.1°C 이하</strong></> : "알림 꺼짐"}
       editor={sectionEditor("chiller", policy => <label className="flex min-h-11 items-center gap-3 font-semibold">
         <input type="checkbox" className="size-5" checked={policy.coldChillerEnabled} onChange={e=>change({coldChillerEnabled:e.target.checked})}/>
         정지 의심 알림 사용
       </label>)}
     />}
-    {(!metricKey || metricKey === "__data__") && <AlertCriterion inline={inline}
+    {(!section || section==="collection") && (!metricKey || metricKey === "__data__") && <AlertCriterion focused={!!section && view.canEdit} inline={inline || !!section}
       title="병원 전체 데이터 수집 지연"
       summary={`카톡 · 수집 주기의 ${p.collectionCritical}배 지연`}
       description="마지막 데이터가 들어온 시점부터 계산합니다. 병원별 수집 주기는 병원별 감시 설정에서 확인할 수 있습니다."
@@ -258,7 +268,7 @@ export default function CompanyAlertSettings({ siteId, metricKey, siteIds, crite
       kakao={<>수집 주기의 <strong>{p.collectionCritical}배</strong> 동안 미수신</>}
       note="수집 이력이 있는 병원에 운영시간을 기준으로 적용합니다. 전체 수집이 중단된 동안에는 측정항목 누락 카톡을 함께 보내지 않습니다."
       editor={sectionEditor("collection", policy => <>
-        {number(policy, "노란색으로 표시할 지연", "collectionWarning", "수집 주기의 배수", 1, 23)}
+        {number(policy, "화면 주의 시작 지연", "collectionWarning", "수집 주기의 배수", 1, 23)}
         {number(policy, "카톡을 보낼 지연", "collectionCritical", "수집 주기의 배수", 2, 24)}
       </>)}
     />}
