@@ -1,4 +1,5 @@
 "use client";
+import { useDismissPanel } from "@/components/common/use-dismiss-panel";
 import {useOperatingHours,nextMonitoringLabel} from "@/lib/site-operating-hours";
 
 import type { CtrlRange, SiteRow } from "@/hooks/use-dashboard-query";
@@ -108,6 +109,8 @@ export default function DashboardExcelView({
     hospital: string;
     column: string;
   } | null>(null);
+  const helpRef = useRef<HTMLDetailsElement>(null);
+  useDismissPanel(helpRef);
   const headerScrollRef = useRef<HTMLDivElement>(null);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   // Widths are positional, so a reordered table must be measured again.
@@ -187,8 +190,14 @@ export default function DashboardExcelView({
         <h2 className="text-base font-bold">{statusLabel}</h2>
         <span className="rounded-lg bg-blue-50 px-2 py-1 text-[13px] font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{rows.length}개 병원</span>
         <span className="ml-auto hidden border-r border-slate-200 pr-4 text-[13px] text-[var(--work-muted)] xl:block dark:border-white/20">병원명 클릭 시 상세 보기　·　수치 우클릭 시 알림 설정</span>
-        <details className="monitor-help ml-auto xl:ml-0">
-          <summary><span aria-hidden="true">?</span>표 사용법</summary>
+        <details ref={helpRef} className="monitor-help ml-auto xl:ml-0">
+          <summary>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14M12 17.5v.01" />
+            </svg>
+            표 사용법
+          </summary>
           <p>병원명을 클릭하면 병원 상세가 열립니다. 측정값을 클릭하면 항목 상세를, 우클릭하면 알림 기준을 확인할 수 있습니다. 표를 좌우로 스크롤하면 다른 지표도 볼 수 있습니다.</p>
         </details>
       </div>

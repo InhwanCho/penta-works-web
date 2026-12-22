@@ -1,4 +1,5 @@
 "use client";
+import { useDismissPanel } from "@/components/common/use-dismiss-panel";
 import AnimatedDetails from "@/components/common/animated-details";
 
 import { useId, useRef, useState } from "react";
@@ -12,6 +13,7 @@ export default function PeriodDateTimePicker({ label, name, value, onChange }: {
 }) {
   const id = useId();
   const picker = useRef<HTMLDetailsElement>(null);
+  useDismissPanel(picker);
   const [month, setMonth] = useState(value.slice(0, 7));
   const year = Number(month.slice(0, 4)), monthIndex = Number(month.slice(5, 7)) - 1;
   const firstWeekday = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();

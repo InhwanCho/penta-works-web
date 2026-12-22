@@ -5686,7 +5686,6 @@ html dialog :is(.work-primary,.action-save):enabled:not(.action-cancel,.action-d
 .monitor-help { position:relative; }
 .monitor-help summary { font-size:13px; font-weight:600; list-style:none; }
 .monitor-help summary::-webkit-details-marker { display:none; }
-.monitor-help summary span { display:grid; place-items:center; border:1.5px solid; width:16px; height:16px; border-radius:50%; font-size:11px; }
 .monitor-help p {
   position:absolute; z-index:40; right:0; top:100%; width:300px; padding:14px;
   background:var(--work-paper); color:var(--work-ink); border:1px solid var(--work-line);

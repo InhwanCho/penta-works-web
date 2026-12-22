@@ -1,4 +1,5 @@
 "use client";
+import { useDismissPanel } from "@/components/common/use-dismiss-panel";
 
 import XIcon from "@/components/icons/x-icon";
 
@@ -15,6 +16,9 @@ export default function CalendarConnection({ userId }: { userId: number }) {
   const cache = useQueryClient();
   const section = useRef<HTMLElement>(null);
   const [showSyncHelp, setShowSyncHelp] = useState(false);
+  const syncHelpButton = useRef<HTMLButtonElement>(null);
+  const syncHelpPanel = useRef<HTMLDivElement>(null);
+  useDismissPanel(syncHelpPanel, syncHelpButton, () => setShowSyncHelp(false));
   const [showNotice, setShowNotice] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -122,6 +126,7 @@ export default function CalendarConnection({ userId }: { userId: number }) {
             <button
               type="button"
               aria-label="연동 전 Google 일정 처리 안내"
+              ref={syncHelpButton}
               aria-expanded={showSyncHelp}
               aria-controls="calendar-sync-help"
               className="relative z-10 -my-2 grid size-10 shrink-0 place-items-center text-[var(--work-focus)]"
@@ -148,7 +153,7 @@ export default function CalendarConnection({ userId }: { userId: number }) {
           <span aria-hidden="true" className="reference-switch-track"><span /></span>
         </button>
       </div>
-      <div id="calendar-sync-help" hidden={!showSyncHelp} className="!mt-0 space-y-2 rounded-xl bg-[var(--work-soft)] p-3 text-[0.8125rem] leading-relaxed break-keep">
+      <div ref={syncHelpPanel} id="calendar-sync-help" hidden={!showSyncHelp} className="!mt-0 space-y-2 rounded-xl bg-[var(--work-soft)] p-3 text-[0.8125rem] leading-relaxed break-keep">
         <strong>연동 전에 Google에서 바꾼 일정은 어떻게 되나요?</strong>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 [&_dt]:font-semibold">
           <dt>수정</dt><dd>날짜·제목·내용 변경은 Google에만 남습니다.</dd>
