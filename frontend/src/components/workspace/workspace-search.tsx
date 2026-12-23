@@ -1,8 +1,9 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
 import { withWeekday } from "@/lib/relative-day";
 
 import Pagination from "@/components/common/pagination";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import WorkspaceDrawer from "./workspace-drawer";
 import Link from "@/components/common/app-link";
@@ -15,10 +16,13 @@ const pageSize = 10;
 
 export default function WorkspaceSearch({ onClose, onOpenDetail }: { onClose: () => void; onOpenDetail?: (href: string) => void }) {
   const { session } = useAuth();
-  const [input, setInput] = useState("");
-  const [term, setTerm] = useState("");
   const [recordPage, setRecordPage] = useState(1);
   const [schedulePage, setSchedulePage] = useState(1);
+  const resetPages = useCallback(() => {
+    setRecordPage(1);
+    setSchedulePage(1);
+  }, []);
+  const { input, term, change, submit } = useSearchTerm(resetPages);
   const records = useQuery({
     queryKey: ["workspace-search", "records", session?.id, term, recordPage],
     queryFn: () => apiFetch<{ records: WorkRecord[]; total: number }>(`/workspace/records/search?${new URLSearchParams({ query: term, page: String(recordPage), size: String(pageSize) })}`),
@@ -32,8 +36,8 @@ export default function WorkspaceSearch({ onClose, onOpenDetail }: { onClose: ()
   function search(event: FormEvent) {
     event.preventDefault();
     const next = input.trim();
-    setRecordPage(1); setSchedulePage(1); setTerm(next);
-    if (next && next === term) {
+    submit();
+    if (next && next === term && recordPage === 1 && schedulePage === 1) {
       void records.refetch();
       void schedules.refetch();
     }
@@ -42,7 +46,7 @@ export default function WorkspaceSearch({ onClose, onOpenDetail }: { onClose: ()
   return <WorkspaceDrawer title="업무기록·일정 검색" onClose={onClose} onOpenDetail={onOpenDetail} className="workspace-search-dialog">
     <div className="workspace-search-body">
       <form className="workspace-search-form" onSubmit={search} role="search">
-        <input type="search" aria-label="업무기록·일정 검색어" placeholder="병원명 · 제목 · 내용 검색" value={input} maxLength={200} onChange={event => setInput(event.target.value)} />
+        <input type="search" aria-label="업무기록·일정 검색어" placeholder="병원명 · 제목 · 내용 검색" value={input} maxLength={200} onChange={event => change(event.target.value)} />
         <button type="submit" className="work-primary" disabled={!input.trim()}>검색</button>
       </form>
       <p className="workspace-search-hint">{term ? `‘${term}’ 검색 결과 · 전체 기간` : "과거 업무기록과 앞으로의 일정을 함께 검색합니다."}</p>

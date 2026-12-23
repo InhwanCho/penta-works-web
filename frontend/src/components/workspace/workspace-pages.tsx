@@ -1,4 +1,6 @@
 "use client";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
+import { useSearchTerm } from "@/hooks/use-search-term";
 import { relativeDayLabel, weekdayLabel, withWeekday } from "@/lib/relative-day";
 
 import AutoTextarea from "@/components/common/auto-textarea";
@@ -267,13 +269,14 @@ export function HospitalsPage() {
     enabled: !!session,
   });
   const monitoringIds = new Set((sites.data ?? []).filter(s => s.monitoringVisible).map(s => s.siteDb));
-  const [search, setSearch] = useState("");
+  const search = useSearchTerm();
   const [group, setGroup] = useState("전체");
   const [sort, setSort] = useState("모니터링 우선 · 이름순");
-  const term = search.trim().toLowerCase();
+  const term = search.term.toLowerCase();
+  const matchesName = hospitalNameMatcher(term);
   const matches = (text: string) => text.toLowerCase().includes(term);
   const results = (sites.data ?? []).filter(s =>
-    matches([s.name || s.siteDb, s.address, ...s.equipment].join(" ")));
+    matchesName(s.name || s.siteDb) || matches([s.name || s.siteDb, s.address, ...s.equipment].join(" ")));
   const monitored = results.filter(s => monitoringIds.has(s.siteDb)).length;
   const counts = { 전체: results.length, 모니터링: monitored, "서비스 관리": results.length - monitored };
   const rows = orderHospitalDirectory(
@@ -287,7 +290,8 @@ export function HospitalsPage() {
         <label className="directory-search">
           <DirectoryIcon name="search" />
           <input type="search" placeholder="병원명 · 장비 · 주소 검색" aria-label="병원명 · 장비 · 주소 검색"
-            value={search} onChange={e => setSearch(e.target.value)} />
+            value={search.input} onChange={e => search.change(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) search.submit(); }} />
         </label>
         <HospitalRegistration />
       </div>

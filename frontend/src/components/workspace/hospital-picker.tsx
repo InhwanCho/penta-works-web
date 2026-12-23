@@ -1,4 +1,5 @@
 "use client";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
 import { useForegroundLocation } from "@/components/provider/foreground-location";
 import XIcon from "@/components/icons/x-icon";
 import ChevronDownIcon from "@/components/icons/chevron-down-icon";
@@ -53,9 +54,8 @@ export default function HospitalPicker({
     setQuery("");
     setActive(-1);
   }
-  const filtered = sites.filter((s) =>
-    (s.name || s.siteDb).toLowerCase().includes(query.toLowerCase()),
-  );
+  const matches = hospitalNameMatcher(query);
+  const filtered = sites.filter(s => matches(s.name || s.siteDb));
   const nearby = location && !query
     ? sites.map(site => ({ site, meters: distanceMeters(location, site) }))
         .filter(item => item.meters <= 2000)

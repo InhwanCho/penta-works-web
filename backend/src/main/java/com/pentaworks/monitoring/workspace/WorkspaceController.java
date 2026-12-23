@@ -135,6 +135,26 @@ public class WorkspaceController {
         var u=users.require(auth);var rows=db.queryForList(RECORDS.replace("WHERE w.company_id=?", "WHERE w.id=? AND w.company_id=?"),id,u.companyId());
         if(rows.isEmpty()||!visible(rows.get(0),users.allowedSiteIds(u)))throw new NotFoundException("업무기록을 찾을 수 없습니다.");return rows.get(0);
     }
+    private static String searchCondition(String query, java.util.List<Object> args) {
+        if (query.length()>200) throw new BadRequestException("검색어는 200자 이내로 입력해주세요.");
+        if (query.isBlank()) return "";
+        String term=query.trim();
+        args.addAll(java.util.Collections.nCopies(3,term));
+        String literal=" AND (LOCATE(?,w.title)>0 OR LOCATE(?,w.body)>0 OR LOCATE(?,COALESCE(h.name,s.name))>0";
+        // Generate ranges exclusively from known initial consonants, never from raw regex input.
+        String initials="ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+        var pattern=new StringBuilder();
+        for (char c:term.toCharArray()) {
+            if (Character.isWhitespace(c)) continue;
+            int index=initials.indexOf(c);
+            if (index<0) return literal+")";
+            int first=0xAC00+index*588;
+            pattern.append('[').append((char)first).append('-').append((char)(first+587)).append(']');
+        }
+        args.add(pattern.toString());
+        return literal+" OR REPLACE(COALESCE(h.name,s.name),' ','') REGEXP ?)";
+    }
+
     @GetMapping("/records/search")
     public Map<String,Object> searchRecords(@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String query,@RequestParam(defaultValue="ALL") String kind,@RequestParam(defaultValue="false") boolean openOnly,@RequestParam(defaultValue="false") boolean summary,Authentication auth) {
         var u=users.require(auth);var allowed=users.allowedSiteIds(u);size=Math.max(1,Math.min(size,100));page=Math.max(1,page);
@@ -144,7 +164,7 @@ public class WorkspaceController {
         if(!allowed.isEmpty()){where+=" OR w.site_id IN ("+String.join(",",java.util.Collections.nCopies(allowed.size(),"?"))+")";args.addAll(allowed);}where+=")";
         if(!"ALL".equals(kind)){where+=" AND w.kind=?";args.add(kind);}
         if(openOnly)where+=" AND w.status<>'COMPLETED'";
-        if(!query.isBlank()){if(query.length()>200)throw new BadRequestException("검색어는 200자 이내로 입력해주세요.");where+=" AND (LOCATE(?,w.title)>0 OR LOCATE(?,w.body)>0 OR LOCATE(?,COALESCE(h.name,s.name))>0)";for(int i=0;i<3;i++)args.add(query.trim());}
+        where+=searchCondition(query,args);
         String from=RECORDS.substring(RECORDS.indexOf("FROM workspace_record"),RECORDS.indexOf("WHERE w.company_id"));
         Long total=db.queryForObject("SELECT COUNT(*) "+from+where,Long.class,args.toArray());
         String projection=summary ? """
@@ -366,13 +386,12 @@ public class WorkspaceController {
     @GetMapping("/schedules/search")
     public Map<String,Object> searchSchedules(@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String query,Authentication auth) {
         var u=users.require(auth);var allowed=users.allowedSiteIds(u);
-        if(query.length()>200)throw new BadRequestException("검색어는 200자 이내로 입력해주세요.");
         size=Math.max(1,Math.min(size,100));page=Math.max(1,page);
         var args=new java.util.ArrayList<Object>();args.add(u.companyId());
         String from="FROM workspace_schedule w JOIN app_user u ON u.id=w.author_id LEFT JOIN site s ON s.site=w.site_id LEFT JOIN workspace_hospital h ON h.company_id=w.company_id AND h.site_id=w.site_id ";
         String where="WHERE w.company_id=? AND w.deleted_at IS NULL AND (w.site_id IS NULL";
         if(!allowed.isEmpty()){where+=" OR w.site_id IN ("+String.join(",",java.util.Collections.nCopies(allowed.size(),"?"))+")";args.addAll(allowed);}where+=")";
-        if(!query.isBlank()){where+=" AND (LOCATE(?,w.title)>0 OR LOCATE(?,w.body)>0 OR LOCATE(?,COALESCE(h.name,s.name))>0)";for(int i=0;i<3;i++)args.add(query.trim());}
+        where+=searchCondition(query,args);
         Long total=db.queryForObject("SELECT COUNT(*) "+from+where,Long.class,args.toArray());
         args.add(size);args.add((long)(page-1)*size);
         String projection="SELECT w.id,w.revision,DATE_FORMAT(w.pm_due,'%Y-%m-%d') pmDue,w.author_id authorId,u.name authorName,w.site_id siteId,COALESCE(h.name,s.name) siteName,w.target_kind targetKind,w.personal_kind personalKind,w.service_type serviceType,w.title,w.body,DATE_FORMAT(w.start_at,'%Y-%m-%dT%H:%i:%s') startAt,DATE_FORMAT(w.end_at,'%Y-%m-%dT%H:%i:%s') endAt ";

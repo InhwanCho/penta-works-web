@@ -126,6 +126,16 @@ class WorkspaceDatabaseTest {
   assertThrows(NotFoundException.class,()->controller.record(520,auth));
   assertEquals(111L,controller.searchRecords(1,20,"기록1","ALL",false,false,auth).get("total"));
  }
+ @Test void hospitalInitialsMatchBothSearchesWithinAccessScope(){
+  db.update("UPDATE site SET name='일등병원'");
+  record(1,"001");record(2,"002");
+  db.update("INSERT INTO workspace_schedule(company_id,author_id,site_id,title,body,start_at,end_at) VALUES(1,1,'001','점검','','2030-01-01','2030-01-02'),(1,1,'002','점검','','2030-01-01','2030-01-02')");
+  for(String term:List.of("ㅇㄷ","ㄷㅂ","ㅇㄷㅂㅇ","일등","ㅇ ㄷ")) {
+   assertEquals(1L,controller.searchRecords(1,20,term,"ALL",false,false,auth).get("total"));
+   assertEquals(1L,controller.searchSchedules(1,10,term,auth).get("total"));
+  }
+  assertEquals(0L,controller.searchSchedules(1,10,"ㅇㅂ",auth).get("total"));
+ }
  @Test void scheduleSearchPaginatesAcrossPastAndFutureAndRestrictsAccessBeforeCounting(){
   for(int i=0;i<15;i++)db.update("INSERT INTO workspace_schedule(company_id,author_id,site_id,title,body,start_at,end_at) VALUES(1,1,'001',?,'검사 메모','2030-01-01','2030-01-02')","점검"+i);
   db.update("INSERT INTO workspace_schedule(company_id,author_id,site_id,title,body,start_at,end_at) VALUES(1,1,'001','과거점검','','2020-01-01','2020-01-02'),(1,1,NULL,'팀점검','','2031-01-01','2031-01-02'),(1,1,'002','비허용점검','','2032-01-01','2032-01-02'),(2,1,'001','다른회사점검','','2033-01-01','2033-01-02')");
