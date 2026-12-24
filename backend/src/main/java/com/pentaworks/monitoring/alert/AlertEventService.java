@@ -1,5 +1,7 @@
 package com.pentaworks.monitoring.alert;
 
+import com.pentaworks.monitoring.common.WaterChiller;
+
 import com.pentaworks.monitoring.common.HospitalSearch;
 import com.pentaworks.monitoring.config.ApiPerformance;
 import com.pentaworks.monitoring.admin.AuditService;
@@ -154,7 +156,7 @@ public class AlertEventService {
             """.formatted(placeholders, (eventId == null ? "" : "AND e.id=?") + conditions), (rs, row) -> new AlertEventSummary(
                 rs.getLong("id"), rs.getString("site_id"), rs.getString("name"), rs.getString("metric_key"),
                 rs.getString("event_type"), rs.getString("severity"), number(rs.getObject("measured_value")),
-                number(rs.getObject("min_value")), number(rs.getObject("max_value")), rs.getString("message"),
+                number(rs.getObject("min_value")), number(rs.getObject("max_value")), WaterChiller.display(rs.getString("message")),
                 rs.getString("delivery_status"), instant(rs.getTimestamp("occurred_at")),
                 instant(rs.getTimestamp("acknowledged_at")), instant(rs.getTimestamp("recovered_at")),
                 rs.getString("safe_delivery_error"), instant(rs.getTimestamp("last_notified_at")), rs.getInt("notification_count")),
@@ -192,7 +194,7 @@ public class AlertEventService {
         if (to != null) { where.append(" AND e.occurred_at<=?"); filters.add(Timestamp.from(to)); }
         if (keyword != null && !keyword.isBlank()) {
             if (keyword.length() > 200) throw new BadRequestException("검색어는 200자 이내로 입력해주세요.");
-            where.append(" AND (LOCATE(LOWER(?), LOWER(CONCAT_WS(' ',s.name,e.site_id,e.message,r.metric_key)))>0");
+            where.append(" AND (LOCATE(LOWER(?), LOWER(CONCAT_WS(' ',s.name,e.site_id,REPLACE(REPLACE(e.message,'콜드칠러','워터칠러'),'실드쿨러','워터칠러'),r.metric_key)))>0");
             filters.add(keyword.trim());
             where.append(HospitalSearch.ALERT.orInitials(keyword,filters)).append(")");
         }
@@ -263,7 +265,7 @@ public class AlertEventService {
             DashboardService.isUnmeasured(inlet) || DashboardService.isUnmeasured(outlet)) return null;
         if (airCooled(site.siteid())) return null;
         return evaluateCondition(userId, site,
-            new AlertThreshold("__cold_chiller__", "콜드칠러 정지 의심 (온도 차이 ≤ 0.1°C)", "°C", null, null, true),
+            new AlertThreshold("__cold_chiller__", "워터칠러 정지 의심 (온도 차이 ≤ 0.1°C)", "°C", null, null, true),
             inlet, true, coldChillerStopped(inlet, outlet) ? "HIGH" : null, 2);
     }
 
@@ -304,7 +306,7 @@ public class AlertEventService {
             if (!repeatDue(open, site.repeatMinutes())) return null;
             String message = site.name() + " · " + threshold.label() + " 값이 계속 " +
                 ("LOW".equals(eventType) ? "최소값보다 낮습니다." : "최대값보다 높습니다.");
-            if (coldChiller) message = site.name() + " · 콜드칠러 IN/OUT 온도 차이가 0.1°C 이하입니다. IN 온도는 " + value + "°C입니다. 정지 상태를 확인해주세요.";
+            if (coldChiller) message = site.name() + " · 워터칠러 IN/OUT 온도 차이가 0.1°C 이하입니다. IN 온도는 " + value + "°C입니다. 정지 상태를 확인해주세요.";
             jdbcTemplate.update("UPDATE alert_event SET event_type=?,measured_value=?,threshold_min=?,threshold_max=?,message=? WHERE id=?",
                 eventType, value, min, max, message, open.id());
             return new Transition(open.id(), site.siteid(), site.name(), threshold.key(), threshold.label(),
@@ -316,7 +318,7 @@ public class AlertEventService {
         clearPending(ruleId);
         String message = site.name() + " · " + threshold.label() + " 값이 " +
             ("LOW".equals(eventType) ? "최소값보다 낮습니다." : "최대값보다 높습니다.");
-        if (coldChiller) message = site.name() + " · 콜드칠러 IN/OUT 온도 차이가 0.1°C 이하입니다. IN 온도는 " + value + "°C입니다. 정지 상태를 확인해주세요.";
+        if (coldChiller) message = site.name() + " · 워터칠러 IN/OUT 온도 차이가 0.1°C 이하입니다. IN 온도는 " + value + "°C입니다. 정지 상태를 확인해주세요.";
         long eventId = insertEvent(ruleId, site.siteid(), eventType, value, message, now, null);
         return new Transition(eventId, site.siteid(), site.name(), threshold.key(), threshold.label(),
             threshold.unit(), eventType, value, min, max, message);
@@ -499,18 +501,18 @@ public class AlertEventService {
             """, rs -> rs.next() ? new RetryEvent(rs.getLong("id"), rs.getString("site_id"),
                 rs.getString("name"), rs.getString("metric_key"), rs.getString("event_type"),
                 number(rs.getObject("measured_value")), number(rs.getObject("min_value")),
-                number(rs.getObject("max_value")), rs.getString("message"), rs.getString("delivery_status")) : null,
+                number(rs.getObject("max_value")), WaterChiller.display(rs.getString("message")), rs.getString("delivery_status")) : null,
             eventId);
         if (event == null) throw new NotFoundException("알림 이력을 찾을 수 없습니다.");
         currentUsers.requireSiteAccess(actor, event.siteId());
         currentUsers.requireVisibleSiteAccess(actor, event.siteId());
-        if ("__cold_chiller__".equals(event.metricKey()) && airCooled(event.siteId())) throw new BadRequestException("공냉식 병원은 콜드칠러 정지 알림을 발송하지 않습니다.");
+        if ("__cold_chiller__".equals(event.metricKey()) && airCooled(event.siteId())) throw new BadRequestException("공냉식 병원은 워터칠러 정지 알림을 발송하지 않습니다.");
         if (!List.of("FAILED", "PARTIAL", "SKIPPED").contains(event.deliveryStatus()))
             throw new BadRequestException("미발송 또는 전송에 실패한 알림만 재전송할 수 있습니다.");
         if (!"__data__".equals(event.metricKey()) && DashboardService.isUnmeasured(event.value()))
             throw new BadRequestException("미측정 값으로 발생한 알림은 재전송할 수 없습니다.");
         return new Transition(event.id(), event.siteId(), event.siteName(), event.metricKey(),
-            "METRIC_MISSING".equals(event.eventType()) ? event.metricKey()+" 측정 누락" : "__cold_chiller__".equals(event.metricKey()) ? "콜드칠러 정지 의심 (온도 차이 ≤ 0.1°C)" : event.metricKey(),
+            "METRIC_MISSING".equals(event.eventType()) ? event.metricKey()+" 측정 누락" : "__cold_chiller__".equals(event.metricKey()) ? "워터칠러 정지 의심 (온도 차이 ≤ 0.1°C)" : event.metricKey(),
             "METRIC_MISSING".equals(event.eventType()) ? "회" : "__cold_chiller__".equals(event.metricKey()) ? "°C" : null,
             event.eventType(), event.value(), event.min(), event.max(), event.message());
     }

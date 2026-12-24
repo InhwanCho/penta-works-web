@@ -122,17 +122,17 @@ export const METRICS: readonly MetricDef[] = [
   {
     key: "cctemp",
     code: "cctemp",
-    label: "콜드칠러 IN 온도",
+    label: "워터칠러 IN 온도",
     unit: "°C",
-    description: "콜드칠러 IN 온도입니다. OUT과 반올림 없이 같은 값이면 정지 의심 알림 대상입니다.",
+    description: "워터칠러 IN 온도입니다. OUT과 반올림 없이 같은 값이면 정지 의심 알림 대상입니다.",
     bound: "cctmp",
   },
   {
     key: "ccflow",
     code: "ccflow",
-    label: "콜드칠러 OUT 온도",
+    label: "워터칠러 OUT 온도",
     unit: "°C",
-    description: "ccflow는 유량이 아니라 콜드칠러 OUT 온도입니다. 단위는 °C입니다.",
+    description: "ccflow는 유량이 아니라 워터칠러 OUT 온도입니다. 단위는 °C입니다.",
     bound: "ccflo",
   },
 ] as const;

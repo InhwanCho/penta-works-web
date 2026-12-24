@@ -1,5 +1,7 @@
 package com.pentaworks.monitoring.dashboard;
 
+import com.pentaworks.monitoring.common.WaterChiller;
+
 import java.util.List;
 import java.util.Map;
 
@@ -46,7 +48,9 @@ public record DashboardResponse(Meta meta, Stats stats, List<DashboardRow> rows,
         }
     }
     public record AlertIssue(long id, String metricKey, String eventType, String message,
-                             String occurredAt, boolean acknowledged) {}
+                             String occurredAt, boolean acknowledged) {
+        public AlertIssue { message = WaterChiller.display(message); }
+    }
     public record CtrlRange(Double recosil, Double recosih, Double coldtpl, Double coldtph,
                             Double recorul, Double recoruh,
                             Double mrplel, Double mrpleh, Double mrlevl, Double mrlevh,

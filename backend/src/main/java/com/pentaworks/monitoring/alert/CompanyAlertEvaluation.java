@@ -65,7 +65,7 @@ public final class CompanyAlertEvaluation {
         if (site.coldChillerActive()) {
             boolean cold = CompanyAlertRules.chillerStopped(history.get(0));
             int normal = CompanyAlertRules.streak(history,interval,CompanyAlertRules::chillerNormal);
-            signals.add(new Signal("__cold_chiller__","콜드칠러 정지 의심","HIGH","°C",row.metrics().get("cctemp"),0.1,cold,normal >= 2));
+            signals.add(new Signal("__cold_chiller__","워터칠러 정지 의심","HIGH","°C",row.metrics().get("cctemp"),0.1,cold,normal >= 2));
             if (cold) {
                 readings.put("cctemp",new CompanyAlertRules.Reading("RED",1,"정지 의심",null,1));
                 readings.put("ccflow",new CompanyAlertRules.Reading("RED",1,"정지 의심",null,1));

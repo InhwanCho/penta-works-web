@@ -162,7 +162,7 @@ function reason(
   lastAt: string | null,
 ) {
   if (r.message === "정지 의심")
-    return "실드쿨러 IN·OUT 온도 차이가 0.1°C 이하입니다.";
+    return "워터칠러 IN·OUT 온도 차이가 0.1°C 이하입니다.";
   if (r.message === "측정 누락" || r.message === "평균 위에서 상승")
     return `${r.message} · 연속 ${r.consecutive}회`;
   if (r.message === "교체 후 안정화 중") return r.message;

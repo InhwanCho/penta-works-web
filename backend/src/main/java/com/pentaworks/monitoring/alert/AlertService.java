@@ -32,8 +32,8 @@ public class AlertService {
         new Metric("achumi", "achumi", "항온항습기 습도", "%", 0, 999),
         new Metric("gctemp", "gctemp", "그라디언트칠러 온도", "°C", 0, 999),
         new Metric("gcflow", "gcflow", "그라디언트칠러 유량", null, 0, 999),
-        new Metric("cctemp", "cctemp", "콜드칠러 IN 온도", "°C", 0, 999),
-        new Metric("ccflow", "ccflow", "콜드칠러 OUT 온도", "°C", 0, 999)
+        new Metric("cctemp", "cctemp", "워터칠러 IN 온도", "°C", 0, 999),
+        new Metric("ccflow", "ccflow", "워터칠러 OUT 온도", "°C", 0, 999)
     );
     private static final Map<String, Metric> METRIC_BY_KEY = metricMap();
 

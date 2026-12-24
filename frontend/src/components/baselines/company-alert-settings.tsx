@@ -235,7 +235,7 @@ export default function CompanyAlertSettings({ section, onDone, siteId, metricKe
       </>)}
     />}
     {(!section || section==="average") && (!averageKey || ["heleve", "gctemp", "cc-in", "cc-out", "actemp", "achumi"].includes(averageKey)) && <AlertCriterion focused={!!section && view.canEdit} inline={inline || !!section}
-      title={averageKey ? ({heleve:"헬륨 잔량",gctemp:"그래디언트칠러", "cc-in":"실드쿨러 IN","cc-out":"실드쿨러 OUT",actemp:"항온항습 온도",achumi:"항온항습 습도"}[averageKey] ?? "평균 비교") : "온도·습도·헬륨 잔량"}
+      title={averageKey ? ({heleve:"헬륨 잔량",gctemp:"그래디언트칠러", "cc-in":"워터칠러 IN","cc-out":"워터칠러 OUT",actemp:"항온항습 온도",achumi:"항온항습 습도"}[averageKey] ?? "평균 비교") : "온도·습도·헬륨 잔량"}
       description="24시간 평균 기준"
       summary={averageKey === "heleve" ? `화면 주의 · 평균 대비 ±${p.tolerancePercent}% 초과` :
         averageKey ? `화면 주의 · 평균보다 ${p.tolerancePercent}% 초과 상승` : "온도·습도는 상한만, 헬륨 잔량은 상·하한 적용"}
@@ -254,7 +254,7 @@ export default function CompanyAlertSettings({ section, onDone, siteId, metricKe
       editor={sectionEditor("gradient", policy => number(policy, "카톡을 보내는 초과 온도", "gradientCritical", "°C", 0.1, 100, 0.1))}
     />}
     {(!section || section==="chiller") && (!metricKey || ["cc-in", "cc-out"].includes(averageKey ?? "")) && <AlertCriterion focused={!!section && view.canEdit} inline={inline || !!section}
-      title="콜드칠러 정지 의심"
+      title="워터칠러 정지 의심"
       summary={p.coldChillerEnabled ? "카톡 · 온도 차이 0.1°C 이하" : "알림 꺼짐"}
       description={p.coldChillerEnabled ? "알림 켜짐 · 공냉식 병원은 제외됩니다." : "알림 꺼짐"}
       kakao={p.coldChillerEnabled ? <>IN·OUT 온도 차이가 <strong>0.1°C 이하</strong></> : "알림 꺼짐"}

@@ -297,7 +297,7 @@ export default function AlertHub({
       )}
       {row(
         "chiller",
-        "실드쿨러 온도 차",
+        "워터칠러 온도 차",
         policy.coldChillerEnabled ? "0.1°C 이하" : "알림 꺼짐",
       )}
       {row(

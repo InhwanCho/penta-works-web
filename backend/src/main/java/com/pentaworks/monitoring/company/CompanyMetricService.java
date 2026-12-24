@@ -1,5 +1,7 @@
 package com.pentaworks.monitoring.company;
 
+import com.pentaworks.monitoring.common.WaterChiller;
+
 import com.pentaworks.monitoring.admin.AuditService;
 import com.pentaworks.monitoring.auth.CurrentUserService.CurrentUser;
 import com.pentaworks.monitoring.common.BadRequestException;
@@ -24,8 +26,8 @@ public class CompanyMetricService {
         new Metric("hepres", "He Pressure", "psi", 0, true),
         new Metric("heleve", "He Level", "%", 1, true),
         new Metric("gctemp", "그라디언트칠러 온도", "°C", 2, true),
-        new Metric("cctemp", "콜드칠러 IN 온도", "°C", 3, true),
-        new Metric("ccflow", "콜드칠러 OUT 온도", "°C", 4, true),
+        new Metric("cctemp", "워터칠러 IN 온도", "°C", 3, true),
+        new Metric("ccflow", "워터칠러 OUT 온도", "°C", 4, true),
         new Metric("actemp", "항온항습기 온도", "°C", 5, true),
         new Metric("achumi", "항온항습기 습도", "%", 6, true),
         new Metric("lastAt", "최신 시각", null, 7, true),
@@ -87,6 +89,10 @@ public class CompanyMetricService {
         return List.copyOf(normalized);
     }
 
-    public record Metric(String key, String displayName, String unit, int sortOrder, boolean visible) {}
+    public record Metric(String key, String displayName, String unit, int sortOrder, boolean visible) {
+        public Metric {
+            if ("cctemp".equals(key) || "ccflow".equals(key)) displayName = WaterChiller.display(displayName);
+        }
+    }
     private record Cached(List<Metric> metrics, Instant until) {}
 }

@@ -1,5 +1,7 @@
 package com.pentaworks.monitoring.alert;
 
+import com.pentaworks.monitoring.common.WaterChiller;
+
 import com.pentaworks.monitoring.alert.AlertEventService.Transition;
 import java.io.StringReader;
 import java.net.URLEncoder;
@@ -118,7 +120,7 @@ public class BaroKakaoService {
     }
 
     private static String kakaoLabel(Transition alert) {
-        return safe(alert.metricLabel()).replace("콜드칠러 정지 의심", "워터칠러 정지 의심");
+        return WaterChiller.display(safe(alert.metricLabel()));
     }
 
     private static String bundleLabel(Transition alert) {

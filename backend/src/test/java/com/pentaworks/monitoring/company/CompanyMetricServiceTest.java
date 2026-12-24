@@ -29,6 +29,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class CompanyMetricServiceTest {
+    @org.junit.jupiter.api.Test
+    void legacyChillerColumnNamesKeepDirection() {
+        org.junit.jupiter.api.Assertions.assertEquals("워터칠러 IN", metric("cctemp", "실드쿨러 IN", "°C").displayName());
+        org.junit.jupiter.api.Assertions.assertEquals("워터칠러 OUT 온도", metric("ccflow", "콜드칠러 OUT 온도", "°C").displayName());
+    }
+
     @AfterEach
     void clearSynchronization() {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -102,8 +108,8 @@ class CompanyMetricServiceTest {
     private static List<CompanyMetricService.Metric> defaults() {
         return List.of(
             metric("hepres", "He Pressure", "psi"), metric("heleve", "He Level", "%"),
-            metric("gctemp", "그라디언트칠러 온도", "°C"), metric("cctemp", "콜드칠러 IN 온도", "°C"),
-            metric("ccflow", "콜드칠러 OUT 온도", "°C"), metric("actemp", "항온항습기 온도", "°C"),
+            metric("gctemp", "그라디언트칠러 온도", "°C"), metric("cctemp", "워터칠러 IN 온도", "°C"),
+            metric("ccflow", "워터칠러 OUT 온도", "°C"), metric("actemp", "항온항습기 온도", "°C"),
             metric("achumi", "항온항습기 습도", "%"), metric("lastAt", "최신 시각", null),
             metric("count1h", "1시간 건수", null), metric("count24h", "24시간 건수", null),
             metric("recosi", "리콘덴서 Si410 온도", "K"), metric("recoru", "리콘덴서 RuO 온도", "K"),
