@@ -1,4 +1,6 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
 import "../admin/directory.css";
 import { useMobileWorkspace } from "@/hooks/use-mobile-workspace";
 import { WorkIcon } from "../workspace/workspace-shell";
@@ -297,15 +299,16 @@ export default function CompaniesClient() {
 }
 
 function SiteAssignments({ companies }: { companies: Company[] }) {
-  const [query, setQuery] = useState("");
+  const {input:query,change:setQuery,term:keywordTerm} = useSearchTerm();
+  const matchName = hospitalNameMatcher(keywordTerm);
   const sites = useQuery({
     queryKey: ["platform-sites"],
     queryFn: () => apiFetch<SiteAssignment[]>("/platform/companies/sites"),
   });
-  const filtered = (sites.data ?? []).filter((site) =>
+  const filtered = (sites.data ?? []).filter((site) => matchName(site.name ?? "") ||
     `${site.id} ${site.name ?? ""} ${site.companyName ?? ""}`
       .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+      .includes(keywordTerm.toLowerCase()),
   );
   return (
     <section className={`${CARD} mt-6 p-5 sm:p-6`}>

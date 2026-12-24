@@ -1,7 +1,9 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
 
 import CustomModal from "@/components/common/custom-modal";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 type Item = {
   siteSlug: string;
@@ -10,13 +12,14 @@ type Item = {
 };
 
 export default function DashboardSearchModal({ items }: { items: Item[] }) {
-  const [q, setQ] = useState("");
+  const {input,change:setQ,term:q} = useSearchTerm();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const normalized = (s: string) => s.trim().toLowerCase();
 
-  const results = useMemo(() => {
-    const query = normalized(q);
+  const rank = useCallback((value: string) => {
+    const query = normalized(value);
+    const matches = hospitalNameMatcher(query);
     if (!query) return items.slice(0, 20);
 
     const scored = items
@@ -26,7 +29,7 @@ export default function DashboardSearchModal({ items }: { items: Item[] }) {
         let score = 0;
         if (name === query) score += 100;
         if (name.startsWith(query)) score += 50;
-        if (name.includes(query)) score += 10;
+        if (matches(name)) score += 10;
 
         return { it, score };
       })
@@ -36,7 +39,8 @@ export default function DashboardSearchModal({ items }: { items: Item[] }) {
       .map((x) => x.it);
 
     return scored;
-  }, [q, items]);
+  }, [items]);
+  const results = useMemo(() => rank(q), [rank,q]);
 
   const scrollTo = (siteSlug: string) => {
     const isDesktop = window.matchMedia("(min-width: 768px)").matches;
@@ -56,7 +60,7 @@ export default function DashboardSearchModal({ items }: { items: Item[] }) {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const first = results[0];
+    const first = rank(input)[0];
     if (first) scrollTo(first.siteSlug);
   };
 
@@ -76,7 +80,7 @@ export default function DashboardSearchModal({ items }: { items: Item[] }) {
         >
           <input
             ref={inputRef}
-            value={q}
+            value={input}
             onChange={(e) => setQ(e.target.value)}
             placeholder="병원명으로 검색"
             className="dark:border-background-dark-secondary dark:bg-background-dark-card w-full rounded-xl border px-3 py-2 text-sm outline-none"

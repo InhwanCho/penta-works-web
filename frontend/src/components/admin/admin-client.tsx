@@ -1,4 +1,6 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
 import "./directory.css";
 import ChevronRightIcon from "@/components/icons/chevron-right-icon";
 import SearchIcon from "@/components/icons/search-icon";
@@ -1262,11 +1264,12 @@ function SiteSection({
     }
   }
 
-  const [siteQuery, setSiteQuery] = useState("");
-  const visibleSites = sites.filter((site) =>
+  const {input:siteQuery,change:setSiteQuery,term:keywordTerm} = useSearchTerm();
+  const matchName = hospitalNameMatcher(keywordTerm);
+  const visibleSites = sites.filter((site) => matchName(site.name ?? "") ||
     `${site.name ?? ""} ${site.id} ${site.address ?? ""}`
       .toLowerCase()
-      .includes(siteQuery.trim().toLowerCase()),
+      .includes(keywordTerm.toLowerCase()),
   );
   return (
     <section>

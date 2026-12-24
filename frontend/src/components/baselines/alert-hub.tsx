@@ -1,4 +1,6 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, type SiteAlertSettings } from "@/lib/api";
@@ -188,7 +190,8 @@ export default function AlertHub({
     queryFn: () => apiFetch<Options>(optionsPath),
   });
   const [item, setItem] = useState<Item | null>(null);
-  const [search, find] = useState("");
+  const {input:search,change:find,term:keywordTerm} = useSearchTerm();
+  const matchName = hospitalNameMatcher(keywordTerm);
   const [draft, set] = useState(empty);
   const [date, choose] = useState("");
   const [error, report] = useState("");
@@ -335,9 +338,9 @@ export default function AlertHub({
   const choices = entries.filter(
     (s) =>
       s.dashboardVisible &&
-      ((s.name || "") + s.siteid)
+      (matchName(s.name || "") || ((s.name || "") + s.siteid)
         .toLowerCase()
-        .includes(search.trim().toLowerCase()),
+        .includes(keywordTerm.toLowerCase())),
   );
   return (
     <div className="hub">

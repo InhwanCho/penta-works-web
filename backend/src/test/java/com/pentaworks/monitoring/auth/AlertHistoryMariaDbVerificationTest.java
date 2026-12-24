@@ -38,6 +38,8 @@ class AlertHistoryMariaDbVerificationTest {
  }
  @Test void respectsUserAcknowledgementAndSiteScope() {
   var page=service.search(Set.of("001"),7,1,20,"","","unacknowledged","all",null,null);
+  assertEquals(620,service.search(Set.of("001"),7,1,20,"ㅅㅇㅂㅇ","","all","all",null,null).total());
+  assertEquals(0,service.search(Set.of("001"),7,1,20,"ㄷㄹ","","all","all",null,null).total());
   assertEquals(619,page.total()); assertEquals(619,page.events().get(0).id());
   assertEquals(0,service.search(Set.of("001"),7,1,20,"","002","all","all",null,null).total());
  }

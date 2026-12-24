@@ -1,4 +1,5 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
 import { useMobileWorkspace } from "@/hooks/use-mobile-workspace";
 import { withWeekday } from "@/lib/relative-day";
 import ChevronDownIcon from "@/components/icons/chevron-down-icon";
@@ -29,7 +30,8 @@ export default function MeetingsPage() {
   const { session,isLoading,isAdmin }=useAuth();
   const access=useMeetingAccess();
   const qc=useQueryClient();
-  const [search,setSearch]=useState(""), [selected,setSelected]=useState<number|null>(null), [editing,setEditing]=useState<Meeting|"new"|null>(null), [error,setError]=useState("");
+  const {input,change:setSearch,term:search}=useSearchTerm();
+  const [selected,setSelected]=useState<number|null>(null), [editing,setEditing]=useState<Meeting|"new"|null>(null), [error,setError]=useState("");
   // Only full-text searches need the full collection.
   const searching=!!search.trim();
   const query=useQuery({queryKey:["workspace-meetings",session?.id,searching],queryFn:()=>apiFetch<Meeting[]>(searching?"/workspace/meetings":"/workspace/meetings/summaries"),enabled:!!access.data?.allowed,staleTime:30_000});
@@ -114,7 +116,7 @@ export default function MeetingsPage() {
       <h1>회의록</h1>
       <label className="directory-search">
         <SearchIcon />
-        <input type="search" aria-label="회의록 검색" placeholder="제목 · 내용 · 작성자 검색" value={search} onChange={event=>{setSearch(event.target.value);select(null);setCollapsed(false);}} />
+        <input type="search" aria-label="회의록 검색" placeholder="제목 · 내용 · 작성자 검색" value={input} onChange={event=>{setSearch(event.target.value);select(null);setCollapsed(false);}} />
       </label>
       <button type="button" className="work-secondary hospital-register" aria-label="회의록 작성" onClick={()=>setEditing("new")}>작성</button>
     </header>

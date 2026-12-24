@@ -1,4 +1,6 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
 
 import XIcon from "@/components/icons/x-icon";
 import CircleLoader from "@/components/icons/circle-loader";
@@ -10,7 +12,7 @@ import SearchIcon from "@/components/icons/search-icon";
 import { useModal } from "@/components/provider/modal-provider";
 import { apiFetch } from "@/lib/api";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type SiteItem = {
   siteDb: string;
@@ -31,7 +33,7 @@ export default function SiteSearchModal() {
   const router = useRouter();
   const { close: closeSearchModal } = useModal("SearchModal");
 
-  const [q, setQ] = useState("");
+  const {input,change:setQ,term:q} = useSearchTerm();
   const [items, setItems] = useState<SiteItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -75,9 +77,10 @@ export default function SiteSearchModal() {
     };
   }, []);
 
-  const results = useMemo(() => {
+  const rank = useCallback((value: string) => {
     if (loading) return [];
-    const query = norm(q);
+    const query = norm(value);
+    const matches = hospitalNameMatcher(query);
     if (!query) return items.slice(0, 30);
 
     const scored = items
@@ -87,7 +90,7 @@ export default function SiteSearchModal() {
         let score = 0;
         if (name === query) score += 100;
         if (name.startsWith(query)) score += 60;
-        if (name.includes(query)) score += 10;
+        if (matches(name)) score += 10;
 
         return { it, score };
       })
@@ -97,7 +100,8 @@ export default function SiteSearchModal() {
       .map((x) => x.it);
 
     return scored;
-  }, [q, items, loading]);
+  }, [items, loading]);
+  const results = useMemo(() => rank(q), [rank,q]);
 
   const goToDashboardAndScroll = (siteSlug: string) => {
     closeSearchModal();
@@ -110,7 +114,7 @@ export default function SiteSearchModal() {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const first = results[0];
+    const first = rank(input)[0];
     if (first) goToDashboardAndScroll(first.siteSlug);
   };
 
@@ -123,7 +127,7 @@ export default function SiteSearchModal() {
             <SearchIcon className="text-text-secondary/70 dark:text-text-dark-primary/50 absolute left-4 h-4 w-4 pointer-events-none" />
             <input
               ref={inputRef}
-              value={q}
+              value={input}
               onChange={(e) => setQ(e.target.value)}
               placeholder="병원명으로 검색..."
               className="w-full border-0 bg-transparent py-4 pr-16 pl-11 text-sm outline-none placeholder:text-text-secondary/70 dark:placeholder:text-text-dark-primary/40 dark:text-text-dark-primary"

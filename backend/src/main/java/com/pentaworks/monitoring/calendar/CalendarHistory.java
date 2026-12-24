@@ -1,5 +1,6 @@
 package com.pentaworks.monitoring.calendar;
 
+import com.pentaworks.monitoring.common.HospitalSearch;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pentaworks.monitoring.auth.CurrentUserService;
@@ -155,7 +156,7 @@ public class CalendarHistory {
         if(to!=null){where+=" AND h.created_at<DATE_ADD(?,INTERVAL 1 DAY)";args.add(to);}
         if(!q.isBlank()) {
             where+="""
-                 AND LOCATE(LOWER(?),LOWER(CONCAT_WS(' ',h.source_key,hospital.name,a.name,
+                 AND (LOCATE(LOWER(?),LOWER(CONCAT_WS(' ',h.source_key,hospital.name,a.name,
                     DATE_FORMAT(h.created_at,'%Y-%m-%d'),
                     JSON_UNQUOTE(JSON_EXTRACT(h.before_json,'$.title')),JSON_UNQUOTE(JSON_EXTRACT(h.after_json,'$.title')),
                     JSON_UNQUOTE(JSON_EXTRACT(h.before_json,'$.body')),JSON_UNQUOTE(JSON_EXTRACT(h.after_json,'$.body')),
@@ -165,6 +166,7 @@ public class CalendarHistory {
                        WHEN 'acr_doc' THEN 'ACR 서류' ELSE '' END)))>0
                 """;
             args.add(q.strip());
+            where+=HospitalSearch.CALENDAR.orInitials(q,args)+")";
         }
         long total=db.queryForObject("SELECT COUNT(*) "+where,Long.class,args.toArray());
         args.add(20L*(page-1));

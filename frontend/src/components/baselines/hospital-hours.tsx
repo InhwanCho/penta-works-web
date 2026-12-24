@@ -1,4 +1,6 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../provider/auth-provider";
@@ -87,8 +89,9 @@ export default function HospitalHours({
       typeof window === "undefined" ? "" : location.search,
     ).get("site"),
   );
-  const [search, setSearch] = useState(""),
-    [filter, setFilter] = useState("전체");
+  const {input:search,change:setSearch,term:keywordTerm} = useSearchTerm();
+  const matchName = hospitalNameMatcher(keywordTerm);
+  const [filter, setFilter] = useState("전체");
   const { hidden, update } = usePersonalVisibility(personal);
   const current = personal
     ? undefined
@@ -115,9 +118,9 @@ export default function HospitalHours({
   const groups = personal
     ? ["내가 숨긴 병원", "표시 중", "회사에서 숨김"]
     : ["시간 지정", "알림 꺼짐", "24시간 감시"];
-  const keyword = search.trim().toLowerCase();
+  const keyword = keywordTerm.toLowerCase();
   const matches = entries.filter((s) =>
-    ((s.name || "") + s.siteid).toLowerCase().includes(keyword),
+    matchName(s.name || "") || ((s.name || "") + s.siteid).toLowerCase().includes(keyword),
   );
   function group(s: SiteAlertSettings) {
     if (personal)

@@ -11,7 +11,7 @@ import PageLoader from "@/components/common/page-loader";
 
 import Link from "@/components/common/app-link";
 import { useSearchParams } from "./overlay-navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { orderHospitalDirectory } from "@/lib/hospital-directory-order";
@@ -363,16 +363,10 @@ function DirectoryIcon({ name }: { name: keyof typeof directoryPaths }) {
 
 export function WorkPage({ onlyOpen = false }: { onlyOpen?: boolean }) {
   const { session } = useAuth();
-  const [kind, setKind] = useState("ALL"),
-    [search, setSearch] = useState("");
+  const [kind, setKind] = useState("ALL");
   const [openOnly, setOpenOnly] = useState(onlyOpen),
     [page, setPage] = useState(1);
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    if (search === query) return;
-    const t = setTimeout(() => { setPage(1); setQuery(search); }, 250);
-    return () => clearTimeout(t);
-  }, [search, query]);
+  const {input:search,change:setSearch,term:query} = useSearchTerm(useCallback(() => setPage(1), []));
   const params = new URLSearchParams({
     page: String(page),
     size: "20",

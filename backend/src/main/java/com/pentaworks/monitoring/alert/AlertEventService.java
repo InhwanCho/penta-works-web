@@ -1,5 +1,6 @@
 package com.pentaworks.monitoring.alert;
 
+import com.pentaworks.monitoring.common.HospitalSearch;
 import com.pentaworks.monitoring.config.ApiPerformance;
 import com.pentaworks.monitoring.admin.AuditService;
 import com.pentaworks.monitoring.auth.CurrentUserService;
@@ -191,8 +192,9 @@ public class AlertEventService {
         if (to != null) { where.append(" AND e.occurred_at<=?"); filters.add(Timestamp.from(to)); }
         if (keyword != null && !keyword.isBlank()) {
             if (keyword.length() > 200) throw new BadRequestException("검색어는 200자 이내로 입력해주세요.");
-            where.append(" AND LOCATE(LOWER(?), LOWER(CONCAT_WS(' ',s.name,e.site_id,e.message,r.metric_key)))>0");
+            where.append(" AND (LOCATE(LOWER(?), LOWER(CONCAT_WS(' ',s.name,e.site_id,e.message,r.metric_key)))>0");
             filters.add(keyword.trim());
+            where.append(HospitalSearch.ALERT.orInitials(keyword,filters)).append(")");
         }
         if (allowedSiteIds.isEmpty()) return new EventPage(List.of(), 0, page, size,Map.of("all",0L,"open",0L,"unacknowledged",0L));
         String placeholders = String.join(",", Collections.nCopies(allowedSiteIds.size(), "?"));

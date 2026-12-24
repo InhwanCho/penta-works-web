@@ -1,8 +1,9 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
 
 import XIcon from "@/components/icons/x-icon";
 
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useState, useRef, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "@/components/common/app-link";
 import { useAuth } from "@/components/provider/auth-provider";
@@ -62,7 +63,7 @@ const origins = {
   RESTORE: "관리자 복구",
   LEGACY: "과거 삭제",
 };
-const defaults = { q: "", action: "", kind: "", origin: "", from: "", to: "" };
+const defaults = { action: "", kind: "", origin: "", from: "", to: "" };
 const dateValue = (value: string | null) =>
   value?.replace(/\.0+$/, "").replace(" ", "T") ?? "";
 function typeName(c: Change) {
@@ -345,8 +346,9 @@ function HistoryTable({ userId }: { userId: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const search = useSearchTerm(useCallback(() => {setPage(1);setNotice("");}, []));
   const params = new URLSearchParams({
-    ...filters,
+    ...filters, q:search.term,
     trash: String(trash),
     page: String(page),
   });
@@ -362,6 +364,8 @@ function HistoryTable({ userId }: { userId: number }) {
   const total = query.data?.total || 0;
   const pages = Math.max(1, Math.ceil(total / 20));
   function apply(value: typeof defaults) {
+    if (value === defaults) search.change("");
+    else search.submit();
     setDraft(value);
     setFilters(value);
     setPage(1);
@@ -457,8 +461,8 @@ function HistoryTable({ userId }: { userId: number }) {
             type="search"
             aria-label="이력 검색"
             maxLength={200}
-            value={draft.q}
-            onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+            value={search.input}
+            onChange={(e) => search.change(e.target.value)}
             placeholder="병원명, 제목, 내용, 변경자, 업무일 검색"
           />
           <button className={styles.primary}>검색</button>

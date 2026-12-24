@@ -11,6 +11,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BaroKakaoServiceTest {
     @Test
+    void waterChillerLabelInSingleAndGroupedMessages() {
+        var service = new BaroKakaoService(true, "key", "1234567890", "sender", "01012345678", false);
+        var chiller = new Transition(1, "001", "병원", "__cold_chiller__", "콜드칠러 정지 의심 (온도 차이 ≤ 0.1°C)", "°C", "HIGH", 20.0, null, 0.1, "");
+        var other = new Transition(2, "001", "병원", "achumi", "습도", "%", "HIGH", 90.0, null, 70.0, "");
+        var now = ZonedDateTime.now();
+        for (String xml : java.util.List.of(service.request("01099998888", chiller, now),
+                service.bundleRequest("01099998888", java.util.List.of(chiller, other), now))) {
+            assertTrue(xml.contains("워터칠러 정지 의심"));
+            assertFalse(xml.contains("콜드칠러"));
+        }
+    }
+
+    @Test
     void soapTransportPreservesKoreanTemplateNameAndMessage() {
         var builder = org.springframework.web.client.RestClient.builder();
         var server = org.springframework.test.web.client.MockRestServiceServer.bindTo(builder).build();

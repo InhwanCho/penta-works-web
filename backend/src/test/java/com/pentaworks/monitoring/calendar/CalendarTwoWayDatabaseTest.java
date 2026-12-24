@@ -280,6 +280,7 @@ class CalendarTwoWayDatabaseTest {
         assertEquals(2L,find("",false).get("total"));
         assertEquals(0L,find("전환된",false).get("total"));
         assertEquals(1L,find("병원",false).get("total"));
+        assertEquals(1L,find("ㅂㅇ",false).get("total"));
         assertEquals(1L,history.search(null,"지난 일정","schedule","DELETE","LEGACY",java.time.LocalDate.parse("2020-02-01"),java.time.LocalDate.parse("2020-02-01"),false,1).get("total"));
         var rows=history.history(null,0);
         for(var item:rows) {

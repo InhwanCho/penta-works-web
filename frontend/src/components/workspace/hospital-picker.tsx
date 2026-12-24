@@ -1,4 +1,5 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
 import { hospitalNameMatcher } from "@/lib/hospital-search";
 import { useForegroundLocation } from "@/components/provider/foreground-location";
 import XIcon from "@/components/icons/x-icon";
@@ -30,8 +31,8 @@ export default function HospitalPicker({
   optional?: boolean;
 }) {
   const [open, setOpen] = useState(false),
-    [query, setQuery] = useState(""),
     [active, setActive] = useState(-1);
+  const {input:query,change:setQuery,term,submit} = useSearchTerm();
   const [mobile, setMobile] = useState(false);
   const [askingAgain, setAskingAgain] = useState(false);
   const { consent, decline, location, pending, message, refresh } = useForegroundLocation();
@@ -54,15 +55,16 @@ export default function HospitalPicker({
     setQuery("");
     setActive(-1);
   }
-  const matches = hospitalNameMatcher(query);
-  const filtered = sites.filter(s => matches(s.name || s.siteDb));
+  const matches = hospitalNameMatcher(term);
+  const pendingSearch = query.trim() !== term;
+  const filtered = pendingSearch ? [] : sites.filter(s => matches(s.name || s.siteDb));
   const nearby = location && !query
     ? sites.map(site => ({ site, meters: distanceMeters(location, site) }))
         .filter(item => item.meters <= 2000)
         .sort((a, b) => a.meters - b.meters)
     : [];
   const distances = new Map(nearby.map(({ site, meters }) => [site.siteDb, meters]));
-  const regular = optional
+  const regular = optional && !query.trim()
     ? [{ siteDb: "", name: "병원과 관계없는 업무·일정" }, ...filtered]
     : filtered;
   const options = [...nearby.map(item => item.site), ...regular.filter(site => !distances.has(site.siteDb))];
@@ -117,6 +119,7 @@ export default function HospitalPicker({
               setActive(-1);
             }}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
               if (e.key === "Escape") {
                 e.preventDefault();
                 close();
@@ -135,6 +138,7 @@ export default function HospitalPicker({
               }
               if (e.key === "Enter") {
                 e.preventDefault();
+                if (query.trim() !== term) { submit(); return; }
                 if (options[active]) choose(options[active].siteDb);
               }
             }}
@@ -197,7 +201,7 @@ export default function HospitalPicker({
               </Fragment>;
             })}
             {!options.length && (
-              <li className="work-hint">검색 결과가 없습니다.</li>
+              <li className="work-hint">{pendingSearch ? "검색 중…" : "검색 결과가 없습니다."}</li>
             )}
           </ul>
         </>}

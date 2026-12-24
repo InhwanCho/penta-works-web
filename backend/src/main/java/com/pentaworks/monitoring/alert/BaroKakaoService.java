@@ -117,8 +117,12 @@ public class BaroKakaoService {
         return request(phone, grouped, now, values);
     }
 
+    private static String kakaoLabel(Transition alert) {
+        return safe(alert.metricLabel()).replace("콜드칠러 정지 의심", "워터칠러 정지 의심");
+    }
+
     private static String bundleLabel(Transition alert) {
-        String label = safe(alert.metricLabel());
+        String label = kakaoLabel(alert);
         return "METRIC_MISSING".equals(alert.eventType()) ? label.replace(" 측정 누락", "") : label;
     }
 
@@ -135,7 +139,7 @@ public class BaroKakaoService {
 
     private String request(String phone, Transition alert, ZonedDateTime now, String value) {
         String message = "[MReyes 모니터링 알림]\n\n병원명: " + safe(alert.siteName())
-            + "\n감지항목: " + safe(alert.metricLabel()) + "\n현재값: " + value
+            + "\n감지항목: " + kakaoLabel(alert) + "\n현재값: " + value
             + "\n감지시각: " + now.format(ALERT_TIME)
             + "\n\n담당자님, 상세 내용을 확인해주세요.";
         String buttonUrl = "https://app.pentaworks.net/?scrollTo="
@@ -158,7 +162,7 @@ public class BaroKakaoService {
     static String sms(Transition alert) {
         String measured = value(alert.value(), alert.unit());
         String site = safe(alert.siteName());
-        String metric = safe(alert.metricLabel());
+        String metric = kakaoLabel(alert);
         while (bytes(smsText(site, metric, measured)) > 90 && site.codePointCount(0, site.length()) > 1) {
             site = site.substring(0, site.offsetByCodePoints(0, site.codePointCount(0, site.length()) - 1));
         }

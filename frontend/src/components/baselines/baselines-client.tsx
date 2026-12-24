@@ -1,4 +1,5 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
 import WorkspaceDrawer from "../workspace/workspace-drawer";
 import SearchIcon from "@/components/icons/search-icon";
 import Link from "next/link";
@@ -23,7 +24,7 @@ import type { AlertEventSummary, SiteAlertSettings } from "@/lib/api";
 import { formatMetricMeasurement, METRICS } from "@/lib/metrics";
 import AlertHub from "./alert-hub";
 import HospitalHours, {leaveHours} from "./hospital-hours";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 
 function metricName(key: string, label?: string | null) {
@@ -107,12 +108,12 @@ function AlertEventsPanel({ onSettings, onAcknowledge, onAcknowledgeMany, onRetr
   const [selecting, setSelecting] = useState(false);
   const [page, setPage] = useState(1);
 
-  const [query, setQuery] = useState("");
+  const {input:query,change:setQuery,term:searchQuery} = useSearchTerm(useCallback(() => setPage(1), []));
   const [siteId, setSiteId] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [kind, setKind] = useState("all");
-  useEffect(() => setPage(1), [filter, query, siteId, fromDate, toDate, kind]);
+  useEffect(() => setPage(1), [filter, siteId, fromDate, toDate, kind]);
   const [selected, setSelected] = useState<number[]>([]);
   const [acknowledging, setAcknowledging] = useState<number | null>(null);
   const [bulkSaving, setBulkSaving] = useState(false);
@@ -120,8 +121,6 @@ function AlertEventsPanel({ onSettings, onAcknowledge, onAcknowledgeMany, onRetr
   const [error, setError] = useState<string | null>(null);
   const sites = availableSites.map(site => [site.siteid, site.name ?? site.siteid]);
   const { session } = useAuth();
-  const [searchQuery, setSearchQuery] = useState(query);
-  useEffect(() => { const timer = setTimeout(() => setSearchQuery(query), 300); return () => clearTimeout(timer); }, [query]);
   const params = new URLSearchParams({ page: String(page), size: "20", query: searchQuery, siteId, status: filter, kind });
   if (fromDate) params.set("from", new Date(`${fromDate}T00:00:00`).toISOString());
   if (toDate) params.set("to", new Date(`${toDate}T23:59:59.999`).toISOString());

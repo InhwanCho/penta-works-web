@@ -1,4 +1,6 @@
 "use client";
+import { useSearchTerm } from "@/hooks/use-search-term";
+import { hospitalNameMatcher } from "@/lib/hospital-search";
 import AnimatedDetails from "@/components/common/animated-details";
 
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -127,7 +129,8 @@ export default function CompanyAlertSettings({ section, onDone, siteId, metricKe
   const query = useQuery(companyAlertPolicyQuery);
   const [editor, setEditor] = useState<{section: string; revision: number; policy: Policy} | null>(()=>section && query.data?.canEdit ? {section,revision:query.data.revision,policy:query.data.policy}:null);
   const [saving, setSaving] = useState(false);
-  const [search, setSearch] = useState("");
+  const {input:search,change:setSearch,term:keywordTerm} = useSearchTerm();
+  const matchName = hospitalNameMatcher(keywordTerm);
   const [error, setError] = useState("");
   if (query.isPending) return <div className="p-6"><CircleLoader size="xs" /></div>;
   const view = query.data;
@@ -189,7 +192,7 @@ export default function CompanyAlertSettings({ section, onDone, siteId, metricKe
     <label className="block min-w-0 text-sm font-semibold">{label} ({unit})<input type="number" required min={min} max={max} step={step} className={field} value={Number.isNaN(policy[key]) ? "" : policy[key]} onChange={e=>change({[key]:e.target.valueAsNumber})}/></label>;
 
   const hospitals = view.hospitals.filter(h => (!siteId || h.siteId === siteId) &&
-    (!siteIds || siteIds.includes(h.siteId)) && (!search || h.name.includes(search) || editor?.section === `hospital:${h.siteId}`));
+    (!siteIds || siteIds.includes(h.siteId)) && (matchName(h.name) || editor?.section === `hospital:${h.siteId}`));
   const selectedHospital = siteId ? view.hospitals.find(hospital => hospital.siteId === siteId)?.name : undefined;
   return <div className={`alert-policy space-y-3 text-sm leading-relaxed ${inline ? "inline-policy" : ""}`}>
     {process.env.NEXT_PUBLIC_DEPLOY_ENV === "development" && <p className="rounded-lg bg-slate-100 p-4 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">개발용 화면 · 실제 카톡은 발송되지 않습니다.</p>}

@@ -1,5 +1,6 @@
 package com.pentaworks.monitoring.workspace;
 
+import com.pentaworks.monitoring.common.HospitalSearch;
 import com.pentaworks.monitoring.config.ApiPerformance;
 import com.pentaworks.monitoring.auth.CurrentUserService;
 import com.pentaworks.monitoring.auth.CurrentUserService.CurrentUser;
@@ -141,18 +142,7 @@ public class WorkspaceController {
         String term=query.trim();
         args.addAll(java.util.Collections.nCopies(3,term));
         String literal=" AND (LOCATE(?,w.title)>0 OR LOCATE(?,w.body)>0 OR LOCATE(?,COALESCE(h.name,s.name))>0";
-        // Generate ranges exclusively from known initial consonants, never from raw regex input.
-        String initials="ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
-        var pattern=new StringBuilder();
-        for (char c:term.toCharArray()) {
-            if (Character.isWhitespace(c)) continue;
-            int index=initials.indexOf(c);
-            if (index<0) return literal+")";
-            int first=0xAC00+index*588;
-            pattern.append('[').append((char)first).append('-').append((char)(first+587)).append(']');
-        }
-        args.add(pattern.toString());
-        return literal+" OR REPLACE(COALESCE(h.name,s.name),' ','') REGEXP ?)";
+        return literal+HospitalSearch.WORKSPACE.orInitials(term,args)+")";
     }
 
     @GetMapping("/records/search")
