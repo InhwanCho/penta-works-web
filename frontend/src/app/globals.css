@@ -5677,6 +5677,16 @@ html dialog :is(.work-primary,.action-save):enabled:not(.action-cancel,.action-d
   .dark .monitor-row { --monitor-row-hover: #203c54; }
 }
 
+/* WebKit restores focus to the cell when the detail drawer closes.
+   Keep the entire focus indicator inside the grid, clear of the sticky column. */
+.monitor-row td[tabindex]:focus {
+  outline: 2px solid #286a9e;
+  outline-offset: -3px;
+}
+.dark .monitor-row td[tabindex]:focus {
+  outline-color: #93c5fd;
+}
+
 .monitor-help summary {
   display:flex; align-items:center; gap:7px; min-height:56px; padding:3px 3px 0;
   border-bottom:3px solid transparent; font-size:14px; font-weight:700;
