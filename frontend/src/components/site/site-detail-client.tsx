@@ -2,7 +2,6 @@
 import AnimatedDetails from "@/components/common/animated-details";
 
 import { HospitalProfile } from "@/components/workspace/hospital-profile";
-import PressureRecovery from "./pressure-recovery";
 import HospitalSection from "./hospital-section";
 import PeriodDateTimePicker from "./period-date-time-picker";
 import ChevronDownIcon from "@/components/icons/chevron-down-icon";
@@ -101,7 +100,6 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     from,
     to,
   );
-  const detailSiteId = data?.site.siteDb ?? "";
   const openedSite = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (isLoading || !data || openedSite.current === slug) return;
@@ -531,7 +529,6 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
                   <p className="mt-2">선택한 기간에 측정된 값이 없습니다.</p>
                 </div>
               )}
-              {metric.key === "hepres" && <PressureRecovery slug={slug} site={detailSiteId} until={periodActive ? to : null} />}
             </div>
           ))}
       </div>
