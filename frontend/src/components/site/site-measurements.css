@@ -74,8 +74,8 @@
   color: var(--work-focus);
   font-weight: 700;
 }
-.site-measurements [data-site-chart] { border-radius: 13px; border-color: var(--work-line); }
-.site-measurements [data-site-chart] > div:first-child { padding: 12px 13px 0; border: 0; }
+.site-measurements [data-site-chart]:not([data-site-chart=desktop]) { border-radius: 13px; border-color: var(--work-line); }
+.site-measurements [data-site-chart]:not([data-site-chart=desktop]) > div:first-child { padding: 12px 13px 0; border: 0; }
 .site-plot-title {
   display: flex;
   align-items: center;
@@ -129,9 +129,6 @@
     font-size: 13px;
   }
   .site-metric-options button span { font-size: 15px; margin-right: 7px; }
-  .site-measurements [data-site-chart] > div:first-child { padding: 16px 20px 4px; }
-  .site-measurements [data-site-chart] > div:last-child { padding: 8px 16px 12px; }
-  .site-plot-title > div strong { font-size: 15px; }
   .site-plot-reading { font-size: 22px; }
   .site-plot-reading small { font-size: 14px; }
 }

@@ -194,7 +194,8 @@ export function TimeSeriesLines({
 
   const [zoomReady, setZoomReady] = React.useState(false);
   const [zoomRange, setZoomRange] = React.useState<{ min: number; max: number } | null>(null);
-  const loadZoom = labels.length > 2;
+  const desktop = layout === "desktop";
+  const loadZoom = desktop && labels.length > 2;
   const rememberRange = ({ chart }: { chart: ChartJS }) => {
     const { min, max } = chart.scales.x;
     setZoomRange(min === 0 && max === labels.length - 1 ? null : { min, max });
@@ -224,7 +225,7 @@ export function TimeSeriesLines({
   }, [loadZoom]);
 
   const compact = layout === "grid";
-  const maxTicksLimit = compact ? 2 : layout === "desktop" ? 6 : 5;
+  const maxTicksLimit = desktop ? Math.min(labels.length, dark ? 18 : 22) : compact ? 2 : 5;
   const times = points.map((point) => point.timeMs);
   const renderedSeries = series.map((item) => interpolateChartGaps(points.map((point) => toNumber(point[item.key])), times));
   const estimateColor = dark ? "#fca5a5" : "#b91c1c";
@@ -235,7 +236,7 @@ export function TimeSeriesLines({
     datasets: series.map((s, idx) => {
       const base = palette[idx % palette.length];
       const { displayed, estimated } = renderedSeries[idx];
-      const measuredColor = dark ? base : "#216bdb";
+      const measuredColor = dark ? base : desktop ? hexToRgba(base, 0.65) : "#216bdb";
 
       return {
         label: s.name,
@@ -254,8 +255,8 @@ export function TimeSeriesLines({
           borderColor: ({ p0DataIndex, p1DataIndex }) => estimated.has(p0DataIndex) || estimated.has(p1DataIndex) ? estimateColor : measuredColor,
           borderDash: ({ p0DataIndex, p1DataIndex }) => estimated.has(p0DataIndex) || estimated.has(p1DataIndex) ? [5, 4] : [],
         } : undefined,
-        fill: true,
-        backgroundColor: hexToRgba(base, 0.07),
+        fill: !desktop,
+        backgroundColor: desktop ? "transparent" : hexToRgba(base, 0.07),
       };
     }),
   };
@@ -316,8 +317,8 @@ export function TimeSeriesLines({
     },
     scales: {
       x: {
-        // Keep both endpoints visible on small charts, including after pinch zoom.
-        afterBuildTicks: scale => {
+        // Keep both endpoints visible on small charts.
+        afterBuildTicks: desktop ? undefined : scale => {
           const ticks = scale.ticks;
           if (ticks.length > maxTicksLimit) {
             scale.ticks = Array.from({ length: maxTicksLimit }, (_, i) =>
@@ -334,10 +335,10 @@ export function TimeSeriesLines({
             dark ? "--color-text-dark-primary" : "--color-text-secondary",
             dark ? "rgba(255,255,255,0.70)" : "rgba(51,65,85,0.72)",
           ),
-          minRotation: 0,
-          maxRotation: 0,
-          align: "inner",
-          autoSkip: false,
+          minRotation: desktop ? 45 : 0,
+          maxRotation: desktop ? 45 : 0,
+          align: desktop ? "end" : "inner",
+          autoSkip: desktop,
           maxTicksLimit,
           font: { size: 10 },
           padding: 2,
@@ -348,7 +349,7 @@ export function TimeSeriesLines({
       y: {
         display: !compact,
         ticks: {
-          maxTicksLimit: 5,
+          ...(!desktop && { maxTicksLimit: 5 }),
           color: cssVar(
             dark ? "--color-text-dark-primary" : "--color-text-secondary",
             dark ? "rgba(255,255,255,0.70)" : "rgba(51,65,85,0.72)",
@@ -386,7 +387,7 @@ export function TimeSeriesLines({
         className="w-full min-w-0 max-w-full overflow-hidden px-2 py-3"
       >
         <Line
-          key={zoomReady ? "zoom" : "static"}
+          key={loadZoom && zoomReady ? "zoom" : "static"}
           className="site-chart-canvas"
           plugins={[midnightGuides]}
           data={data}

@@ -183,6 +183,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     if (focused !== currentFocus) setFocused(currentFocus);
   }, [currentFocus, data, focused, metrics.length, selected, selection]);
 
+  const chartLayout = mode === "grid" && visibleMetrics.length === 1 ? "single" : mode;
   const requestedMetric = sp.get("metric");
   const chartTarget = useRef<HTMLDivElement>(null);
   const openedMetric = useRef<string | null>(null);
@@ -419,7 +420,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         aria-busy={isFetching}
         style={{ scrollMarginTop: "calc(68px + env(safe-area-inset-top, 0px))" }}
         className={
-          mode === "grid"
+          chartLayout === "grid"
             ? "relative grid min-w-0 grid-cols-2 gap-2 lg:gap-3"
             : "relative grid min-w-0 grid-cols-1 gap-3"
         }
@@ -442,8 +443,8 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
               {points.some((point) => point[metric.key] != null) ? (
                 <TimeSeriesLines
                   key={`${slug}:${from}:${to}:${mode}:${metric.key}`}
-                  layout={mobile ? mode : "desktop"}
-                  title={metric.label ?? metric.code}
+                  layout={mobile ? chartLayout : "desktop"}
+                  title={mobile ? metric.label ?? metric.code : metricTitle(metric)}
                   headerExtra={
                     <strong className="site-plot-reading">
                       {formatMetricMeasurement(rowsDesc[0]?.[metric.key])} <small>{metric.unit}</small>
@@ -452,7 +453,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
                   showMidnightGuides={periodActive}
                   points={points}
                   series={[{ key: metric.key, name: metricTitle(metric) }]}
-                  height={mobile ? { single: 246, grid: 105, list: 152 }[mode] : { single: 420, grid: 164, list: 215 }[mode]}
+                  height={mobile ? { single: 246, grid: 105, list: 152 }[chartLayout] : chartLayout === "grid" ? 190 : 280}
                 />
               ) : (
                 <div className="dark:bg-background-dark-card rounded-lg border bg-white p-4 text-sm">
