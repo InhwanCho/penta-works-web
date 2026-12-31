@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "@/components/common/app-link";
+import CircleLoader from "@/components/icons/circle-loader";
 import WorkspaceDrawer from "../workspace/workspace-drawer";
 import { useAuth } from "@/components/provider/auth-provider";
 import { apiFetch } from "@/lib/api";
@@ -248,7 +249,7 @@ export default function DashboardMetricInfo({
       onClose={onClose}
     >
       <div
-        className="metric-body"
+        className={series || query.isError ? "metric-body" : "metric-body metric-loading"}
         data-level={value == null && r?.level === "NORMAL" ? undefined : r?.level}
       >
         <div className="metric-row">
@@ -411,12 +412,7 @@ export default function DashboardMetricInfo({
             측정 이력 불러오기 실패 · 다시 시도
           </button>
         ) : (
-          <p
-            role="status"
-            className="metric-empty"
-          >
-            측정 이력을 불러오는 중…
-          </p>
+          <CircleLoader size="lg" className="flex-1" />
         )}
       </div>
       <footer>

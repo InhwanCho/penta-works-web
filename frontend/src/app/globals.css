@@ -3839,15 +3839,47 @@ html.dark {
 .work-overview .overview-calendar-inner .weekdays { padding: 2px 0; margin-bottom: 4px; font-size: .6875rem; font-weight: 600; background: transparent; }
 .work-overview .work-calendar .work-calendar-day { position: relative; min-height: 96px; padding: 4px 4px 5px; gap: 2px; border: 1px solid var(--work-line); border-radius: 10px; background: var(--work-paper); text-align: left; box-shadow: none; }
 .work-overview .work-calendar .work-calendar-day > span { align-self: flex-start; margin: 0; min-width: 1.25rem; width: 1.25rem; height: 1.25rem; line-height: 1.25rem; font-size: .75rem; font-weight: 600; background: transparent; color: var(--work-ink); }
-.work-overview .work-calendar { --sunday: #ad3936; --saturday: #315f98; --today: #206681; }
-.dark .work-overview .work-calendar { --sunday: #ffaca6; --saturday: #9ac9ff; --today: #9edaf0; }
+.work-overview .work-calendar { --sunday: #ad3936; --saturday: #315f98; --today: #175fbe; }
+.dark .work-overview .work-calendar { --sunday: #ffaca6; --saturday: #9ac9ff; --today: #8ec5ff; }
 .work-overview .work-calendar .work-calendar-day:nth-child(7n+1) > span { color: var(--sunday); }
 .work-overview .work-calendar .work-calendar-day:nth-child(7n) > span { color: var(--saturday); }
 .work-overview .work-calendar .work-calendar-day.outside { background: var(--work-bg); }
 .work-overview .work-calendar .work-calendar-day.outside > span { color: var(--work-muted); font-weight: 400; }
 .work-overview .work-calendar .work-calendar-day.selected { border-color: #7babbf; background: var(--work-paper) !important; }
 .work-overview .work-calendar .work-calendar-day.selected::after { content: none; }
-.work-overview .work-calendar .work-calendar-day.today > span { background: #206681; color: #fff; border-radius: 50%; font-weight: 800; }
+.work-overview .work-calendar .work-calendar-day.today {
+  width: 100%;
+  box-sizing: border-box;
+  container-type: inline-size;
+  background: color-mix(in srgb, var(--today) 7%, var(--work-paper));
+}
+.work-overview .work-calendar .work-calendar-day.today::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--today);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.work-overview .work-calendar .work-calendar-day.today > span:first-child {
+  background: var(--today);
+  color: var(--work-paper);
+  border-radius: 999px;
+  font-weight: 800;
+}
+@container (min-width: 80px) {
+  .work-overview .work-calendar .work-calendar-day.today > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .work-overview .work-calendar .work-calendar-day.today > span:first-child::after {
+    content: "오늘";
+    font-size: 11px;
+  }
+}
 @media (hover: hover) { .work-overview .work-calendar .work-calendar-day:hover { border-color: #7babbf; } }
 .work-overview .work-calendar .work-calendar-tags { margin-top: 0; gap: 2px; }
 .work-overview .work-calendar .work-calendar-tags > span { padding: 1px 4px; border-radius: 5px; font-size: .625rem; font-weight: 600; line-height: 1.35; }
@@ -4192,7 +4224,6 @@ html:not(.dark) .work-calendar .overview-month-picker:focus-within { outline-col
 @media(hover:hover) {
   html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar :is(.calendar-toolbar-action,.calendar-month-navigation button):hover { background:#edf3fa !important; color:#1d426b !important; }
 }
-html:not(.dark) .work-overview .work-calendar .work-calendar-day.today > span { background:#2162ae; }
 html:not(.dark) .workspace-frame .work-overview .work-calendar .work-calendar-toolbar :is(button,a):focus-visible { outline:2px solid #2162ae; outline-offset:2px; }
 .calendar-month-navigation button svg { width:18px; height:18px; }
 .calendar-month-navigation .overview-month-picker strong { line-height:20px; }
@@ -5319,6 +5350,7 @@ html:not(.dark) .work-day-dialog.preparation-composer-dialog > header { backgrou
 .metric-legend span { display:flex; align-items:center; gap:4px; border-color:var(--work-focus); }
 .metric-legend span::before { content:""; width:14px; border-top:2px dashed; border-color:inherit; }
 .metric-legend span:first-child::before { border-top-style:solid; }
+.metric-sheet .metric-loading { display:flex; flex-direction:column; }
 .metric-empty { padding:30px 0; text-align:center; color:var(--work-muted); }
 .metric-sheet details { border-top:1px solid var(--work-line); }
 .metric-sheet summary { cursor:pointer; min-height:48px; font-weight:650; list-style:none; }
