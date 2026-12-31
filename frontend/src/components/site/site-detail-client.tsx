@@ -514,13 +514,11 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
                 <TimeSeriesLines
                   key={`${slug}:${from}:${to}:${mode}:${metric.key}`}
                   title={metricTitle(metric)}
-                  zoomControls={mode === "single"}
                   headerExtra={<div className="site-chart-reading"><span>{periodActive ? "기간 마지막 값" : "최신 값"} <strong>{formatMetricMeasurement(rowsDesc[0]?.[metric.key], metric.unit)}</strong></span>{mode !== "single" && <button type="button" aria-label={`${metricTitle(metric)} 크게 보기`} onClick={() => { setFocused(metric.key); setMode("single"); }}>크게 보기</button>}</div>}
                   showMidnightGuides={periodActive}
                   points={points}
                   series={[{ key: metric.key, name: metricTitle(metric) }]}
                   height={mode === "grid" ? 190 : 280}
-                  interactive={false}
                 />
               ) : (
                 <div className="dark:bg-background-dark-card rounded-lg border bg-white p-4 text-sm">

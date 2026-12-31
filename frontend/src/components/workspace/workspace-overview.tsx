@@ -547,14 +547,16 @@ export default function OverviewPage() {
                 type: calendarColor(d.type),
               })),
             ];
+            const isActive = dayOpen && selected === day;
             return (
               <button
                 key={day}
                 type="button"
                 aria-label={`${dateLabel(day)}, 기록 ${logs.length}건, 일정 ${events.length}건, 점검 예정 ${dueItems.length}건${dates.has(day)?", 준비물 있음":""}`}
                 aria-haspopup="dialog"
-                aria-pressed={selected === day}
-                className={`work-calendar-day ${day.slice(0, 7) !== month ? "outside" : ""} ${selected === day ? "selected" : ""} ${today === day ? "today" : ""}`}
+                aria-current={today === day ? "date" : undefined}
+                aria-expanded={isActive}
+                className={`work-calendar-day ${day.slice(0, 7) !== month ? "outside" : ""} ${isActive ? "selected" : ""} ${today === day ? "today" : ""}`}
                 onClick={() => {
                   setOpenChecklist(undefined);
                   setSelected(day);
@@ -774,7 +776,24 @@ export default function OverviewPage() {
                     {d.scheduled && <button type="button" className="visit-subject" onClick={openDay}>{d.scheduled.body?.trim()||d.scheduled.title}</button>}
                     {(!d.scheduled||d.type==="PM") && <InspectionSourceRecord previous lastPmDate={d.lastPmDate} siteId={d.siteId} type={d.type} onOpen={openWorkspaceOverlay} />}
                   </div>
-                  {d.type !== "PM" ? <button type="button" className="due-readonly" onClick={openDay}>{d.scheduled?"방문일":"예정일"} {d.scheduled?withWeekday(d.date):d.date}</button> :
+                  {d.type !== "PM" ? (
+                    d.scheduled ? (
+                      <button type="button" className="due-readonly" onClick={openDay}>
+                        방문일 {withWeekday(d.date)}
+                      </button>
+                    ) : (
+                      <div className="inspection-due-date">
+                        <label htmlFor={`due-${d.siteId}-${encodeURIComponent(d.type)}`}>예정일</label>
+                        <input
+                          id={`due-${d.siteId}-${encodeURIComponent(d.type)}`}
+                          aria-label={`${d.type} 예정일`}
+                          readOnly
+                          type="text"
+                          value={d.date.replaceAll("-", ". ") + "."}
+                        />
+                      </div>
+                    )
+                  ) :
                     d.scheduled ? <PmDateEditor siteId={d.siteId} schedule={d.scheduled} date={d.date}/> : <InspectionDueDate siteId={d.siteId} type="PM" date={d.date} overridden={!!plans.get(d.siteId)?.pmOverride} automaticDate={d.automaticDate||null} />}
                   <span className={`work-badge overview-due-count ${d.days < 0 && !d.scheduled ? "overdue" : d.days <= 14 ? "soon" : ""}`}>{d.days < 0 ? d.scheduled?"진행 중":`${-d.days}일 지남` : `D-${d.days}`}</span>
                 </div>;

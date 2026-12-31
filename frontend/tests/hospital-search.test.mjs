@@ -21,3 +21,10 @@ test("normal substring, Latin case, literals and clearing work",()=>{
   assert.ok(match(" ")("일등병원"));
   assert.ok(!match(".*")("일등병원"));
 });
+test("Dubeolsik keys match Korean initials while preserving literal English names",()=>{
+  for (const query of ["ㅂㄹㅅㄹ", "qftf", "qf tf", "qㄹtf"]) assert.ok(match(query)("바른사랑"));
+  assert.ok(match("Rc")("서울까치의원"));
+  assert.ok(match("QFTF")("Qftf Clinic"));
+  assert.ok(!match("qftf")("바른서울"));
+  assert.ok(!match("qk")("바른사랑"));
+});

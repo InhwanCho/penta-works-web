@@ -172,8 +172,6 @@ export function TimeSeriesLines({
   points,
   series,
   height = 280,
-  interactive = true,
-  zoomControls = false,
   showMidnightGuides = false,
   periodLabel,
   headerExtra,
@@ -182,8 +180,6 @@ export function TimeSeriesLines({
   points: TimeSeriesPoint[];
   series: Series[];
   height?: number;
-  interactive?: boolean;
-  zoomControls?: boolean;
   showMidnightGuides?: boolean;
   periodLabel?: string;
   headerExtra?: React.ReactNode;
@@ -196,13 +192,11 @@ export function TimeSeriesLines({
 
   const [zoomReady, setZoomReady] = React.useState(false);
   const [zoomRange, setZoomRange] = React.useState<{ min: number; max: number } | null>(null);
-  const showZoomButton = zoomControls && labels.length > 2;
-  const zoomed = showZoomButton && zoomRange !== null;
-  const loadZoom = interactive || showZoomButton;
-
-  function toggleZoom() {
-    setZoomRange(zoomed ? null : { min: Math.floor(labels.length / 2), max: labels.length - 1 });
-  }
+  const loadZoom = labels.length > 2;
+  const rememberRange = ({ chart }: { chart: ChartJS }) => {
+    const { min, max } = chart.scales.x;
+    setZoomRange(min === 0 && max === labels.length - 1 ? null : { min, max });
+  };
 
   React.useEffect(() => {
     if (!loadZoom) return;
@@ -263,7 +257,6 @@ export function TimeSeriesLines({
   };
 
   const options: ChartOptions<"line"> = {
-    // Reading values is always available. `interactive` only controls zoom/pan.
     events: ["mousemove", "mouseout", "click", "touchstart", "touchmove", "touchend"],
     responsive: true,
     maintainAspectRatio: false,
@@ -301,20 +294,17 @@ export function TimeSeriesLines({
         ? {
             zoom: {
               zoom: {
-                wheel: { enabled: interactive },
-                pinch: { enabled: interactive },
+                pinch: { enabled: true },
                 mode: "x",
+                onZoomComplete: rememberRange,
               },
               pan: {
-                enabled: interactive || zoomed,
+                enabled: true,
                 mode: "x",
-                modifierKey: interactive ? "shift" : undefined,
-                onPanComplete: ({ chart }) => {
-                  if (zoomed) setZoomRange({ min: chart.scales.x.min, max: chart.scales.x.max });
-                },
+                onPanComplete: rememberRange,
               },
               limits: {
-                x: { min: 0, max: Math.max(0, labels.length - 1) },
+                x: { min: 0, max: labels.length - 1, minRange: 1 },
               },
             },
           }
@@ -323,7 +313,7 @@ export function TimeSeriesLines({
     scales: {
       x: {
         // Retain the viewport when the chart refreshes its data or options.
-        ...(zoomed && zoomRange ? {
+        ...(loadZoom && zoomRange ? {
           min: Math.min(zoomRange.min, labels.length - 2),
           max: Math.min(zoomRange.max, labels.length - 1),
         } : {}),
@@ -361,32 +351,15 @@ export function TimeSeriesLines({
   return (
     <section className="dark:bg-background-dark-card dark:border-background-dark-secondary w-full min-w-0 max-w-full overflow-hidden rounded-lg border bg-white shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)]">
       <div className="dark:border-background-dark-secondary/60 border-b border-border/60 px-4 py-3">
-        <div className={showZoomButton ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3" : "min-w-0"}>
-          <div className="min-w-0 space-y-1">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <strong className="text-text-major dark:text-text-dark-primary text-sm font-semibold tracking-tight">
-                {title}
-              </strong>
-              {periodLabel && <span className="rounded-md bg-sky-50 px-2 py-1 text-xs font-bold text-sky-800 dark:bg-sky-950/50 dark:text-sky-200">기간 조회</span>}
-            </div>
-            {headerExtra}
+        <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <strong className="text-text-major dark:text-text-dark-primary text-sm font-semibold tracking-tight">
+              {title}
+            </strong>
+            {periodLabel && <span className="rounded-md bg-sky-50 px-2 py-1 text-xs font-bold text-sky-800 dark:bg-sky-950/50 dark:text-sky-200">기간 조회</span>}
           </div>
-          {showZoomButton && <div className="flex shrink-0 items-center gap-2">
-            <span aria-hidden={!zoomed} className={`${zoomed ? "" : "invisible"} text-text-secondary dark:text-text-dark-primary/70 w-14 shrink-0 text-right text-[10px] leading-4 sm:w-auto sm:text-xs`}>좌우로 밀어 이동</span>
-            <button
-              type="button"
-              className="min-h-11 shrink-0 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary transition-colors hover:bg-[var(--surface-hover)] active:bg-[var(--surface-hover)] disabled:opacity-50 dark:text-text-dark-primary"
-              disabled={!zoomReady}
-              aria-label={`${title} 그래프 ${zoomed ? "축소" : "확대"}`}
-              onClick={toggleZoom}
-            >{zoomed ? "− 축소" : "+ 확대"}</button>
-          </div>}
+          {headerExtra}
         </div>
-        {interactive && <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-text-secondary dark:text-text-dark-primary/50 hidden text-[11px] font-medium sm:inline">
-            휠/핀치 확대 · Shift + 드래그 이동
-          </span>
-        </div>}
         {hasEstimates && <p className="mt-2 flex items-center gap-2 text-xs text-text-secondary dark:text-text-dark-primary/70">
           <span aria-hidden="true" className="w-5 border-t-2 border-dashed" style={{ borderColor: estimateColor }} />
           측정 누락 구간 추정값
@@ -399,6 +372,8 @@ export function TimeSeriesLines({
         className="w-full min-w-0 max-w-full overflow-hidden px-2 py-3"
       >
         <Line
+          key={zoomReady ? "zoom" : "static"}
+          className="site-chart-canvas"
           plugins={[midnightGuides]}
           data={data}
           options={options}

@@ -13,10 +13,13 @@ public enum HospitalSearch {
         if (term.isBlank()) return "";
         // Generate ranges exclusively from known initial consonants, never from raw regex input.
         String initials="ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+        String keys="rRseEfaqQtTdwWczxvg";
         var pattern=new StringBuilder();
         for (char c:term.toCharArray()) {
             if (Character.isWhitespace(c)) continue;
             int index=initials.indexOf(c);
+            if (index<0) index=keys.indexOf(c);
+            if (index<0) index=keys.indexOf(Character.toLowerCase(c));
             if (index<0) return "";
             int first=0xAC00+index*588;
             pattern.append('[').append((char)first).append('-').append((char)(first+587)).append(']');
