@@ -246,6 +246,15 @@ export default function DashboardMetricInfo({
     <WorkspaceDrawer
       className="metric-sheet"
       title={row.name || siteId}
+      titleContent={
+        <Link
+          href={`/sites/${encodeURIComponent(siteId)}`}
+          onNavigate={onClose}
+          className="inline underline-offset-4 hover:underline focus-visible:underline"
+        >
+          {row.name || siteId}
+        </Link>
+      }
       onClose={onClose}
     >
       <div

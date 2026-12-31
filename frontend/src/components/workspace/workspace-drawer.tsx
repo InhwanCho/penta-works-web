@@ -10,8 +10,9 @@ let openDrawers = 0;
 let previousBodyOverflow = "";
 
 /** Shared bottom drawer. Native dialogs preserve focus and Escape behavior when stacked. */
-export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, scrollKey, children, className = "" }: {
+export default function WorkspaceDrawer({ title, titleContent, onClose, onBack, onOpenDetail, scrollKey, children, className = "" }: {
   title: string;
+  titleContent?: ReactNode;
   onClose: () => void;
   onBack?: () => void;
   onOpenDetail?: (href: string) => void;
@@ -132,7 +133,7 @@ export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, 
   const dragHandlers = {
     onPointerDown(event: PointerEvent<HTMLDivElement | HTMLElement>) {
       if (!mobile || maximized) return;
-      if (event.target instanceof Element && event.target.closest("button")) return;
+      if (event.target instanceof Element && event.target.closest("button, a")) return;
       gesture.current = { id: event.pointerId, y: event.clientY, at: event.timeStamp };
       event.currentTarget.setPointerCapture(event.pointerId);
     },
@@ -172,7 +173,7 @@ export default function WorkspaceDrawer({ title, onClose, onBack, onOpenDetail, 
     <div className={`workspace-drawer-grip${mobile && !maximized ? "" : " hidden"}`} {...dragHandlers}><span /></div>
     <header {...dragHandlers}>
       {onBack && <button type="button" className="drawer-back" onClick={onBack} aria-label="이전 상세로"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>}
-      <h2 id={titleId}>{title}</h2>
+      <h2 id={titleId}>{titleContent ?? title}</h2>
       {mobile && <button type="button" className="day-close drawer-maximize" aria-label={maximized ? "화면 축소" : "화면 최대화"} aria-pressed={maximized}
         onClick={() => { gesture.current = null; setOffset(0); setMaximized(value => !value); }}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

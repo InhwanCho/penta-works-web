@@ -32,7 +32,7 @@ export default function HospitalDetailTabs({ monitoringConnected, management, hi
     return () => window.removeEventListener("hashchange", reveal);
   }, []);
   if (!monitoringConnected) return <>{history}{management}</>;
-  const tabs = [{ key: "measurements", label: "측정값" }, { key: "history", label: "정비이력" }, { key: "management", label: "병원 정보·관리" }] as const;
+  const tabs = [{ key: "measurements", label: "측정값" }, { key: "history", label: "정비이력" }, { key: "management", label: <>병원 정보<span className="hidden sm:inline">·관리</span></> }] as const;
   return <>
     <div className="hospital-detail-tabs" role="tablist" aria-label="병원 상세 보기">
       {tabs.map((tab, index) => <button key={tab.key} ref={node => { buttons.current[index] = node; }}

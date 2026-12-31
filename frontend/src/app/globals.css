@@ -3617,7 +3617,7 @@ html.dark {
 .reference-choices input { accent-color: #1967d2; }
 @media (max-width: 639px) {
   .workspace-frame .hospital-detail-tabs { gap: 6px; }
-  .workspace-frame .hospital-detail-tabs > button { flex: 1 1 auto; padding-inline: 6px; white-space: normal; }
+  .workspace-frame .hospital-detail-tabs > button { flex: 1 1 0; padding-inline: 6px; }
 }
 @media (max-width: 374px) {
   .site-chart-modes > button { gap: 3px; padding-inline: 3px; white-space: normal; }
