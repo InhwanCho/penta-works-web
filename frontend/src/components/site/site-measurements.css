@@ -84,7 +84,7 @@
   flex-wrap: wrap;
   overflow-wrap: anywhere;
 }
-.site-plot-reading { font-size: 21px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.site-plot-reading { font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .site-plot-reading small { font-size: 12px; font-weight: 500; color: var(--work-muted); }
 [data-site-chart=grid] .site-plot-title { display: grid; gap: 4px; }
 [data-site-chart=grid] .site-plot-title > div strong { font-size: 13px; }
@@ -129,8 +129,6 @@
     font-size: 13px;
   }
   .site-metric-options button span { font-size: 15px; margin-right: 7px; }
-  .site-plot-reading { font-size: 22px; }
-  .site-plot-reading small { font-size: 14px; }
 }
 @media (hover: hover) {
   .site-measurements button[aria-pressed=false]:hover {
