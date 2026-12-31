@@ -1,4 +1,5 @@
 "use client";
+import CircleLoader from "@/components/icons/circle-loader";
 
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -103,7 +104,7 @@ export default function AddressField({ value, onChange, detail, onDetailChange, 
         </button>
       </div>
       {open && <div id={`${id}-search`} className="mt-2">
-        {state === "loading" && <p role="status" className="work-hint">주소 검색을 불러오는 중…</p>}
+        {state === "loading" && <CircleLoader size="m" label="주소 검색을 불러오는 중" />}
         {state === "error" && <p role="alert" className="work-error">주소 검색을 불러오지 못했습니다. 검색을 닫고 다시 열어주세요.</p>}
         <div ref={container} className={state === "error" ? "hidden" : "h-[22rem] max-h-[55dvh] overflow-hidden rounded-lg border"} />
       </div>}

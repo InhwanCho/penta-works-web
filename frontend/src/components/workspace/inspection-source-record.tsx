@@ -1,4 +1,5 @@
 "use client";
+import CircleLoader from "@/components/icons/circle-loader";
 import { withWeekday } from "@/lib/relative-day";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/components/provider/auth-provider";
@@ -49,7 +50,7 @@ export default function InspectionSourceRecord({
     .sort((a, b) => b.workDate.localeCompare(a.workDate) || b.id - a.id);
   const record = records?.[0];
   if (query.isPending)
-    return <p className="work-hint">기준 업무 불러오는 중…</p>;
+    return <CircleLoader inline size="s" label="기준 업무 불러오는 중" />;
   if (query.error)
     return (
       <button

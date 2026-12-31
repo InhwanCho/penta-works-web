@@ -495,8 +495,8 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
             : "relative grid min-w-0 grid-cols-1 gap-3"
         }
       >
-        {isPlaceholderData && <div className="absolute inset-0 z-10 grid place-items-center rounded-lg bg-white/85 dark:bg-background-dark-card/85" role="status" aria-live="polite">
-          <span className="inline-flex items-center gap-2 text-sm"><CircleLoader size="xs" inline />조회 중…</span>
+        {isPlaceholderData && <div className="absolute inset-0 z-10 grid place-items-center rounded-lg bg-white/85 dark:bg-background-dark-card/85">
+          <CircleLoader size="lg" inline label="측정 이력 조회 중" />
         </div>}
         {points.length === 0 && (
           <div className="text-text-secondary dark:border-background-dark-secondary dark:bg-background-dark-card dark:text-text-dark-primary/60 rounded-lg border bg-white p-5 text-sm">

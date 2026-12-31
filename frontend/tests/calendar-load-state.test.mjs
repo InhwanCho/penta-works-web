@@ -18,3 +18,11 @@ test('calendar distinguishes successful empty results, loading and failure and s
   const button = failed.props.children.find((child) => child?.type === 'button');
   button.props.onClick(); assert.equal(calls, 1);
 });
+
+test('month grid shares one loading indicator across records, schedules and planning', () => {
+  const month = input.slice(input.indexOf('<CalendarLoadState'), input.indexOf('<div className="work-calendar-legend"'));
+  assert.equal(month.match(/<CircleLoader\b/g)?.length, 1);
+  assert.match(month, /planningLoading && !planningFailed && !dayOpen/);
+  assert.doesNotMatch(month, /pending=\{(?!false)/);
+  assert.match(month, /retry=\{retryPlanning\}/);
+});

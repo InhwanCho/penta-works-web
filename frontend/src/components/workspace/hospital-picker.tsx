@@ -1,4 +1,5 @@
 "use client";
+import CircleLoader from "@/components/icons/circle-loader";
 import { useSearchTerm } from "@/hooks/use-search-term";
 import { hospitalNameMatcher } from "@/lib/hospital-search";
 import { useForegroundLocation } from "@/components/provider/foreground-location";
@@ -159,7 +160,7 @@ export default function HospitalPicker({
             </div>
           ) : (
             <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
-              <span role="status">{pending ? "위치 확인 중…" : message}</span>
+              {pending ? <CircleLoader size="s" inline label="위치 확인 중" /> : <span role="status">{message}</span>}
               <button type="button" disabled={pending}
                 onClick={() => mobile && consent === false ? setAskingAgain(true) : refresh()}
                 className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-50">
@@ -201,7 +202,7 @@ export default function HospitalPicker({
               </Fragment>;
             })}
             {!options.length && (
-              <li className="work-hint">{pendingSearch ? "검색 중…" : "검색 결과가 없습니다."}</li>
+              <li className="work-hint">{pendingSearch ? <CircleLoader size="s" inline label="병원 검색 중" /> : "검색 결과가 없습니다."}</li>
             )}
           </ul>
         </>}

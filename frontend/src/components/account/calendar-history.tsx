@@ -1,4 +1,5 @@
 "use client";
+import CircleLoader from "@/components/icons/circle-loader";
 import { useSearchTerm } from "@/hooks/use-search-term";
 
 import XIcon from "@/components/icons/x-icon";
@@ -547,7 +548,7 @@ function HistoryTable({ userId }: { userId: number }) {
       {notice && <p role="status">{notice}</p>}
       <div className={"work-panel "+styles.records}>
         {query.isPending ? (
-          <p className={styles.empty}>조회 중…</p>
+          <CircleLoader size="m" label="캘린더 이력 조회 중" />
         ) : query.isError ? (
           <p className={styles.empty}>
             조회하지 못했습니다.{" "}

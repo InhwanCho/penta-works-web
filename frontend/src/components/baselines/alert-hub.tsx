@@ -1,4 +1,5 @@
 "use client";
+import CircleLoader from "@/components/icons/circle-loader";
 import { useSearchTerm } from "@/hooks/use-search-term";
 import { hospitalNameMatcher } from "@/lib/hospital-search";
 import { useEffect, useState } from "react";
@@ -126,7 +127,7 @@ function Check({
             ? "수신 병원에서 제외됨"
             : !status || hours.isError
               ? hours.isPending
-                ? "감시 시간 확인 중"
+                ? <CircleLoader size="s" inline label="감시 시간 확인 중" />
                 : "감시 시간 확인 불가"
               : !status.monitoring
                 ? status.label || "감시 시간 외"
@@ -231,7 +232,7 @@ export default function AlertHub({
       </p>
     );
   if ((!mine && !company.data) || !prefs.data || !opts.data)
-    return <p role="status">설정을 불러오는 중…</p>;
+    return <CircleLoader size="lg" label="설정을 불러오는 중" />;
   const o = opts.data,
     p = prefs.data.preferences ?? empty;
   const active = entries.filter((s) => s.dashboardVisible && s.alertsEnabled);

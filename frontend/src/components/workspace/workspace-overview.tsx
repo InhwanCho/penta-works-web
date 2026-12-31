@@ -398,27 +398,15 @@ export default function OverviewPage() {
           <Link className="calendar-toolbar-action calendar-records-link" href="/work">업무기록</Link>
           {<button type="button" className="work-calendar-today calendar-toolbar-action" onClick={() => { setMonth(today.slice(0, 7)); setSelected(today); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 11h16" /><circle cx="12" cy="16" r="1" fill="currentColor" stroke="none" /></svg><span>오늘</span></button>}
         </div>
-        <CalendarLoadState
-          label="업무기록"
-          failed={recordsFailed}
-          pending={recordsLoading}
-          retry={retryRecords}
-        />
-        <CalendarLoadState
-          label="일정"
-          failed={!!schedules.error}
-          pending={schedules.isPending}
-          retry={() => {
-            void schedules.refetch();
-          }}
-        />
-        <CalendarLoadState
-          label="점검 기한"
-          failed={planningFailed}
-          pending={planningLoading}
-          retry={retryPlanning}
-        />
-        <div key={month} className={`overview-calendar-inner calendar-month-enter${monthDirection < 0 ? " calendar-month-back" : ""}`}
+        {planningFailed && (
+          <CalendarLoadState
+            label="달력"
+            failed={planningFailed}
+            pending={false}
+            retry={retryPlanning}
+          />
+        )}
+        <div key={month} className={`relative overview-calendar-inner calendar-month-enter${monthDirection < 0 ? " calendar-month-back" : ""}`}
           onTouchStart={(event) => {
             if (calendarTransitioning.current) return;
             calendarAxis.current = null;
@@ -518,6 +506,11 @@ export default function OverviewPage() {
             }
           }}
         >
+        {planningLoading && !planningFailed && !dayOpen && (
+          <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+            <CircleLoader size="lg" inline label="달력 불러오는 중" className="rounded-full bg-white/95 p-2 shadow-sm dark:bg-background-dark-card" />
+          </div>
+        )}
         <div className="work-calendar-grid weekdays">
           {["일", "월", "화", "수", "목", "금", "토"].map((w) => (
             <span key={w}>{w}</span>
