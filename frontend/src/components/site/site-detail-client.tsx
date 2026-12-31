@@ -1,10 +1,10 @@
 "use client";
-import AnimatedDetails from "@/components/common/animated-details";
+import { useMobileWorkspace } from "@/hooks/use-mobile-workspace";
+import "./site-measurements.css";
 
 import { HospitalProfile } from "@/components/workspace/hospital-profile";
 import HospitalSection from "./hospital-section";
 import PeriodDateTimePicker from "./period-date-time-picker";
-import ChevronDownIcon from "@/components/icons/chevron-down-icon";
 import PullToRefresh from "@/components/common/pull-to-refresh";
 import HospitalDetailTabs from "./hospital-detail-tabs";
 import HospitalPlanning from "@/components/workspace/hospital-planning";
@@ -78,6 +78,7 @@ function localDate(value: string | null, fallback: Date) {
 }
 
 export default function SiteDetailClient({ slug }: { slug: string }) {
+  const mobile = useMobileWorkspace();
   const sp = useSearchParams();
   const router = useRouter();
   const from = sp.get("from");
@@ -87,7 +88,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
   const [periodStart, setPeriodStart] = useState(() => localDate(from, new Date(Date.now() - 86400000)));
   const [periodEnd, setPeriodEnd] = useState(() => localDate(to, new Date()));
   const [periodError, setPeriodError] = useState("");
-  const [queryOpen, setQueryOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
   useEffect(() => {
     if (from && to) {
       setPeriodStart(localDate(from, new Date()));
@@ -112,9 +113,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
   const [selected, setSelected] = useState<MetricKey[]>(["hepres"]);
   const [mode, setMode] = useState<ViewMode>("single");
   const [focused, setFocused] = useState<MetricKey>("hepres");
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [metricLimitReached, setMetricLimitReached] = useState(false);
-  const pickerTrigger = useRef<HTMLButtonElement>(null);
   const [loadedKey, setLoadedKey] = useState("");
   const hospitalKey = /^\d{1,3}$/.test(slug) ? slug.padStart(3, "0") : slug;
   const preferencesKey = `detail-chart-preferences:${hospitalKey}`;
@@ -144,7 +143,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         }
         if (keys.length) {
           setSelected(keys);
-          setFocused(keys.includes(saved.focused) ? saved.focused : keys[0]);
+          setFocused(METRICS.some(m => m.key === saved.focused) ? saved.focused : keys[0]);
         }
         if (MODES.some((item) => item.key === saved.mode)) setMode(saved.mode);
       }
@@ -168,7 +167,9 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     const available = selected.filter((key) => metrics.some((metric) => metric.key === key));
     return available.length ? available : metrics.slice(0, 1).map((metric) => metric.key);
   }, [metrics, selected]);
-  const currentFocus = selection.includes(focused) ? focused : selection[0];
+  const singleMode = mode === "single";
+  const currentFocus = (singleMode ? metrics.some(m => m.key === focused) : selection.includes(focused))
+    ? focused : selection[0];
   const visibleKeys = mode === "single" ? [currentFocus] : selection;
   const visibleMetrics = visibleKeys.flatMap((key) =>
     metrics.filter((m) => m.key === key),
@@ -195,7 +196,6 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
     const target = `${slug}:${requestedMetric}`;
     if (!metric || openedMetric.current === target) return;
     if (mode !== "single" || currentFocus !== metric.key) {
-      setSelected((keys) => [metric.key, ...keys.filter((key) => key !== metric.key)].slice(0, 4));
       setFocused(metric.key);
       setMode("single");
       return;
@@ -269,23 +269,87 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
       };
     });
 
+  function resetPeriod() {
+    setCustomOpen(false);
+    setPeriodError("");
+    router.push(`/sites/${encodeURIComponent(slug)}`, { scroll: false });
+  }
+  function applyQuickPeriod(period: typeof QUICK_PERIODS[number]) {
+    const end = new Date();
+    const start = quickPeriodStart(end, period);
+    setCustomOpen(false);
+    setPeriodError("");
+    router.push(`/sites/${encodeURIComponent(slug)}?${new URLSearchParams({from:start.toISOString(),to:end.toISOString()})}`, {scroll:false});
+  }
+  const periodForm = <>
+    <form className="site-period-form mt-3 grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end" onSubmit={event => {
+      event.preventDefault();
+      // Include both selected calendar days in Korean local time.
+      const inputs = new FormData(event.currentTarget);
+      const start = new Date(`${inputs.get("periodStart")}T00:00:00.000+09:00`);
+      const end = new Date(`${inputs.get("periodEnd")}T23:59:59.999+09:00`);
+      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
+        setPeriodError("종료일은 시작일과 같거나 이후여야 합니다."); return;
+      }
+      setPeriodError("");
+      setCustomOpen(false);
+      const nextFrom = start.toISOString(), nextTo = end.toISOString();
+      if (from === nextFrom && to === nextTo) void refetch();
+      else router.push(`/sites/${encodeURIComponent(slug)}?${new URLSearchParams({from:nextFrom, to:nextTo})}`, {scroll:false});
+    }}>
+      <PeriodDateTimePicker label="시작일" name="periodStart" value={periodStart} onChange={setPeriodStart} />
+      <PeriodDateTimePicker label="종료일" name="periodEnd" value={periodEnd} onChange={setPeriodEnd} />
+      <div className="site-period-actions">
+        <button type="submit" className="site-period-submit">
+          {isPlaceholderData ? <CircleLoader size="xs" inline /> : <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>}
+          <span>기간 조회</span>
+        </button>
+        <button type="button" className="site-period-reset" disabled={!periodActive} aria-label="기간 해제 · 최신 100건"
+          onClick={resetPeriod}>
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+          <span>기간 해제</span>
+        </button>
+      </div>
+    </form>
+    {periodError && <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-300">{periodError}</p>}
+    {periodActive && !data.rows.length && <p className="mt-3 text-xs">해당 기간에 수집된 기록이 없습니다.</p>}
+  </>;
+  const modeButtons = (
+    <div
+      className="site-chart-modes"
+      role="group"
+      aria-label="보기 모드"
+    >
+      {MODES.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          aria-pressed={mode === item.key}
+          onClick={() => { setMetricLimitReached(false); setMode(item.key); }}
+          className={mode === item.key ? "is-active" : ""}
+        >
+          <span className={`chart-layout-icon chart-layout-${item.key}`} aria-hidden="true"><i /><i /><i /><i /></span>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+  const customPeriod = periodActive && !activePeriod;
   const lastAtLabel = data.lastAt ? fmtDate(new Date(data.lastAt)) : "-";
 
   return (
     <PullToRefresh onRefresh={() => refetch()}>
     <main className="site-detail-page mobile-safe-inline mx-auto w-full max-w-7xl overflow-x-hidden px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5">
-      <div className="hospital-dashboard-back mb-2 sm:mb-3">
-        <Link
-          className="text-text-secondary hover:bg-background-tertiary hover:text-text-major dark:text-text-dark-primary/70 dark:hover:bg-background-dark-secondary dark:hover:text-text-dark-primary inline-flex min-h-10 items-center justify-center gap-x-1.5 rounded-lg px-2 text-sm font-bold transition-colors"
-          href={monitoringConnected ? `/?scrollTo=${encodeURIComponent(slug)}` : "/hospitals"}
-        >
-          <ArrowBackIconMini className="h-4 w-4" /> {monitoringConnected ? "대시보드" : "병원 목록"}
-        </Link>
-      </div>
-
       <div className="hospital-detail-card">
         <div className="site-title-row min-w-0">
-          <h1 className="text-text-major dark:text-text-dark-primary text-2xl font-extrabold tracking-tight break-words">
+          <Link
+            className="hidden size-10 shrink-0 items-center justify-center rounded-lg hover:bg-background-tertiary lg:inline-flex"
+            href={monitoringConnected ? `/?scrollTo=${encodeURIComponent(slug)}` : "/hospitals"}
+            aria-label={monitoringConnected ? "대시보드로 돌아가기" : "병원 목록으로 돌아가기"}
+          >
+            <ArrowBackIconMini className="h-5 w-5" />
+          </Link>
+          <h1 className="mr-auto text-text-major dark:text-text-dark-primary text-2xl font-extrabold tracking-tight break-words">
             {data.site.name || "-"}
           </h1>
           <small className="site-last-queried">최신 조회 {dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false, timeZone: "Asia/Seoul" }) : "-"}</small>
@@ -320,170 +384,35 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
 
       </>}>
 
-      {monitoringConnected && <section className="hospital-detail-card site-chart-workspace" aria-label="측정값 그래프">
-      <header className="site-chart-heading">
-        <h2>측정값 그래프</h2>
-        <p>{periodActive ? `${fmtDate(from).slice(0,16)} ~ ${fmtDate(to).slice(0,16)}` : "최근 측정 기록"} · {rowsDesc.length.toLocaleString()}개 측정값 표시</p>
-        {rowsDesc.length > 0 && !periodActive && <small>{fmtDate(rowsDesc[rowsDesc.length - 1].date)} ~ {fmtDate(rowsDesc[0].date)}</small>}
-      </header>
-      <AnimatedDetails className="site-chart-query" open={queryOpen} onToggle={event => {
-        if (event.target === event.currentTarget) setQueryOpen(event.currentTarget.open);
-      }}>
-        <summary><span>조회 조건 변경</span><span>{periodActive ? "기간 지정" : "최신 기록"} · 최대 100건</span></summary>
-      <fieldset className="site-chart-query-body">
-        <legend className="sr-only">그래프 조회 조건</legend>
-        <p className="site-chart-field-label">조회 기간</p>
-        <div role="group" aria-label="빠른 기간 조회" className="site-query-grid mt-3 flex flex-wrap gap-2">
-          {QUICK_PERIODS.map(period=><button key={period.label} type="button" aria-pressed={activePeriod === period.label} onClick={()=>{
-            const end = new Date();
-            const start = quickPeriodStart(end, period);
-            setPeriodError("");
-            router.push(`/sites/${encodeURIComponent(slug)}?${new URLSearchParams({from:start.toISOString(),to:end.toISOString()})}`,{scroll:false});
-          }} className={`min-h-11 whitespace-nowrap rounded-lg border px-2 text-sm font-bold disabled:opacity-50 ${activePeriod === period.label ? "border-brand-primary bg-brand-primary text-white" : "border-slate-300 bg-white text-sky-800 dark:border-slate-600 dark:bg-background-dark-secondary dark:text-sky-200"}`}>{period.label}</button>)}
+      {monitoringConnected && <section className="site-measurements" aria-label="측정값 그래프">
+        <div className="site-periods" role="group" aria-label="조회 기간">
+          <button type="button" aria-pressed={!customOpen && !periodActive} onClick={resetPeriod}>최신</button>
+          {QUICK_PERIODS.map(period => (
+            <button key={period.label} type="button" aria-pressed={!customOpen && activePeriod === period.label}
+              onClick={() => applyQuickPeriod(period)}>{period.label}</button>
+          ))}
+          <button type="button" aria-pressed={customOpen || customPeriod} aria-expanded={customOpen}
+            onClick={() => setCustomOpen(open => !open)}>직접</button>
         </div>
-        <form className="site-period-form mt-3 grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end" onSubmit={event => {
-          event.preventDefault();
-          // Include both selected calendar days in Korean local time.
-          const inputs = new FormData(event.currentTarget);
-          const start = new Date(`${inputs.get("periodStart")}T00:00:00.000+09:00`);
-          const end = new Date(`${inputs.get("periodEnd")}T23:59:59.999+09:00`);
-          if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
-            setPeriodError("종료일은 시작일과 같거나 이후여야 합니다."); return;
-          }
-          setPeriodError("");
-          const nextFrom = start.toISOString(), nextTo = end.toISOString();
-          if (from === nextFrom && to === nextTo) void refetch();
-          else router.push(`/sites/${encodeURIComponent(slug)}?${new URLSearchParams({from:nextFrom, to:nextTo})}`, {scroll:false});
-        }}>
-          <PeriodDateTimePicker label="시작일" name="periodStart" value={periodStart} onChange={setPeriodStart} />
-          <PeriodDateTimePicker label="종료일" name="periodEnd" value={periodEnd} onChange={setPeriodEnd} />
-          <div className="site-period-actions">
-            <button type="submit" className="site-period-submit">
-              {isPlaceholderData ? <CircleLoader size="xs" inline /> : <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>}
-              <span>기간 조회</span>
-            </button>
-            <button type="button" className="site-period-reset" disabled={!periodActive} aria-label="기간 해제 · 최신 100건"
-              onClick={() => router.push(`/sites/${encodeURIComponent(slug)}`, {scroll:false})}>
-              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
-              <span>기간 해제</span>
-            </button>
-          </div>
-        </form>
-        {periodError && <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-300">{periodError}</p>}
-        {periodActive && !data.rows.length && <p className="mt-3 text-xs">해당 기간에 수집된 기록이 없습니다.</p>}
-        <p className="text-text-secondary mt-2 text-[11px]">한국 시간 기준입니다. 기간을 지정하면 해당 기간에서 최대 100건을 고르게 추려 모든 그래프에 동일하게 적용합니다.</p>
-      </fieldset>
-      </AnimatedDetails>
-
-      <div className="site-chart-toolbar" aria-label="그래프 보기 설정">
-        <p className="site-chart-field-label">그래프 배치</p>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div
-            className="site-chart-modes"
-            role="group"
-            aria-label="보기 모드"
-          >
-            {MODES.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                aria-pressed={mode === item.key}
-                onClick={() => setMode(item.key)}
-                className={mode === item.key ? "is-active" : ""}
-              >
-                <span className={`chart-layout-icon chart-layout-${item.key}`} aria-hidden="true"><i /><i /><i /><i /></span>
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <button
-            ref={pickerTrigger}
-            type="button"
-            onClick={() => {
-              setMetricLimitReached(false);
-              setPickerOpen((open) => !open);
-            }}
-            aria-expanded={pickerOpen}
-            aria-controls="metric-picker"
-            className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-left text-sm font-bold text-text-major transition-colors hover:bg-slate-50 active:bg-slate-100 aria-expanded:border-slate-300 aria-expanded:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-text-dark-primary dark:hover:bg-slate-800 dark:active:bg-slate-800 dark:aria-expanded:bg-slate-800"
-          >
-            <span>측정항목</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-              {selection.length}/4
-            </span>
-            <ChevronDownIcon className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 motion-reduce:transition-none dark:text-slate-300 ${pickerOpen ? "rotate-180" : ""}`} />
-          </button>
+        {modeButtons}
+        {customOpen && <div className="site-chart-query-body">{periodForm}</div>}
+        <div className="site-metric-label">
+          <strong>측정항목</strong>
+          {!singleMode && <span>{selection.length} / 4 선택</span>}
+          {mobile && metrics.length > 4 && <small>좌우로 밀기 ↔</small>}
         </div>
-        <div
-          id="metric-picker"
-          inert={!pickerOpen}
-          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out motion-reduce:transition-none ${pickerOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <div className="mt-3 border-t pt-3">
-              <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-                {metrics.map((metric) => {
-                  const active = selection.includes(metric.key);
-                  return (
-                    <button
-                      key={metric.key}
-                      type="button"
-                      aria-pressed={active}
-                      disabled={active && selection.length === 1}
-                      onClick={() => toggleMetric(metric.key)}
-                      className={`min-h-11 min-w-0 rounded-lg border px-3 py-2 text-left text-sm break-words disabled:opacity-50 ${active ? "border-brand-primary bg-brand-primary text-white" : "dark:bg-background-dark-secondary"}`}
-                    >
-                      {active ? "✓ " : "+ "}
-                      {metricTitle(metric)}
-                    </button>
-                  );
-                })}
-              </div>
-              {metricLimitReached && selection.length === 4 && (
-                <p role="status" className="mt-2 text-sm text-amber-800 dark:text-amber-300">
-                  최대 4개까지 선택할 수 있습니다. 다른 항목을 추가하려면 선택한 항목을 하나 해제하세요.
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setMetricLimitReached(false);
-                  pickerTrigger.current?.focus({ preventScroll: true });
-                  setPickerOpen(false);
-                }}
-                className="bg-brand-primary mt-3 min-h-11 w-full rounded-lg px-3 text-sm font-bold text-white"
-              >
-                선택 완료 · 차트 보기
-              </button>
-            </div>
-          </div>
-        </div>
-        <p className="site-chart-mode-hint">{mode === "single" ? "아래에서 선택한 항목 하나를 큰 그래프로 봅니다." : mode === "grid" ? "선택한 항목을 작은 그래프로 나란히 봅니다." : "선택한 항목을 큰 그래프로 위에서 아래로 봅니다."}</p>
-        {mode === "single" && <div
-          className="site-chart-focus-items"
-          role="group"
-          aria-label="크게 볼 측정항목"
-        >
-          {selection.map((key) => {
-            const metric = metrics.find((item) => item.key === key)!;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setFocused(key);
-                  setMode("single");
-                }}
-                aria-pressed={mode === "single" && currentFocus === key}
-                className={`min-h-11 max-w-full rounded-md border px-3 py-1 text-sm break-words ${mode === "single" && currentFocus === key ? "bg-brand-primary font-bold text-white" : ""}`}
-              >
-                {metricTitle(metric)}
-              </button>
-            );
+        <div className="site-metric-options" role="group" aria-label="측정항목">
+          {metrics.map(metric => {
+            const active = singleMode ? currentFocus === metric.key : selection.includes(metric.key);
+            return <button key={metric.key} type="button" aria-pressed={active}
+              disabled={!singleMode && active && selection.length === 1}
+              onClick={() => singleMode ? setFocused(metric.key) : toggleMetric(metric.key)}>
+              {!singleMode && <span aria-hidden="true">{active ? "✓" : "+"}</span>}
+              {metric.label ?? metric.code}
+            </button>;
           })}
-        </div>}
-      </div>
-
+        </div>
+        {!singleMode && metricLimitReached && <p role="status" className="col-span-full mb-2 text-xs">최대 4개까지 선택할 수 있습니다. 선택한 항목을 먼저 해제해 주세요.</p>}
       <div
         id="measurement-chart"
         ref={chartTarget}
@@ -491,7 +420,7 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
         style={{ scrollMarginTop: "calc(68px + env(safe-area-inset-top, 0px))" }}
         className={
           mode === "grid"
-            ? "relative grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-2"
+            ? "relative grid min-w-0 grid-cols-2 gap-2 lg:gap-3"
             : "relative grid min-w-0 grid-cols-1 gap-3"
         }
       >
@@ -513,12 +442,17 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
               {points.some((point) => point[metric.key] != null) ? (
                 <TimeSeriesLines
                   key={`${slug}:${from}:${to}:${mode}:${metric.key}`}
-                  title={metricTitle(metric)}
-                  headerExtra={<div className="site-chart-reading"><span>{periodActive ? "기간 마지막 값" : "최신 값"} <strong>{formatMetricMeasurement(rowsDesc[0]?.[metric.key], metric.unit)}</strong></span>{mode !== "single" && <button type="button" aria-label={`${metricTitle(metric)} 크게 보기`} onClick={() => { setFocused(metric.key); setMode("single"); }}>크게 보기</button>}</div>}
+                  layout={mobile ? mode : "desktop"}
+                  title={metric.label ?? metric.code}
+                  headerExtra={
+                    <strong className="site-plot-reading">
+                      {formatMetricMeasurement(rowsDesc[0]?.[metric.key])} <small>{metric.unit}</small>
+                    </strong>
+                  }
                   showMidnightGuides={periodActive}
                   points={points}
                   series={[{ key: metric.key, name: metricTitle(metric) }]}
-                  height={mode === "grid" ? 190 : 280}
+                  height={mobile ? { single: 246, grid: 105, list: 152 }[mode] : { single: 420, grid: 164, list: 215 }[mode]}
                 />
               ) : (
                 <div className="dark:bg-background-dark-card rounded-lg border bg-white p-4 text-sm">
@@ -530,6 +464,9 @@ export default function SiteDetailClient({ slug }: { slug: string }) {
             </div>
           ))}
       </div>
+      {rowsDesc.length > 0 && <p className="site-plot-range">
+        {fmtDate(from || rowsDesc[rowsDesc.length - 1].date).slice(5,16)} – {fmtDate(to || rowsDesc[0].date).slice(5,16)} · {rowsDesc.length}건
+      </p>}
       </section>}
       </HospitalDetailTabs>
     </main>

@@ -5636,6 +5636,36 @@ dialog.pref-confirm { position:fixed;inset:0;margin:auto;width:min(460px,92vw);m
   }
 }
 
+/* Keep hover borders clear of text and controls without shifting content on hover. */
+.metric-sheet .metric-body summary {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: 8px;
+}
+.dashboard-view-options .dashboard-filter-section > summary {
+  margin-inline: -6px;
+  padding-left: 8px;
+  border-radius: 8px;
+}
+.dashboard-view-options :is(label, .column-reset button) {
+  padding-inline: 8px;
+  border-radius: 8px;
+}
+.snooze-presets {
+  flex-wrap: wrap;
+}
+.snooze-presets label {
+  flex: 1 0 calc(25% - 3px);
+  justify-content: center;
+  padding-inline: 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.snooze-form fieldset:has(.snooze-presets) { container-type: inline-size; }
+@container (max-width: 21rem) {
+  .snooze-presets label { flex-basis: calc(50% - 2px); }
+}
+
 /* Shared interaction feedback for dialogs, drawers and their desktop filter panels.
    Keep selected options, keyboard focus and disabled controls distinct. */
 :is(dialog, .dashboard-desktop-filter-panel) :is(

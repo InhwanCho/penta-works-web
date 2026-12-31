@@ -172,6 +172,7 @@ export function TimeSeriesLines({
   points,
   series,
   height = 280,
+  layout,
   showMidnightGuides = false,
   periodLabel,
   headerExtra,
@@ -180,6 +181,7 @@ export function TimeSeriesLines({
   points: TimeSeriesPoint[];
   series: Series[];
   height?: number;
+  layout: "desktop" | "single" | "grid" | "list";
   showMidnightGuides?: boolean;
   periodLabel?: string;
   headerExtra?: React.ReactNode;
@@ -221,7 +223,8 @@ export function TimeSeriesLines({
     };
   }, [loadZoom]);
 
-  const maxTicksLimit = Math.min(labels.length, dark ? 18 : 22);
+  const compact = layout === "grid";
+  const maxTicksLimit = compact ? 2 : layout === "desktop" ? 6 : 5;
   const times = points.map((point) => point.timeMs);
   const renderedSeries = series.map((item) => interpolateChartGaps(points.map((point) => toNumber(point[item.key])), times));
   const estimateColor = dark ? "#fca5a5" : "#b91c1c";
@@ -232,7 +235,7 @@ export function TimeSeriesLines({
     datasets: series.map((s, idx) => {
       const base = palette[idx % palette.length];
       const { displayed, estimated } = renderedSeries[idx];
-      const measuredColor = dark ? base : hexToRgba(base, 0.65);
+      const measuredColor = dark ? base : "#216bdb";
 
       return {
         label: s.name,
@@ -251,7 +254,8 @@ export function TimeSeriesLines({
           borderColor: ({ p0DataIndex, p1DataIndex }) => estimated.has(p0DataIndex) || estimated.has(p1DataIndex) ? estimateColor : measuredColor,
           borderDash: ({ p0DataIndex, p1DataIndex }) => estimated.has(p0DataIndex) || estimated.has(p1DataIndex) ? [5, 4] : [],
         } : undefined,
-        backgroundColor: "transparent",
+        fill: true,
+        backgroundColor: hexToRgba(base, 0.07),
       };
     }),
   };
@@ -312,6 +316,14 @@ export function TimeSeriesLines({
     },
     scales: {
       x: {
+        // Keep both endpoints visible on small charts, including after pinch zoom.
+        afterBuildTicks: scale => {
+          const ticks = scale.ticks;
+          if (ticks.length > maxTicksLimit) {
+            scale.ticks = Array.from({ length: maxTicksLimit }, (_, i) =>
+              ticks[Math.round(i * (ticks.length - 1) / (maxTicksLimit - 1))]);
+          }
+        },
         // Retain the viewport when the chart refreshes its data or options.
         ...(loadZoom && zoomRange ? {
           min: Math.min(zoomRange.min, labels.length - 2),
@@ -322,10 +334,10 @@ export function TimeSeriesLines({
             dark ? "--color-text-dark-primary" : "--color-text-secondary",
             dark ? "rgba(255,255,255,0.70)" : "rgba(51,65,85,0.72)",
           ),
-          minRotation: 45,
-          maxRotation: 45,
-          align: "end",
-          autoSkip: true,
+          minRotation: 0,
+          maxRotation: 0,
+          align: "inner",
+          autoSkip: false,
           maxTicksLimit,
           font: { size: 10 },
           padding: 2,
@@ -334,7 +346,9 @@ export function TimeSeriesLines({
         border: { color: border },
       },
       y: {
+        display: !compact,
         ticks: {
+          maxTicksLimit: 5,
           color: cssVar(
             dark ? "--color-text-dark-primary" : "--color-text-secondary",
             dark ? "rgba(255,255,255,0.70)" : "rgba(51,65,85,0.72)",
@@ -349,9 +363,9 @@ export function TimeSeriesLines({
   };
 
   return (
-    <section className="dark:bg-background-dark-card dark:border-background-dark-secondary w-full min-w-0 max-w-full overflow-hidden rounded-lg border bg-white shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)]">
+    <section data-site-chart={layout} className="dark:bg-background-dark-card dark:border-background-dark-secondary w-full min-w-0 max-w-full overflow-hidden rounded-lg border bg-white shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)]">
       <div className="dark:border-background-dark-secondary/60 border-b border-border/60 px-4 py-3">
-        <div className="min-w-0 space-y-1">
+        <div className="site-plot-title">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <strong className="text-text-major dark:text-text-dark-primary text-sm font-semibold tracking-tight">
               {title}

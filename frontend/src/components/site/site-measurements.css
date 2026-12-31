@@ -1,0 +1,144 @@
+.site-measurements {
+  color: var(--work-ink);
+  min-width: 0;
+}
+.site-periods,
+.site-measurements .site-chart-modes {
+  display: flex;
+  background: var(--work-paper);
+  border: 1px solid var(--work-line);
+  border-radius: 11px;
+  padding: 3px;
+  gap: 2px;
+}
+.site-periods {
+  margin-bottom: 8px;
+  --control-active-bg: #165fc7;
+  --control-active-border: #165fc7;
+  --control-active-text: white;
+}
+.site-periods button,
+.site-measurements .site-chart-modes button {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  color: var(--work-muted);
+}
+.site-measurements .site-chart-query-body {
+  background: var(--work-paper);
+  padding: 1px 12px 12px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  --site-chart-action-width: 6.375rem;
+}
+.site-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 2px 8px;
+  font-size: 13px;
+}
+.site-metric-label span { color: var(--work-focus); font-size: 12px; font-weight: 600; }
+.site-metric-label small { margin-left: auto; font-size: 12px; color: var(--work-muted); }
+.site-metric-options {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(40px, auto));
+  grid-auto-flow: column;
+  grid-auto-columns: 43%;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  margin-bottom: 12px;
+}
+.site-metric-options button {
+  scroll-snap-align: start;
+  padding: 4px;
+  background: var(--work-paper);
+  border: 1px solid var(--work-line);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 550;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.site-metric-options button span { margin-right: 4px; }
+.site-metric-options button[aria-pressed=true] {
+  background: var(--work-soft);
+  border-color: var(--control-active-border);
+  color: var(--work-focus);
+  font-weight: 700;
+}
+.site-measurements [data-site-chart] { border-radius: 13px; border-color: var(--work-line); }
+.site-measurements [data-site-chart] > div:first-child { padding: 12px 13px 0; border: 0; }
+.site-plot-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.site-plot-reading { font-size: 21px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.site-plot-reading small { font-size: 12px; font-weight: 500; color: var(--work-muted); }
+[data-site-chart=grid] .site-plot-title { display: grid; gap: 4px; }
+[data-site-chart=grid] .site-plot-title > div strong { font-size: 13px; }
+.site-plot-range { margin: 10px 0; text-align: center; color: var(--work-muted); font-size: 12px; }
+
+@media (min-width: 1024px) {
+  .site-measurements {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36%;
+    gap: 14px 18px;
+  }
+  .site-measurements .site-periods,
+  .site-measurements .site-chart-modes { margin: 0; gap: 4px; padding: 4px; }
+  .site-periods button,
+  .site-measurements .site-chart-modes button { font-size: 14px; }
+  .site-measurements .site-chart-query-body,
+  .site-measurements #measurement-chart,
+  .site-metric-options { grid-column: 1 / -1; }
+  .site-metric-label { margin: 2px 0 -4px; font-size: 14px; min-height: 22px; }
+  .site-metric-label span { border-radius: 8px; background: var(--work-soft); padding: 2px 9px; }
+  .site-plot-range {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    text-align: right;
+    margin: 0;
+    font-size: 13px;
+  }
+  .site-measurements:has(.site-chart-query-body) .site-plot-range { grid-row: 3; }
+  .site-metric-options {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 7px;
+    overflow: visible;
+    margin: 0;
+  }
+  .site-metric-options button {
+    min-height: 41px;
+    padding: 6px 12px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .site-metric-options button span { font-size: 15px; margin-right: 7px; }
+  .site-measurements [data-site-chart] > div:first-child { padding: 16px 20px 4px; }
+  .site-measurements [data-site-chart] > div:last-child { padding: 8px 16px 12px; }
+  .site-plot-title > div strong { font-size: 15px; }
+  .site-plot-reading { font-size: 22px; }
+  .site-plot-reading small { font-size: 14px; }
+}
+@media (hover: hover) {
+  .site-measurements button[aria-pressed=false]:hover {
+    background: var(--work-hover);
+    color: var(--work-focus);
+    cursor: pointer;
+  }
+}
